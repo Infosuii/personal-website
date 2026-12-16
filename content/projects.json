@@ -1,0 +1,171 @@
+[
+  {
+    "id": "gambit",
+    "shore": "capital",
+    "title": "GAMBIT",
+    "category": "Strategy game",
+    "url": "https://github.com/Infosuii/Mistral-Hackathon",
+    "summary": "Negotiate a truce with five AI leaders by voice. Replay the same call five ticks later to see how the outcome changes.",
+    "note": "Our team won Best Use of the Voxtral API at the Mistral Vibe Hackathon in London.",
+    "slides": [
+      {
+        "src": "/work/gambit-0.webp",
+        "caption": "The campaign map around Valdoria’s capital."
+      },
+      {
+        "src": "/work/gambit-1.webp",
+        "caption": "An incoming call during the One Berth crisis."
+      },
+      {
+        "src": "/work/gambit-2.webp",
+        "caption": "The replay shows how the same crisis unfolds five ticks later."
+      }
+    ]
+  },
+  {
+    "id": "doomsday",
+    "shore": "beacons",
+    "title": "DOOMSDAY",
+    "category": "Game AI",
+    "url": "https://github.com/Infosuii/Cambridge-Battlecode-bot---DOOMSDAY",
+    "summary": "A game AI written in C++ and compiled to WebAssembly. Our bot placed fifth in the UK lobby and 41st internationally.",
+    "note": "The research archive documents more than 250 builds, from the early rule-based bot to the version with embedded neural networks."
+  },
+  {
+    "id": "claudhino",
+    "shore": "scaffold",
+    "title": "Claudhino",
+    "category": "Dev tools",
+    "url": "https://github.com/Infosuii/Claudhino-s_harnesses",
+    "summary": "A hackathon toolkit that lets teammates using different coding agents work from one Git task board.",
+    "note": "The harnesses cover Claude Code, Codex and Devin. Each agent can see what the others picked up and what’s left before the demo."
+  },
+  {
+    "id": "jane",
+    "shore": "terraces",
+    "title": "Jane Avenue",
+    "category": "Simulation",
+    "url": "https://github.com/Infosuii/Jane-Avenue",
+    "summary": "Describe a tax change in plain English, then see the range of possible outcomes across 2,000 simulations.",
+    "note": "An independent verifier runs 18 checks before the simulator publishes a forecast.",
+    "slides": [
+      {
+        "src": "/work/jane-0.webp",
+        "caption": "The range of forecasts for a change in corporation tax."
+      },
+      {
+        "src": "/work/jane-1.webp",
+        "caption": "Reviewing the assumptions behind the policy."
+      },
+      {
+        "src": "/work/jane-2.webp",
+        "caption": "The verifier flags claims that need more evidence."
+      }
+    ]
+  },
+  {
+    "id": "rush",
+    "shore": "arena",
+    "title": "Rush Threat Explorer",
+    "category": "NFL analytics",
+    "url": "https://github.com/Infosuii/Rush-Threat-Explorer",
+    "summary": "How early can you spot pressure on a quarterback? Follow each defender on a replay synced to distance and closing speed.",
+    "note": "The analysis compares proximity with recorded pressure across 8,532 plays from the 2021 NFL season.",
+    "slides": [
+      {
+        "src": "/work/rush-0.webp",
+        "caption": "Selecting a play from Tampa Bay against Dallas."
+      },
+      {
+        "src": "/work/rush-1.webp",
+        "caption": "Positions and closing speeds 2.4 seconds after the snap."
+      },
+      {
+        "src": "/work/rush-2.webp",
+        "caption": "Testing how well proximity predicts recorded pressure."
+      }
+    ]
+  },
+  {
+    "id": "cysense",
+    "shore": "riders",
+    "title": "Cysense",
+    "category": "Computer vision",
+    "url": "https://github.com/Infosuii/Cysense",
+    "summary": "A camera on one bike spots a blocked lane. The next rider gets a warning if the hazard lies on their route.",
+    "note": "Each report keeps a link to the original clip, the location estimate and the time it was captured.",
+    "status": "Fork",
+    "slides": [
+      {
+        "src": "/work/cysense-0.webp",
+        "caption": "Cycling reports in the desktop map."
+      },
+      {
+        "src": "/work/cysense-1.webp",
+        "caption": "A route and road reports on a rider’s phone."
+      }
+    ]
+  },
+  {
+    "id": "mandate",
+    "shore": "scales",
+    "title": "Mandate",
+    "category": "Fintech",
+    "url": "https://github.com/Infosuii/Mandate",
+    "summary": "Three AI analysts debate how a charity could invest a hypothetical $100,000 while following its ethical policy.",
+    "note": "Each decision links back to evidence. Trustees can review the reasoning before an optimiser assigns the portfolio weights.",
+    "status": "Fork",
+    "slides": [
+      {
+        "src": "/work/mandate-0.webp",
+        "caption": "The simulated portfolio."
+      },
+      {
+        "src": "/work/mandate-1.webp",
+        "caption": "Comparing the analysts’ decisions."
+      },
+      {
+        "src": "/work/mandate-2.webp",
+        "caption": "Reviewing the proposal as a trustee."
+      }
+    ]
+  },
+  {
+    "id": "stealth",
+    "shore": "peaks",
+    "title": "Futures Trading",
+    "category": "Forecasting",
+    "url": "https://github.com/Infosuii/stealth",
+    "summary": "A forecasting bot for Everesteer’s Himalayas futures tournament. It combines predictions from several small models.",
+    "note": "The ensemble compares boosted trees with ridge regression and checks whether each addition improves the forecast."
+  },
+  {
+    "id": "freenove",
+    "shore": "pass",
+    "title": "Self Driving Car",
+    "category": "Robotics",
+    "url": "https://github.com/Infosuii/freenove-4wd-full-self-driving",
+    "summary": "A Raspberry Pi model car takes directions in plain English. A local vision model on a laptop interprets what the car sees.",
+    "note": "A modified fork of Freenove’s 4WD kit with a desktop dashboard and a local Ollama controller.",
+    "status": "Fork"
+  },
+  {
+    "id": "moodle",
+    "shore": "college",
+    "title": "UCL Moodle MCP",
+    "category": "Edtech",
+    "url": "https://github.com/Infosuii/ucl-moodle-mcp",
+    "summary": "Find UCL course material by module, teaching week or file title from a local AI client.",
+    "note": "An unofficial Moodle integration for students who want their lecture files in one place.",
+    "status": "Fork"
+  },
+  {
+    "id": "tinyfish",
+    "shore": "village",
+    "title": "Tech Price Watch",
+    "category": "Desktop app",
+    "url": "https://github.com/Infosuii/TinyFish--UCL-project",
+    "summary": "A desktop comparison tool that checks prices for the same piece of tech at Amazon, Currys and John Lewis.",
+    "note": "TinyFish agents check retailer pages before the Python app displays the available offers."
+  }
+]

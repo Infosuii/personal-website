@@ -1,0 +1,111 @@
+.about-copy {
+  font-size: clamp(1rem,1.27vw,1.5rem);
+  letter-spacing: -.015em;
+  line-height: 1.51;
+}
+.about-copy p { margin-top: 1em; text-wrap: pretty; }
+.copy h2, .viewer h2 {
+  font: 500 clamp(3.45rem,5.55vw,7.8rem)/.94 var(--font-heading);
+  letter-spacing: -.052em;
+  text-wrap: balance;
+}
+.copy h2 { margin-left: -.035em; }
+.project-links, .ink-link, .slide-controls, .dismiss {
+  display:flex;
+  align-items:center;
+}
+.project-links { flex-wrap: wrap; gap: 1.5em; }
+.ink-link {
+  font-size: .903em;
+  font-weight: 550;
+  margin-top: 1.32em;
+  width: fit-content;
+  padding-block: .386em;
+  gap: .55em;
+  border-bottom: 1px solid;
+  transition: color .24s;
+}
+
+dialog {
+  width: min(93vw, 1600px);
+  max-width: none;
+  max-height: 94dvh;
+  margin: auto;
+  color: var(--ink);
+  background: var(--paper);
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  background: rgb(18 22 21 / 64%);
+  backdrop-filter: blur(8px);
+}
+html:has(dialog[open]) { overflow:hidden; }
+.viewer {
+  padding: clamp(1.25rem,3.5vw,4.25rem);
+  background: linear-gradient(var(--paper) 40%, rgb(248 247 240 / 85%)),
+        url("/scene/valley-sm.webp") center 80% / cover;
+}
+dialog[open] { animation: open-view .35s var(--ease-emphasized); }
+@keyframes open-view {
+  from { transform: translateY(1.25rem); opacity:0; }
+}
+.viewer-head, .viewer-foot {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:1em;
+}
+.viewer h2 { font-size:clamp(2.25rem,4.8vw,6rem); }
+.viewer-head { margin-bottom: clamp(1rem, 4.35svh, 4.5rem); }
+.dismiss { gap:.8em; min-height:44px; }
+.dismiss:hover { color: var(--primary); }
+.gallery .viewer { padding:clamp(.9rem,1.9vw,2rem); }
+.gallery h2 { font-size:clamp(2rem,3.04vw,3.75rem); }
+.gallery .viewer-head { margin-bottom:1em; }
+.large-plate {
+  position:relative;
+  height: min(68svh, 65vw);
+  overflow: hidden;
+  background: var(--rice);
+}
+.plate {
+  position:absolute;
+  inset:0;
+  display:grid;
+  place-items:center;
+}
+.plate img { position:absolute; width:100%; height:100%; object-fit: contain; }
+.viewer-foot { font-size:clamp(.9rem,1.15vw,1.25rem); margin-top:1rem; }
+.slide-controls { gap: .72rem; flex: none; }
+.slide-controls button { width:44px; height:44px; border-radius:50%; border:1px solid var(--border); }
+
+@media (max-aspect-ratio: 1/1) {
+  .copy:not(.identity) {
+    left:7%;
+    width:86%;
+    top:68%;
+    font-size:clamp(.94rem, 1.72svh,1.35rem);
+    line-height:1.38;
+  }
+  .copy h2 { font-size:clamp(2.45rem,min(9vw,5.7svh),4.5rem); }
+  .copy p { margin-top:.66em; }
+  .copy .ink-link { margin-top:.68em; }
+  .viewer-foot { flex-wrap:wrap; }
+  .slide-controls { flex:1 0 auto; justify-content:center; }
+  .large-plate { height: min(62svh,90vw); }
+}
+@media (max-height: 738px) and (orientation: portrait) {
+  .copy:not(.identity) { font-size:clamp(.8rem,2svh,.98rem); top:65%; }
+  .copy h2 { font-size:clamp(2rem,5.1svh,2.3rem); }
+  .about-copy h2 { font-size:1.88rem; }
+}
+@media (max-height: 730px) and (orientation:landscape) {
+  .copy:not(.identity) { font-size: clamp(.78rem,2.1svh,1rem); line-height:1.4; }
+  .copy h2 { font-size:clamp(2.2rem,8.55svh,4.2rem); }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  .copy:not(.identity) { width:41vw; top:47%; font-size:.84rem; line-height:1.29; }
+  .copy h2 { font-size:2rem; }
+  .copy p, .copy .ink-link { margin-top:.53rem; }
+  .about-copy p:nth-of-type(2) { display:none; }
+}

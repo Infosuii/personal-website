@@ -1,0 +1,21 @@
+{
+  "build": "5c5cc5dd3e6f663ee1e61e3580fa270e40aac9087a5b52824f94399887bc4565",
+  "url": "http://127.0.0.1:5173/",
+  "at": "2026-12-16T19:09:55.874Z",
+  "hero": ".cinema > canvas",
+  "touch": ".leaf-trail",
+  "first": "277629992a7ca3a84c554ffd26be8fa22ac0813901adec94df20b57622731c68",
+  "screenshots": {
+    "ours-1280.png": "277629992a7ca3a84c554ffd26be8fa22ac0813901adec94df20b57622731c68",
+    "journey-1280.png": "92e6c1ab02151e1ebaf80d23f384ea6f3f8d299b4f62134a184f50f525b5dca3"
+  },
+  "views": [
+    {
+      "width": 1280,
+      "visiblePercent": 71.2,
+      "primaryAboveFold": true,
+      "touchSeen": true,
+      "clipped": []
+    }
+  ]
+}

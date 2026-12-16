@@ -1,0 +1,46 @@
+{
+  "round": 1,
+  "journey": "cc1ec2fc27de3efa087f8456cb90ab9b46b377cafb0c316effe8a4bb93eab52a",
+  "build": "5c5cc5dd3e6f663ee1e61e3580fa270e40aac9087a5b52824f94399887bc4565",
+  "references": [
+    "7c7fc49b9b28d0cc635f79530dfac51cffe84ecfbc7eeb3f44842ca6689dfb90",
+    "f6a90e7991077b169c9c9d6ca913c357dc9dd1fff008d48f1c4031af7d4f5606"
+  ],
+  "winner": "ours",
+  "change": "none",
+  "visualScore": 80,
+  "demoScore": 70,
+  "demoNote": "The project index search finds GAMBIT directly, and the gallery's captioned, numbered slides (01/03 to 03/03) make the call-then-replay comparison easy to follow. The main weakness is that this route isn't offered upfront: the hero shows only WORK/ABOUT/GITHUB and 'Scroll to view work', and the 'Project index' link appears only after scrolling through the 3D scenes. The payoff is also thin at 1280px. The incoming call and the delayed-call replay sit on separate slides, the in-game UI text is too small to read, and the 'What if I'd waited? 5 ticks later' difference is never called out. So the actual comparison relies on flipping back and forth and on the captions.",
+  "verdict": {
+    "remembered": "B",
+    "professional": "A",
+    "intuitive": "A",
+    "generated": "C",
+    "rationale": "B is the most memorable: a painterly red tree over wind-swept grass and misty mountains, paired with a serif name, gives a distinct identity you would recall the next day. It also states plainly what the person makes (games and simulations). Its weakness is that no work appears in the first viewport, so the 'see it in action' part of the job is left to a small scroll hint. A best fits the job of showing the product in action: a real app screenshot with an agent/MCP terminal overlay shows exactly how Paper works, and its two clear CTAs (download / open in browser) make the next action instantly obvious. Its restrained typography and paper texture read as polished and credible. C has a clear headline and CTA, but the dark gradient, abstract glossy cube, high-contrast serif-plus-gradient text and dense dropdown nav follow a very familiar dev-tool template. It shows nothing of the product working, so it reads as the most generic/generated.",
+    "panels": {
+      "A": {
+        "craft": 8,
+        "clarity": 9,
+        "originality": 6,
+        "fix": "Crop the screenshot so the terminal overlay's agent steps and the resulting rendered playlist artboard are both fully visible above the fold; currently the canvas is mostly empty and the payoff of 'shipping with agents' is cut off."
+      },
+      "B": {
+        "craft": 9,
+        "clarity": 6,
+        "originality": 9,
+        "fix": "Replace the tiny 'Scroll to view work' hint with a visible row of 2–3 project thumbnails (or a 'Play the latest game' button) along the bottom of the hero, so first-time visitors see the games and simulations without scrolling."
+      },
+      "C": {
+        "craft": 7,
+        "clarity": 7,
+        "originality": 3,
+        "fix": "Swap the abstract dark cube for a concrete product visual, such as a short code snippet sending an email beside the rendered inbox result, so visitors see Resend in action instead of generic 3D decoration."
+      }
+    }
+  },
+  "order": [
+    "design/refs/paper-1280.png",
+    "design/impact/ours-1280.png",
+    "design/refs/resend-1280.png"
+  ]
+}

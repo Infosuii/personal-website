@@ -1,0 +1,7 @@
+{
+  "shell": "story-landing",
+  "theme": "atelier",
+  "dark": false,
+  "baseline": 97,
+  "note": "Written by `npm run use --shell`. /hackathon:polish compares its audit score with `baseline` and fixes only regressions and the top items."
+}

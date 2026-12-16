@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.audit/
+.preview/
+__pycache__/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+playwright-report/
+test-results/
+content/projects.json.tmp

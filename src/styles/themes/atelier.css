@@ -1,0 +1,92 @@
+/* Atelier: warm, editorial and tactile. Cream paper, espresso ink, a terracotta accent and
+   a soft-serif display face. Generous radius; images get the room.
+   Use for: consumer apps, commerce, marketplaces, food/travel/hospitality, landing pages.
+   Fonts: npm i @fontsource-variable/fraunces @fontsource-variable/instrument-sans
+          next/font/google: Fraunces, Instrument_Sans
+   Density: airy · Radius: 14px · Motion: gentle springs */
+[data-theme="atelier"] {
+  color-scheme: light;
+  --font-body: "Instrument Sans Variable", "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-heading: "Fraunces Variable", "Fraunces", ui-serif, Georgia, serif;
+  --font-code: "JetBrains Mono Variable", ui-monospace, monospace;
+  --radius: 0.875rem;
+
+  --background: #f6f0e7;
+  --foreground: #241a14;
+  --card: #fffaf3;
+  --card-foreground: #241a14;
+  --popover: #fffaf3;
+  --popover-foreground: #241a14;
+  --primary: #a33a1c;
+  --primary-foreground: #fffaf3;
+  --secondary: #ebe1d2;
+  --secondary-foreground: #241a14;
+  --muted: #efe6d9;
+  --muted-foreground: #65564a;
+  --accent: #f1e5d4;
+  --accent-foreground: #241a14;
+  --destructive: #8f1d3a;
+  --destructive-foreground: #fffaf3;
+  --destructive-soft: #f8e4e6;
+  --success: #3c6526;
+  --success-foreground: #fffaf3;
+  --success-soft: #e8efd9;
+  --warning: #7f4f00;
+  --warning-foreground: #fffaf3;
+  --warning-soft: #f6e8c8;
+  --info: #2b5876;
+  --info-foreground: #fffaf3;
+  --info-soft: #e3ecf0;
+  --highlight: #f5d683;
+  --border: #e3d7c5;
+  --input: #96846f;
+  --ring: #a33a1c;
+  --chart-1: #a33a1c;
+  --chart-2: #3c6526;
+  --chart-3: #2b5876;
+  --chart-4: #a8761c;
+  --chart-5: #6b4c8a;
+  --elevation-1: 0 1px 2px rgb(60 36 20 / 0.08), 0 2px 6px -2px rgb(60 36 20 / 0.06);
+  --elevation-2: 0 24px 48px -16px rgb(60 36 20 / 0.28), 0 4px 10px rgb(60 36 20 / 0.08);
+}
+
+[data-theme="atelier"].dark {
+  color-scheme: dark;
+  --background: #1a1512;
+  --foreground: #f3eadf;
+  --card: #231c18;
+  --card-foreground: #f3eadf;
+  --popover: #29211c;
+  --popover-foreground: #f3eadf;
+  --primary: #f39573;
+  --primary-foreground: #2a120a;
+  --secondary: #322923;
+  --secondary-foreground: #f3eadf;
+  --muted: #2b231e;
+  --muted-foreground: #bfb1a3;
+  --accent: #33291f;
+  --accent-foreground: #f3eadf;
+  --destructive: #ff9fb3;
+  --destructive-foreground: #3a0a17;
+  --destructive-soft: #3d1c24;
+  --success: #a9d48a;
+  --success-foreground: #16280a;
+  --success-soft: #243020;
+  --warning: #f2c46d;
+  --warning-foreground: #2d1d00;
+  --warning-soft: #3a2d15;
+  --info: #93c2df;
+  --info-foreground: #0d2231;
+  --info-soft: #1d2b33;
+  --highlight: #6a4e12;
+  --border: #3a2f28;
+  --input: #8f7f70;
+  --ring: #f39573;
+  --chart-1: #f39573;
+  --chart-2: #a9d48a;
+  --chart-3: #93c2df;
+  --chart-4: #f2c46d;
+  --chart-5: #c9a6ec;
+  --elevation-1: 0 1px 2px rgb(0 0 0 / 0.45);
+  --elevation-2: 0 28px 56px -16px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 240 220 / 0.06);
+}

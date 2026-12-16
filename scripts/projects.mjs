@@ -1,0 +1,213 @@
+import { readdirSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { parseArgs } from "node:util";
+
+const root = join(import.meta.dirname, "..");
+const file = join(root, "content", "projects.json");
+const required = ["id", "title", "category", "url", "summary"];
+const optional = ["note", "status", "slides", "demo", "shore"];
+const ink = join(root, "public", "ink");
+const layers = new Set(["pine", "bamboo", "reeds", "boat", "stroke", "hills", "washi", "sun"]);
+const fields = [...required, ...optional];
+const reserved = new Set([
+  "root", "top", "main", "home", "name", "work", "work-heading", "about", "about-heading",
+  "projects", "projects-heading", "projects-title", "project-count", "project-list", "project-search",
+  "viewer", "viewer-title", "viewer-caption", "gallery", "gallery-title",
+]);
+const help = `Usage: npm run projects -- <command>
+  list [--json]                 Show display order or the complete JSON array
+  show ID                       Print one record as JSON
+  shores                        List available shoreline illustrations
+  add ID --title T --category C --url URL --summary TEXT
+  edit ID --description TEXT    Change only the supplied fields
+  edit ID --clear FIELD         Remove an optional field
+  move ID POSITION              Set final position, starting at 1
+  remove ID | delete ID         Remove a record, never its files
+  check                         Validate all records and local image paths
+  help                          Show this guide
+
+Add appends. Use --id ID instead of a positional ID on add if preferred.
+Add/edit accept --description as --summary and optional --note, --status,
+--shore, --demo and --slides '[{"src":"/work/image.webp","caption":"..."}]'.
+Or pass --json '{...}' instead of field flags. IDs cannot be edited.
+Append --dry-run to any write command to preview it without saving.`;
+
+function ensure(ok, message) {
+  if (!ok) throw new Error(message);
+}
+
+function parse(text, label) {
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    throw new Error(`${label}: invalid JSON: ${error.message}`);
+  }
+}
+
+function checkKeys(record, allowed, label) {
+  ensure(record && typeof record === "object" && !Array.isArray(record), `${label}: expected an object`);
+  for (const key of Object.keys(record)) ensure(allowed.includes(key), `${label}: unknown field "${key}"`);
+}
+
+function text(value, label) {
+  ensure(typeof value === "string" && value.trim(), `${label}: expected non-empty text`);
+}
+
+function link(value, label) {
+  const url = typeof value === "string" ? URL.parse(value) : null;
+  // URL parsing alone repairs missing slashes, whitespace and backslashes.
+  const valid = url && /^https:\/\/[^/?#@:]+(?::\d+)?(?:[/?#]|$)/i.test(value)
+    && !/[\s\\\x00-\x1f\x7f]|%(?![\da-f]{2})/i.test(value)
+    && url.hostname.includes(".")
+    && url.hostname.split(".").every(part => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(part));
+  ensure(valid, `${label}: expected an absolute HTTPS URL without credentials`);
+}
+
+function shoreline(name) {
+  if (typeof name !== "string" || !/^[a-z][a-z0-9-]*$/.test(name) || layers.has(name)) return false;
+  const path = join(ink, `${name}.webp`);
+  const stat = statSync(path, { throwIfNoEntry: false });
+  return stat?.isFile() && stat.size && realpathSync(path) === path;
+}
+
+function gallery(slides, id) {
+  ensure(Array.isArray(slides), `${id}.slides: expected an array`);
+  const seen = new Set();
+  for (const [i, slide] of slides.entries()) {
+    const label = `${id}.slides[${i}]`;
+    checkKeys(slide, ["src", "caption"], label);
+    text(slide.caption, `${label}.caption`);
+    const { src } = slide;
+    ensure(typeof src === "string" && /^\/work\/(?:[\w-]+\/)*[\w-]+\.(?:avif|gif|jpe?g|png|webp)$/i.test(src),
+      `${label}.src: expected a local image such as /work/image.webp`);
+    ensure(!seen.has(src), `${label}: duplicate image ${src}`);
+    seen.add(src);
+    const path = join(root, "public", src);
+    const stat = statSync(path, { throwIfNoEntry: false });
+    ensure(stat?.isFile() && stat.size && realpathSync(path) === path,
+      `${label}: missing, empty or linked image public${src}`);
+  }
+}
+
+function validate(projects) {
+  ensure(Array.isArray(projects), "content/projects.json must be an array");
+  const ids = new Set();
+  for (const [i, project] of projects.entries()) {
+    const label = `projects[${i}]`;
+    checkKeys(project, fields, label);
+    for (const key of required) text(project[key], `${label}.${key}`);
+    const { id, slides = [] } = project;
+    ensure(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(id), `${label}.id: use a lowercase slug starting with a letter`);
+    ensure(!reserved.has(id), `${id} is reserved for site navigation`);
+    ensure(!ids.has(id), `Duplicate project id: ${id}`);
+    ids.add(id);
+    link(project.url, `${id}.url`);
+    if ("demo" in project) link(project.demo, `${id}.demo`);
+    if ("note" in project) text(project.note, `${id}.note`);
+    if ("shore" in project) ensure(shoreline(project.shore), `${id}.shore: choose an illustration from "projects -- shores"`);
+    if ("status" in project) {
+      ensure(["Fork", "Deprecated"].includes(project.status), `${id}.status: use Fork or Deprecated`);
+    }
+    gallery(slides, id);
+  }
+}
+
+function payload(json, flags) {
+  ensure(json === undefined || !Object.keys(flags).length, "Use --json or field flags, not both");
+  if ("slides" in flags) flags.slides = parse(flags.slides, "--slides");
+  const data = json === undefined ? flags : parse(json, "--json");
+  checkKeys(data, [...fields, "description"], "Input");
+  if ("description" in data) {
+    ensure(!("summary" in data), "Use summary or description, not both");
+    data.summary = data.description;
+    delete data.description;
+  }
+  return data;
+}
+
+const format = value => JSON.stringify(value, null, 2);
+
+function save(projects, original) {
+  // Exclusive staging file: do not overwrite another agent's in-flight edit.
+  const staging = `${file}.tmp`;
+  writeFileSync(staging, `${format(projects)}\n`, { flag: "wx" });
+  try {
+    ensure(readFileSync(file, "utf8") === original, "Catalogue changed; re-read it and retry");
+    renameSync(staging, file);
+  } catch (error) {
+    unlinkSync(staging);
+    throw error;
+  }
+}
+
+function run([command = "help", ...args]) {
+  if (command === "delete") command = "remove";
+  if (command === "--help" || command === "-h") command = "help";
+  const arity = { help: 0, list: 0, shores: 0, check: 0, show: 1, add: 0, edit: 1, move: 2, remove: 1 };
+  ensure(Object.hasOwn(arity, command), `Unknown command "${command}". Run npm run projects -- help`);
+  const options = {};
+  if (["add", "edit", "move", "remove"].includes(command)) options["dry-run"] = { type: "boolean" };
+  if (command === "list") options.json = { type: "boolean" };
+  if (command === "edit") options.clear = { type: "string" };
+  if (command === "add" || command === "edit") {
+    for (const key of [...fields, "description", "json"]) options[key] = { type: "string" };
+  }
+  const { values, positionals, tokens } = parseArgs({ args, options, allowPositionals: true, tokens: true });
+  ensure(tokens.filter(t => t.kind === "option").length === Object.keys(values).length, "Pass each option only once");
+  ensure(positionals.length === arity[command] || (command === "add" && positionals.length === 1),
+    `Wrong arguments for ${command}. Run npm run projects -- help`);
+  if (command === "help") return help;
+  if (command === "shores") {
+    return readdirSync(ink).map(name => name.replace(/\.webp$/, "")).filter(shoreline).sort().join("\n");
+  }
+
+  const original = readFileSync(file, "utf8");
+  const projects = parse(original, "content/projects.json");
+  validate(projects);
+  const { "dry-run": dry, json, clear, ...flags } = values;
+  const [id, position] = positionals;
+  if (command === "check") return `OK: ${projects.length} projects validated.`;
+  if (command === "list") {
+    if (json) return format(projects);
+    return projects.map((p, i) => `${i + 1}\t${p.id}\t${p.title}\t${p.category}`).join("\n") || "No projects.";
+  }
+  const index = projects.findIndex(p => p.id === id);
+  ensure(command === "add" || index >= 0, `Unknown project "${id}"`);
+  if (command === "show") return format(projects[index]);
+
+  let result;
+  if (command === "remove") {
+    projects.splice(index, 1);
+    result = `remove ${id}`;
+  } else if (command === "move") {
+    ensure(/^[1-9]\d*$/.test(position) && Number(position) <= projects.length, `Position must be 1–${projects.length}`);
+    const [project] = projects.splice(index, 1);
+    projects.splice(Number(position) - 1, 0, project);
+    result = `move ${id} to ${position}`;
+  } else {
+    const data = payload(json, flags);
+    if (command === "add") {
+      ensure(id === undefined || !("id" in data), "Specify the id only once");
+      projects.push(id === undefined ? data : { id, ...data });
+    } else {
+      ensure(!("id" in data), "Project ids cannot be edited");
+      ensure(Object.keys(data).length || clear !== undefined, "Provide at least one field to edit");
+      if (clear !== undefined) {
+        ensure(optional.includes(clear) && !(clear in data), `--clear must name an unmodified optional field: ${optional.join(", ")}`);
+        delete projects[index][clear];
+      }
+      projects[index] = { ...projects[index], ...data };
+    }
+    result = `${command} ${id ?? data.id}\n${format(command === "add" ? projects.at(-1) : projects[index])}`;
+  }
+  validate(projects);
+  if (!dry) save(projects, original);
+  return `${dry ? "Dry run (not saved)" : "Saved"}: ${result}`;
+}
+
+try {
+  console.log(run(process.argv.slice(2)));
+} catch (error) {
+  console.error(`projects: ${error.message}`);
+  process.exitCode = 1;
+}

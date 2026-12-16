@@ -1,0 +1,18 @@
+{
+  "hero": ".cinema > canvas",
+  "primary": "main[data-mode='ready'] a.follow[href='#work']",
+  "touch": ".leaf-trail",
+  "routes": [],
+  "steps": [
+    { "label": "Stir the maple", "click": ".stir", "press": "ArrowLeft", "wait": 280 },
+    { "label": "Skim the field", "click": ".follow", "wait": 2020 },
+    { "label": "Pass under the tree to the docks", "wait": 1230 },
+    { "label": "Read GAMBIT beside the castle", "expect": "main[data-chapter='work'] #gambit h2", "wait": 2400 },
+    { "label": "Sail to DOOMSDAY", "click": "[aria-label='Next project']", "expect": "#doomsday h2", "wait": 1500 },
+    { "label": "Search the index for GAMBIT", "click": ".show-index", "fill": "input[type='search']", "value": "GAMBIT", "wait": 400 },
+    { "label": "Return to GAMBIT", "press": "Enter", "expect": "#gambit h2:focus", "wait": 320 },
+    { "label": "Open the campaign map", "click": "#gambit [aria-haspopup='dialog']", "expect": "dialog[open] img[src*='gambit-0']", "wait": 460 },
+    { "label": "Take the incoming call", "press": "ArrowRight", "expect": "dialog[open] img[src*='gambit-1']", "wait": 340 },
+    { "label": "Compare the replay five ticks later", "press": "ArrowRight", "expect": "dialog[open] img[src*='gambit-2']", "wait": 340 }
+  ]
+}
