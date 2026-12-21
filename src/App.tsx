@@ -1,12 +1,15 @@
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, Contrast, Pause, Play, Search } from "lucide-react";
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { About, cvPath, linkedIn } from "./components/About";
+import { Behind } from "./components/Behind";
 import { Gallery } from "./components/Gallery";
 import { Journey, StillLake } from "./components/Journey";
 import { Landscape } from "./components/Landscape";
 import { LeafTrail } from "./components/LeafTrail";
+import { WindSweep } from "./components/WindSweep";
 import { ProjectIndex, Work } from "./components/Work";
 import { number, profile, projects, type Project } from "./projects";
-import { destination, finish, last, visit, type Chapter } from "./route";
+import { destination, finish, journeySpeed, last, visit, type Chapter } from "./route";
 
 function OmSeal() {
   return (
@@ -42,7 +45,7 @@ function Passage({current}:{current:number}) {
       <span>{number(current+1)}</span>
       <div className="course" style={{backgroundSize:`${100 / Math.min(45,last-1)}% 100%`}}>
         <input type="range" min={1} max={last} value={current+1} aria-label="Choose project"
-          aria-valuetext={projects[current]?.title} onChange={e => visit(e.currentTarget.valueAsNumber,true)}/>
+          aria-valuetext={projects[current]?.title} onChange={e => visit(e.currentTarget.valueAsNumber,"instant")}/>
       </div>
       <span>{number(last)}</span>
     </div>
@@ -60,7 +63,8 @@ export function App() {
   const [mode,setMode]=useState<"loading"|"ready"|"fallback">("loading");
   const [gallery,setGallery]=useState<Project|null>(null);
   const [indexOpen,setIndexOpen]=useState(false);
-  const busy=!!gallery || indexOpen;
+  const [behindOpen,setBehindOpen]=useState(false);
+  const busy=!!gallery || indexOpen || behindOpen;
   const still=reduce||paused||mode==="fallback";
   const home=active==="home";
   const about=active==="about";
@@ -89,7 +93,7 @@ export function App() {
         setIndexOpen(true);
         return;
       }
-      if((e.target as Element).closest(".stir"))return;
+      if((e.target as Element).closest(".stir,[role=tablist]"))return;
       if(e.key!=="ArrowLeft" && e.key!=="ArrowRight")return;
       e.preventDefault();
       visit(page+(e.key==="ArrowRight"?1:-1));
@@ -113,16 +117,19 @@ export function App() {
     focusProject.current=project.id;
     setIndexOpen(false);
     if(location.hash!==`#${project.id}`)history.pushState(null,"",`#${project.id}`);
-    visit(destination(project.id)!,true);
+    visit(destination(project.id)!,"shortcut");
   }
 
   return (
     <main ref={root} data-mono={mono} data-still={still} data-mode={mode} onClick={travel}
-      data-chapter={active}>
-      <Journey root={root} paused={still} busy={busy} onChapter={setActive} onProject={setCurrent} onStatus={setMode}/>
+      data-chapter={active} style={{ "--journey-speed": journeySpeed } as CSSProperties}>
+      <div className="scenery">
+        <Journey root={root} paused={reduce || paused} busy={busy} onChapter={setActive} onProject={setCurrent} onStatus={setMode}/>
+        {mode==="fallback" && home && <Landscape enabled={false} visible/>}
+        {mode==="fallback" && active==="work" && <StillLake current={current}/>}
+      </div>
+      <WindSweep/>
       {!still && !busy && mode==="ready" && <LeafTrail/>}
-      {mode==="fallback" && home && <Landscape enabled={false} visible/>}
-      {mode==="fallback" && active==="work" && <StillLake current={current}/>}
       <div className="loader" aria-hidden={mode!=="loading"}>
         <img src="/crest.svg" alt="" width={58} height={58}/>
         <span className="meter technical">000%</span>
@@ -135,38 +142,35 @@ export function App() {
           {home?<London paused={still}/>:<a href="#home" className="technical wordmark">Om Dhande</a>}
         </div>
         <nav aria-label="Main" className="technical">
-          {active==="work" && projects.length ?
-            <button type="button" aria-haspopup="dialog" className="show-index" onClick={()=>setIndexOpen(true)}>
-              <Search size={15} strokeWidth={1.7}/>Project index
+          {projects.length ?
+            <button type="button" aria-haspopup="dialog" aria-keyshortcuts="/"
+              title="Search projects (/)" className="show-index" onClick={()=>setIndexOpen(true)}>
+              <Search aria-hidden="true" size={15} strokeWidth={1.7}/>
+              <span className="index-label">Project index</span><span className="index-short">Projects</span>
             </button> :
             <a href="#work">Work</a>}
           <a href="#about" aria-current={about?"location":undefined}>About</a>
           <a href={profile}>GitHub <ArrowUpRight aria-hidden="true" size={15} /></a>
+          <a href={linkedIn}>LinkedIn <ArrowUpRight aria-hidden="true" size={15} /></a>
         </nav>
       </header>
 
       <section id="home" aria-labelledby="name" inert={!home}>
         <div className="identity copy">
           <h1 id="name">Om Dhande<OmSeal /></h1>
-          <p>I study computer science at UCL and build games and simulations.</p>
+          <p>I’m a UCL computer science student and a researcher at Nexus Labs. I build competitive game AI and systems that coordinate teams of coding agents.</p>
+          <div className="profile-links">
+            <a className="ink-link" href="#about">Get in touch <ArrowRight aria-hidden="true" size={16} /></a>
+            <a className="ink-link" href={cvPath} target="_blank" rel="noopener" title="Open CV in a new tab (PDF)">
+              View CV <ArrowUpRight aria-hidden="true" size={16} />
+            </a>
+          </div>
         </div>
         {!still && home && <button type="button" className="stir" aria-label="Stir the leaves" aria-description="Use Space or the arrow keys to send a gust through the maple and grass."/>}
       </section>
       <Work active={active==="work"} current={current} open={setGallery}/>
       <section id="about" aria-labelledby="about-heading" inert={!about}>
-        <div className="copy about-copy">
-            <h2 id="about-heading">About me</h2>
-            <p>I’m Om, a computer science student at University College London.</p>
-            <p>
-              I like asking “what if?” In GAMBIT, my teammates and I built a replay mode
-              so you can make the same call a little later and see how the negotiation changes.
-            </p>
-            <p>
-              One of my favourite details in <em>Ghost of Tsushima</em> is that you can
-              find your way just by watching the grass. That’s where the field on this page came from.
-            </p>
-            <a className="ink-link" href={profile}>Find me on GitHub <ArrowUpRight size={18} /></a>
-        </div>
+        <About openBehind={()=>setBehindOpen(true)} />
       </section>
       <footer className="scene-bar">
         {home || about ?
@@ -198,8 +202,9 @@ export function App() {
         </div>
       </footer>
       <span className="sr-only" role="status">{home?"The field":about?"About":projects[current]?.title ?? "Projects"}</span>
-      {indexOpen && <ProjectIndex current={current} close={()=>setIndexOpen(false)} select={choose}/>}
+      {indexOpen && <ProjectIndex current={active==="work"?current:-1} close={()=>setIndexOpen(false)} select={choose}/>}
       {gallery && <Gallery project={gallery} close={()=>setGallery(null)}/>}
+      {behindOpen && <Behind close={()=>setBehindOpen(false)}/>}
     </main>
   );
 }

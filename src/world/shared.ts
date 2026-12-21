@@ -56,19 +56,51 @@ export const atmosphere = `
   uniform sampler2D uPaper, uValley;
   float sq(float k) { return k*k; }
   float bell(vec2 v) { return exp(-dot(v,v)); }
-  vec4 harbourMist(vec3 c) {
-    float density=smoothstep(0.,.535,uLake);
-    c=mix(vec3(.93,.936,.902),c,density);
-    return vec4(c*c,density);
+  vec4 harbourMist(vec3 c, float depth) {
+    float mist=.035+.38*smoothstep(18.,70.,depth);
+    c=mix(c,vec3(.93,.936,.902),mist);
+    return vec4(c*c,1.);
   }
   vec2 cursor(vec4 clip) {
     return (clip.xy / max(.01,clip.w) * .5 + .5 - uMouse) * vec2(uAspect,1.);
   }
 `;
 
-// A single draw call for an entire canopy or hillside. Only the roots and
-// variation per plant are uploaded; the GPU bends the shared strip in place.
-export function instances(plane: T.PlaneGeometry, roots: number[], traits: number[], mat: T.Material) {
+// Software WebGL pays a high cost for each tiny instance. Give it the same
+// shader inputs in one indexed batch, expanded once rather than every frame.
+function batch(plane: T.PlaneGeometry, roots: number[], traits: number[]) {
+  const geometry = new T.BufferGeometry();
+  const count = roots.length / 3;
+  const { position, uv } = plane.attributes;
+  const faces = plane.index!.array;
+  const vertices = position.count * count;
+  const indices = new Uint32Array(faces.length * count);
+  const xyz = new Float32Array(vertices * 3), st = new Float32Array(vertices * 2);
+  const root = new Float32Array(vertices * 3), trait = new Float32Array(vertices * 4);
+  for (let i=0; i<count; i++) {
+    const start = i * position.count;
+    xyz.set(position.array, start * 3);
+    st.set(uv.array, start * 2);
+    for (let j=0; j<faces.length; j++) indices[i*faces.length+j] = start + faces[j];
+    for (let j=start; j<start+position.count; j++) {
+      for (let k=0; k<3; k++) root[j*3+k] = roots[i*3+k];
+      for (let k=0; k<4; k++) trait[j*4+k] = traits[i*4+k];
+    }
+  }
+  geometry.setIndex(new T.BufferAttribute(indices, 1));
+  geometry.setAttribute("position", new T.BufferAttribute(xyz, 3));
+  geometry.setAttribute("uv", new T.BufferAttribute(st, 2));
+  geometry.setAttribute("root", new T.BufferAttribute(root, 3));
+  geometry.setAttribute("trait", new T.BufferAttribute(trait, 4));
+  return geometry;
+}
+
+export function instances(plane: T.PlaneGeometry, roots: number[], traits: number[], mat: T.Material, software=false) {
+  if (software) {
+    const mesh = new T.Mesh(batch(plane, roots, traits), mat);
+    mesh.frustumCulled = false;
+    return mesh;
+  }
   const geo = new T.InstancedBufferGeometry();
   geo.index = plane.index;
   geo.setAttribute("position", plane.attributes.position);

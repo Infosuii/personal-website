@@ -1,5 +1,5 @@
-import { ArrowUpRight, Images, Search, X } from "lucide-react";
-import { useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { ArrowUpRight, CirclePlay, Images, Search, X } from "lucide-react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { InViewReveal } from "@/registry/motion/in-view-reveal";
 import { number, projects, type Project } from "../projects";
 import { last } from "../route";
@@ -8,7 +8,7 @@ import { Dialog } from "./Gallery";
 const entries = projects.map((project, index) => ({
   project, index,
   text: [project.title, project.id, project.category, project.status, project.summary, project.note,
-    project.url.split("/").pop()].join(" ").toLowerCase(),
+    project.linkLabel, project.url.split("/").pop()].join(" ").toLowerCase(),
 }));
 
 type WorkProps = {
@@ -19,31 +19,40 @@ type WorkProps = {
 
 function Sheet({ project, open }: Pick<WorkProps, "open"> & { project: Project }) {
   const github = new URL(project.url).hostname === "github.com";
+  const GalleryIcon = project.slides.some(slide => slide.video) ? CirclePlay : Images;
   const titleSize = project.title.length > 16 ? "long" : project.title.length > 9 ? "medium" : "short";
   const [more, setMore] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const button = toggle.current;
+    // Reveal the extra lines inside the sheet without scrolling the camera.
+    if (button) button.parentElement!.scrollTop = more ? button.offsetTop : 0;
+  }, [more]);
   return (
     <article id={project.id} className="sheet" data-size={titleSize}>
       <div className="sheet-body">
-        <div className="project-meta technical">
-          <span>{project.category}</span>
-          {project.status && <span>{project.status}</span>}
+        <div className="sheet-story">
+          <div className="project-meta technical">
+            <span>{project.category}</span>
+            {project.status && <span>{project.status}</span>}
+          </div>
+          <h2 className="project-title" tabIndex={-1}>{project.title}</h2>
+          <p className="summary">{project.summary}</p>
+          {project.note && (
+            <>
+              <button ref={toggle} type="button" className="read-more" aria-expanded={more} onClick={() => setMore(!more)}>
+                {more ? "Less" : "Read more"}
+              </button>
+              <p className="project-note" data-open={more}>{project.note}</p>
+            </>
+          )}
         </div>
-        <h2 className="project-title" tabIndex={-1}>{project.title}</h2>
-        <p className="summary">{project.summary}</p>
-        {project.note && (
-          <>
-            <button type="button" className="read-more" aria-expanded={more} onClick={() => setMore(!more)}>
-              {more ? "Less" : "Read more"}
-            </button>
-            <p className="project-note" data-open={more}>{project.note}</p>
-          </>
-        )}
         <div className="project-links">
-          <a className="ink-link" href={project.url}>{github ? "View on GitHub" : "View project"} <ArrowUpRight size={16}/></a>
+          <a className="ink-link" href={project.url}>{project.linkLabel ?? (github ? "View on GitHub" : "View project")} <ArrowUpRight size={16}/></a>
           {project.demo && <a className="ink-link" href={project.demo}>Demo <ArrowUpRight size={16}/></a>}
           {project.slides.length > 0 &&
             <button type="button" className="ink-link" aria-haspopup="dialog" onClick={() => open(project)}>
-              Gallery <Images size={17} strokeWidth={1.55}/>
+              Gallery <GalleryIcon size={17} strokeWidth={1.55}/>
             </button>}
         </div>
       </div>

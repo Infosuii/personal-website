@@ -1,9 +1,12 @@
 import { useEffect, useRef, type RefObject } from "react";
-import { destination, dolly, last, measureRoute, reflectStop, type Chapter } from "../route";
+import { flushSync } from "react-dom";
+import { crossingTime, destination, dolly, last, measureRoute, reflectStop, type Chapter, type Travel } from "../route";
+import { closePainting, loadField } from "../world/paint";
 import type { createStage, Frame } from "../world/stage";
 import { clamp, ease, mix, shores } from "../world/voyage";
+import { startWind } from "./WindSweep";
 
-type Stage=Awaited<ReturnType<typeof createStage>>;
+type Stage=ReturnType<typeof createStage>;
 type Props = {
   root: RefObject<HTMLElement | null>;
   paused: boolean;
@@ -80,17 +83,19 @@ export function Journey({root,paused,busy,onChapter,onProject,onStatus}:Props){
     const trace=tracking(svg.current!);
     const meter=main.querySelector<HTMLElement>(".meter")!;
     const book=main.querySelector<HTMLElement>(".book")!;
+    const about=main.querySelector<HTMLElement>("#about")!;
     const abort=new AbortController();
     const signal=abort.signal;
-    const f:Frame={page:0,time:0,x:.5,y:.5,hover:0,breeze:0,velocity:0,lastGust:-5,gustX:0,gustY:0};
+    const f:Frame={page:0,time:0,x:.5,y:.5,hover:0,breeze:0,velocity:0,lastGust:-5,gustX:0,gustY:0,paper:0};
     let route=measureRoute();
     let width=1,height=1;
     let stage:Stage|undefined;
     let target=0, speed=0, chapter:Chapter|undefined, current=-1;
     let tick=0, previousTime=0, lastMove=-10, pointerX=.5,pointerY=.5;
-    let scrollTime=0;
+    let scrollTime=0, wheeling=false;
     let swipeStart:number|undefined;
     let glide:{from:number; to:number; duration:number; elapsed:number}|undefined;
+    let cancelWind:(()=>void)|undefined;
     let motion=0;
     let loaded=false, issued=false;
 
@@ -100,8 +105,28 @@ export function Journey({root,paused,busy,onChapter,onProject,onStatus}:Props){
     wake.current=request;
 
     function scroll(){
-      if(glide)return;
-      const next=route.position(window.scrollY);
+      // Pausing or rotating can clamp scrollY before ResizeObserver fires.
+      // Let resize() map the current stop onto the new track first.
+      if(glide || about.offsetTop!==route.end)return;
+      let y=window.scrollY;
+      if((wheeling || swipeStart!==undefined) && stage && issued && !suspended.current.paused && !suspended.current.busy){
+        const camera=route.distance(f.page);
+        // On reversal, steer from the visible scene instead of unwinding the
+        // previous flick. Ignore subpixel rounding from our own scrollTo.
+        const delta=y-route.distance(target);
+        const reverse=wheeling && Math.abs(delta)>1 && delta*(target-f.page)<0;
+        const travel=reverse?delta:y-camera;
+        // Discard excess momentum at the native scroll position too, so a
+        // single flick can't queue several titles after the wheel stops.
+        const lead=route.leg*.9;
+        const limited=camera+Math.max(-lead,Math.min(lead,travel));
+        if(Math.abs(y-limited)>1){
+          y=limited;
+          // A scrollTo during a touch drag emits an early scrollend.
+          if(wheeling)window.scrollTo({top:y,behavior:"instant"});
+        }
+      }
+      const next=route.position(y);
       // A single jump of several screens (Home, End or the scrollbar) is a
       // destination, not a backlog of cards to play after input stops.
       if(Math.abs(next-target)>2)issued=false;
@@ -109,57 +134,75 @@ export function Journey({root,paused,busy,onChapter,onProject,onStatus}:Props){
       scrollTime=performance.now();
       request();
     }
-    function touchStart(event:TouchEvent){
-      swipeStart=event.touches.length===1 && chapter==="work" && !suspended.current.busy
-        ? window.scrollY : undefined;
-    }
     function settleSwipe(){
+      wheeling=false;
       const start=swipeStart;
       swipeStart=undefined;
       if(start===undefined || glide || suspended.current.busy)return;
       const distance=window.scrollY-start;
       const from=route.position(start);
       const adjacent=Math.round(from)+Math.sign(distance);
-      // Complete a deliberate swipe only once native momentum has ended. Short
-      // drags can still scrub the water; a long flick can cover multiple stops.
-      if(Math.abs(distance)<height*.3 || Math.abs(from-Math.round(from))>.25 ||
-         adjacent<1 || adjacent>last || Math.abs(target-from)>1.15)return;
-      window.scrollTo({top:route.distance(adjacent),behavior:"instant"});
+      // Let short drags scrub the water. A deliberate swipe settles one stop away.
+      const snap=chapterAt(from)==="work" && Math.abs(distance)>=height*.45 &&
+        Math.abs(from-Math.round(from))<=.25 && adjacent>=1 && adjacent<=last &&
+        Math.abs(adjacent-f.page)<=1.25;
+      const top=route.distance(snap?adjacent:target);
+      if(Math.abs(top-window.scrollY)>1)window.scrollTo({top,behavior:"instant"});
     }
-    function interrupt(){
+    function interrupt(event:Event){
+      if(main.dataset.wind)stopWind();
+      wheeling=event.type==="wheel";
+      swipeStart=event.type==="touchstart" && (event as TouchEvent).touches.length===1 && !suspended.current.busy
+        ? window.scrollY : undefined;
       if(!glide)return;
       glide=undefined;
       scroll();
     }
-    function seek(page:number,direct=false){
+    function stopWind(){
+      cancelWind?.();
+      cancelWind=undefined;
+    }
+    function jump(page:number){
+      f.page=target=page;
+      issued=false;
+      window.scrollTo({top:route.distance(page),behavior:"instant"});
+    }
+    function seek(page:number,travel:Travel){
+      stopWind();
+      stage?.prepare(page);
+      wheeling=false;
       swipeStart=undefined;
       const distance=Math.abs(page-f.page);
       speed=0;
-      if(direct || !issued || suspended.current.paused || distance>1.45 || distance<.005){
-        glide=undefined;
-        f.page=target=page;
-        issued=false;
-        window.scrollTo({top:route.distance(page),behavior:"instant"});
-      }else{
-        const field=Math.min(page,f.page)<1;
-        const arrival=Math.max(page,f.page)>last;
-        const duration=(field?6.45:arrival?4.6:2.65)*Math.sqrt(distance);
+      glide=undefined;
+      if(travel==="instant" || !loaded || !issued || suspended.current.paused || distance<.005){
+        jump(page);
+      }else if(travel==="auto" && stage && distance<=1.45){
+        const duration=crossingTime(Math.round(f.page),page)*Math.sqrt(distance);
         glide={from:f.page,to:page,duration,elapsed:0};
+      }else{
+        cancelWind=startWind(main,page>f.page?"forward":"back",()=>{
+          jump(page);
+          // Commit the camera and the mounted project before the new frame is captured.
+          cancelAnimationFrame(tick);
+          flushSync(()=>update(performance.now()));
+        });
+        return;
       }
       request();
     }
     function hash(){
       const page=destination(window.location.hash.slice(1) || "home");
-      if(page!==undefined)seek(page,true);
+      if(page!==undefined)seek(page,"instant");
     }
     function navigate(event:Event){
-      const {page,direct}=(event as CustomEvent).detail;
-      seek(page,direct);
+      const {page,travel}=(event as CustomEvent).detail;
+      seek(page,travel);
     }
     function resize(){
       const previous=route;
-      width=screen.clientWidth;
-      height=screen.clientHeight;
+      width=Math.max(1,screen.clientWidth);
+      height=Math.max(1,screen.clientHeight);
       route=measureRoute();
       if(issued && (previous.start!==route.start || previous.end!==route.end)){
         window.scrollTo({top:route.distance(target),behavior:"instant"});
@@ -211,15 +254,21 @@ export function Journey({root,paused,busy,onChapter,onProject,onStatus}:Props){
       if(signal.aborted)return;
       stage?.dispose();
       stage=undefined;
+      loaded=true;
       onStatus("fallback");
       request();
     }
     function update(now:number){
       tick=0;
-      const {paused,busy}=suspended.current;
-      if(document.hidden || busy)return;
-      const dt=Math.min(.10,(now-previousTime)/1000);
-      previousTime=now;
+      const {busy}=suspended.current;
+      if(main.dataset.wind && (suspended.current.paused || busy))stopWind();
+      if(document.hidden || busy){
+        previousTime=0;
+        return;
+      }
+      const paused=suspended.current.paused || !stage;
+      const dt=previousTime ? Math.min(.10,(now-previousTime)/1000) : 0;
+      previousTime=paused?0:now;
       const a=1-Math.exp(-10.8*dt);
       const previous=f.page;
       if(paused || !issued){
@@ -250,20 +299,24 @@ export function Journey({root,paused,busy,onChapter,onProject,onStatus}:Props){
       }
       if(!issued || f.page!==previous || paused){
         const delta=at==="home"?f.page:at==="about"?f.page-last-1:f.page-Math.max(1,Math.min(last,f.page));
-        const alpha=at==="home"?1-ease((f.page-.036)/.148):at==="about"?ease((delta+.43)/.35):
-          ease((f.page-.802)/.178)*(1-ease((f.page-last-.02)/.275));
+        // Finish dismissing the introduction even if the wheel stops mid-fade.
+        main.toggleAttribute("data-departed",f.page>.072);
+        const alpha=at==="home"?1:at==="about"?ease((delta+.302)/.21):
+          ease((f.page-.86)/.116)*(1-ease((f.page-last-.055)/.2));
+        main.toggleAttribute("data-between",alpha===0);
         main.style.setProperty("--copy-alpha",String(alpha));
         main.style.setProperty("--copy-offset",`${-delta*154}px`);
-        main.style.setProperty("--print-opacity",String(ease((f.page-.746)/.222)*(1-ease((f.page-last-.18)/.4))));
-        main.style.setProperty("--canopy",String(ease((f.page-.1)/.16)*(1-ease((f.page-.56)/.15))));
+        const print=ease((f.page-.78)/.138)*(1-ease((f.page-last-.195)/.24));
+        main.style.setProperty("--footer-wash",String(ease((f.page-.715)/.115)));
         main.style.setProperty("--progress",`${clamp((f.page-1)/Math.max(1,last-1))*100}%`);
         // At the midpoint the mask is clear, so only one project ever needs
         // to be mounted. Reversing the camera retraces the same brush edge.
         const distance=f.page>1 && f.page<last ? Math.abs(f.page-stop) : 0;
         const wash=clamp((distance-.225)/.275);
+        f.paper=print*(1-.43*ease(wash));
+        main.style.setProperty("--print-opacity",String(f.paper));
         book.toggleAttribute("data-washing",wash>0);
         book.style.setProperty("--wash",String(wash*wash*(2-wash)));
-        book.style.visibility=alpha<.06 && at==="work"?"hidden":"";
       }
       issued=true;
       if(!paused){
@@ -282,7 +335,7 @@ export function Journey({root,paused,busy,onChapter,onProject,onStatus}:Props){
       }
       if(stage){
         try {
-          trace(stage.render(f),f,width,height);
+          trace(stage.render(f,width,height),f,width,height);
           if(!loaded){loaded=true;onStatus("ready");}
         } catch(error) {
           console.warn("Using the illustrated landscape",error);
@@ -299,11 +352,13 @@ export function Journey({root,paused,busy,onChapter,onProject,onStatus}:Props){
     sizes.observe(screen);
     window.addEventListener("scroll",scroll,{passive:true,signal});
     window.addEventListener("voyage",navigate,{signal});
+    main.addEventListener("animationend",e=>{
+      if(e.animationName==="wind-pass")stopWind();
+    },{signal});
     window.addEventListener("hashchange",hash,{signal});
     for(const input of ["wheel","touchstart","pointerdown","keydown"]){
       window.addEventListener(input,interrupt,{passive:true,signal});
     }
-    window.addEventListener("touchstart",touchStart,{passive:true,signal});
     window.addEventListener("scrollend",settleSwipe,{signal});
     window.addEventListener("pointermove",move,{passive:true,signal});
     window.addEventListener("pointerdown",down,{passive:true,signal});
@@ -314,20 +369,29 @@ export function Journey({root,paused,busy,onChapter,onProject,onStatus}:Props){
     window.addEventListener("keydown",key,{signal});
     document.addEventListener("visibilitychange",request,{signal});
     screen.addEventListener("webglcontextlost",fail,{signal});
-    import("../world/stage")
-      .then(mod=>{
-        signal.throwIfAborted();
-        return mod.createStage(screen,signal,n=>{
+    async function load(){
+      const context=screen.getContext("webgl2",{alpha:false,antialias:false,powerPreference:"high-performance"});
+      if(!context)return fail();
+      const [mod,field]=await Promise.all([
+        import("../world/stage"),
+        loadField(signal,n=>{
           if(!signal.aborted)meter.textContent=`${Math.round(n*100).toString().padStart(3,"0")}%`;
-        },request,target);
-      })
-      .then(value=>{
-        if(signal.aborted){value.dispose();return;}
-        stage=value;
-        request();
-      }).catch(fail);
+        }),
+      ]);
+      // Give geometry construction and the first shader uploads separate frames.
+      await new Promise(requestAnimationFrame);
+      if(signal.aborted || loaded){
+        field.forEach(closePainting);
+        return;
+      }
+      stage=mod.createStage(context,field,request,target);
+      meter.textContent="100%";
+      request();
+    }
+    load().catch(fail);
     return ()=>{
       abort.abort();
+      stopWind();
       sizes.disconnect();
       cancelAnimationFrame(tick);
       stage?.dispose();

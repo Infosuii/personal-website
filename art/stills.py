@@ -17,7 +17,7 @@ with sync_playwright() as pw:
     page.wait_for_selector('main[data-mode="ready"][data-chapter="about"] .cinema canvas')
     # Leave the scroll heights alone. The live page supplies its own text and washes.
     page.add_style_tag(content="""
-        main > :not(.cinema), .cinema > :not(canvas) { opacity: 0 !important; visibility: hidden !important; }
+        main > :not(.scenery), .cinema > :not(canvas) { opacity: 0 !important; visibility: hidden !important; }
         .cinema::before, .cinema::after { content: none !important; }
     """)
     page.locator("#about-heading").wait_for(state="hidden")

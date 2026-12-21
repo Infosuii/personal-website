@@ -21,18 +21,22 @@ const sky = atmosphere + `
     c = mix(c,vec3(1.,.992,.951),light*.23);
     if(uLake > 0.) {
       vec2 wash = vec2(q.x,(q.y-uHorizon)/uScale);
-      vec3 rice = texture2D(uWashi, vUv).rgb;
+      vec4 paper = texture2D(uWashi, vUv);
+      vec3 rice = mix(vec3(.972,.955,.92),paper.rgb,paper.a);
       c = mix(c, rice, uLake*.93);
       float setting=smoothstep(.54,1.,uPath);
-      float cx=mix(uAspect<=1.?.44:.615, uAspect<=1.?.67:.778, setting);
-      vec2 at=vec2((q.x-cx+.11*sin(uSkyPan)+pan.x)*uAspect/uScale,
-                    wash.y+.215-.065*setting+pan.y);
+      float cx=mix((uAspect<=1.?.44:.615)-.089*sin(uSkyPan),uAspect<=1.?.705:.804,setting);
+      cx+=.052*uDusk;
+      vec2 at=vec2((q.x-cx+pan.x)*uAspect/uScale,
+                    wash.y+.215-.058*setting+.059*uDusk+pan.y);
       float size=mix(.355,.268,setting);
       vec4 sun=texture2D(uSun,vec2(at.x,-at.y)/size+.5);
       c=mix(c, vec3(1.,.686,.48), (.2+.55*bell(at*2.2))*setting*(.85+.15*mist));
       c=mix(c,mix(sun.rgb,vec3(1.,.985,.815),uDusk),uLake*sun.a);
-      vec2 ridge=vec2(.5+(q.x-.5)*uAspect/(uScale*3.21)+.19*sin(uSkyPan*.91-1.22),
-                      .493-wash.y);
+      // Leave room to pan without stretching a single edge texel on wide screens.
+      float span=min(.92,uAspect/(uScale*3.21));
+      float sweep=min(.19,.499-.5*span)*sin(uSkyPan*.91-1.22);
+      vec2 ridge=vec2(.5+(q.x-.5)*span+sweep,.493-wash.y);
       vec4 range=texture2D(uHills,ridge);
       c=mix(c,range.rgb,range.a*uLake*(.93-.57*uDusk));
       float wisp = smoothstep(.16,.94,veil)*bell(vec2(0.,(wash.y+.04)*8.));
@@ -45,30 +49,37 @@ const sky = atmosphere + `
 
 const finish = atmosphere + `
   varying vec2 vUv;
-  uniform sampler2D uImage;
+  uniform sampler2D uImage, uDepth;
   float rand(vec2 co){
     vec3 p3=fract(co.xyx*.1031);
     p3 += dot(p3,p3.yzx+33.33);
     return fract((p3.x+p3.y)*p3.z);
   }
-  vec3 readFrame(vec2 uv) {
-    return sqrt(max(vec3(0.),texture2D(uImage,uv).rgb));
-  }
   void main(){
     vec2 p = vUv;
     float y=1.-p.y;
     vec2 dir = p-.5;
-    vec2 lens = dir*dot(dir,dir)*uRush;
-    vec3 c=readFrame(p);
-    if (uRush>.004) {
-      vec3 smear = c;
-      for (int i=1;i<=6;i++) smear += readFrame(p-lens*float(i)*.029);
-      c = mix(c,smear/7.,.82);
-      c.r=mix(c.r,readFrame(p+lens*.016).r,uRush*.37);
-      c.b=mix(c.b,readFrame(p-lens*.026).b,uRush*.49);
-    }
+    // Only stalks and branches within a few metres of the lens lose focus.
+    float blur=smoothstep(.013,.055,1.-texture2D(uDepth,p).r);
+    vec2 drift=dir*dot(dir,dir)*uRush*.023;
+    vec3 light;
+    if (blur>.005) {
+      light=texture2D(uImage,p).rgb;
+      vec2 radius=vec2(1./uAspect,1.)*blur*.0043;
+      for (int i=1;i<=6;i++) {
+        float angle=float(i)*2.4;
+        vec2 offset=vec2(cos(angle),sin(angle))*radius*sqrt(float(i)/6.);
+        light+=texture2D(uImage,p+offset-drift*float(i)).rgb;
+      }
+      light/=7.;
+    } else if (uRush>.004) {
+      // Away from the lens three bilinear samples cover the same line of motion.
+      light=(texture2D(uImage,p-drift*.6).rgb+texture2D(uImage,p-drift*3.).rgb+
+             texture2D(uImage,p-drift*5.4).rgb)/3.;
+    } else light=texture2D(uImage,p).rgb;
+    vec3 c=sqrt(max(vec3(0.),light));
     float paper=(1.-smoothstep(.21,.53,p.x))*(1.-smoothstep(.61,.85,y));
-    c = mix(c,vec3(.97,.965,.929),paper*uDusk*.77*step(1.,uAspect));
+    c = mix(c,vec3(.97,.965,.929),paper*uDusk*.88*step(1.,uAspect));
     if (uAspect<=1.) {
       float wash = smoothstep(.35,.49,y);
       c=mix(c,vec3(.961,.952,.923),wash*uDusk*.98);
@@ -80,10 +91,14 @@ const finish = atmosphere + `
   }
 `;
 
-export function scenery(air: Air, frame: T.Texture, hills: T.Texture, washi: T.Texture, sun: T.Texture) {
+export function scenery(air: Air, frame: T.WebGLRenderTarget, hills: T.Texture, washi: T.Texture, sun: T.Texture) {
+  // Shade the sky only where opaque grass, branches and timber left a gap.
+  const backdrop=quad({...air, uHills:{value:hills}, uWashi:{value:washi}, uSun:{value:sun}},sky);
+  backdrop.material.depthTest=true;
+  backdrop.renderOrder=10;
   return {
-    sky: quad({...air, uHills:{value:hills}, uWashi:{value:washi}, uSun:{value:sun}},sky),
-    final: quad({...air,uImage:{value:frame}},finish),
+    sky: backdrop,
+    final: quad({...air,uImage:{value:frame.texture},uDepth:{value:frame.depthTexture}},finish),
   };
 }
 

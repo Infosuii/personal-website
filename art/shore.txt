@@ -1,0 +1,20 @@
+One original miniature landscape for a Japanese ink handscroll, a wide transparent
+PNG cut-out in a 2:1 frame. The attached city is a neighbouring scene. Match its
+brushwork, viewpoint and proportions, but paint this different place:
+
+{motif}
+
+Look across a lake at water level. Use a strong, asymmetric silhouette that reads
+from a distance. Focus the eye a little right of centre. Make the structure
+beautiful up close: confident tapering ink lines, pools of sumi black, silvery
+dry brush on rocks and pine needles, luminous opaque warm-white highlights.
+All monochrome except for a few very small vermilion accents. A wind from
+the right blows the cloth and branches to the left. Let the two low ends
+of the land disappear in mist. Leave generous holes of clear air between forms.
+
+Isolate the ENTIRE shoreline on real transparent alpha, including inside arches.
+Leave space on all four sides. Highest point about 10% down. Ground ends in one
+straight horizontal bank 90% down, cleanly cut off, with nothing beneath it.
+The background, sun and water are rendered separately: absolutely no sky,
+distant mountain backdrop, water, reflection, boats, shadow underneath, paper
+rectangle, lettering, signature, seal or frame. No gold, fantasy glow or UI.

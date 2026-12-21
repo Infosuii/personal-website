@@ -74,7 +74,7 @@ function shipwright(air:Air) {
 }
 
 const cloth = atmosphere + `
-  uniform float streamer, wind;
+  uniform float streamer, wind, trim;
   varying vec2 tex;
   varying float light;
   void main() {
@@ -98,7 +98,7 @@ const cloth = atmosphere + `
       float belly=sin(u*3.14159)*sin(v*2.5+.33);
       float seam=sin(fract(v*7.)*3.14159);
       float fill=.44+.285*gust;
-      float swing=-.258-.176*sin(uTime*.92)-.18*wind;
+      float swing=trim-.245-.105*sin(uTime*.92)-.18*wind;
       p.x=.13+t*cos(swing)+belly*.128*gust;
       p.y=mix(hem,top,v)+.038*gust*sin(4.*v+uTime*2.4)*(1.-u)-.09*belly;
       p.z=.086+t*sin(swing)+belly*fill+.038*seam*(.8+gust);
@@ -130,17 +130,17 @@ const silk = atmosphere + `
       c=mix(c,vec3(.19,.096,.052),max(band,1.-smoothstep(.006,.012,edge)));
     }
     c=(c+.046*grain.y)*light;
-    gl_FragColor=harbourMist(c);
+    gl_FragColor=harbourMist(c,1./gl_FragCoord.w);
   }
 `;
 
 export function junk(air:Air) {
   const hull=shipwright(air);
-  const wind={value:0};
+  const wind={value:0},trim={value:0};
   for(const streamer of [0,1]){
     const sail=new T.Mesh(new T.PlaneGeometry(1,1,32,streamer?2:56),new T.ShaderMaterial({
-      uniforms:{...air,wind,streamer:{value:streamer}},
-      vertexShader:cloth,fragmentShader:silk,side:T.DoubleSide,transparent:true,forceSinglePass:true,
+      uniforms:{...air,wind,trim,streamer:{value:streamer}},
+      vertexShader:cloth,fragmentShader:silk,side:T.DoubleSide,
     }));
     sail.frustumCulled=false;
     hull.add(sail);
@@ -152,6 +152,7 @@ export function junk(air:Air) {
     const wave=Math.sin(1.53*t+.24*x)+.38*Math.sin(2.97*t+.41*z);
     wind.value+= (1.06*Math.abs(f.velocity)+.56*f.breeze-wind.value)*(1-Math.exp(-3.71*dt));
     const yaw=heading+.041*Math.sin(t*.75)+.077*f.velocity;
+    trim.value=.78*Math.sin(heading);
     hull.position.set(x+.132*Math.sin(.748*t),lakeLevel+.059*wave,z+.14*Math.cos(.88*t));
     hull.rotation.set(.026*wave+.058*wind.value,yaw,.018*Math.sin(1.6*t+.11*x)+.012*wind.value,"YXZ");
     keel.set(hull.position.x,hull.position.z,yaw,wind.value);

@@ -2,17 +2,19 @@ main {
   --book-start: 7.35vw;
   --book-width: min(34vw, 42rem);
   --book-edge: calc(var(--book-start) + var(--book-width));
-  --leg: clamp(1280px, 205svh, 2800px);
+  --base-leg: clamp(2800px, 450svh, 6200px);
+  --leg: calc(var(--base-leg) / var(--journey-speed));
   --rule: color-mix(in srgb, var(--ink) 24%, transparent);
 }
 #work { height: calc((var(--legs) + 1.5) * var(--leg)); }
 .book {
+  --sheet-height: 65dvh;
   position: fixed;
   z-index: 2;
   left: var(--book-start);
   width: var(--book-width);
   top: 13%;
-  height: 65%;
+  height: var(--sheet-height);
   transform: translateY(var(--copy-offset));
   opacity: var(--copy-alpha);
   pointer-events: none;
@@ -31,9 +33,17 @@ main {
   opacity: calc(1 - var(--wash) * var(--wash));
 }
 .sheet-body {
+  display: flex;
+  flex-direction: column;
   padding: .5rem;
   margin: -.5rem;
-  max-height: calc(65dvh + 1rem);
+  max-height: calc(var(--sheet-height) + 1rem);
+}
+.sheet-story {
+  position: relative;
+  min-height: 0;
+  padding: .5rem .5rem 0;
+  margin: -.5rem -.5rem 0;
   overflow-y: auto;
   overflow-wrap: anywhere;
   scrollbar-width: thin;
@@ -55,6 +65,7 @@ main {
   height: 2px;
 }
 .project-meta span + span {
+  flex: none;
   padding-left: .9em;
   border-left: 1px solid var(--rule);
   color: var(--ink);
@@ -84,12 +95,20 @@ main {
   max-width: 43ch;
 }
 .read-more { display: none; }
-.sheet .project-links { font-size: clamp(1rem, 1.224vw, 1.5rem); }
+.sheet .project-links { flex: none; font-size: clamp(1rem, 1.224vw, 1.5rem); }
 .sheet .ink-link { min-height: 40px; margin-top: 1.75em; }
 .show-index { color: var(--primary); }
+[data-chapter="about"] .masthead nav .show-index { color: var(--ink); }
+[data-chapter="about"] .masthead nav .show-index:hover { color: var(--primary); }
 .show-index svg { margin-right: .3em; }
+.index-short { display: none; }
 
-.index { width: min(94vw, 50rem); }
+.index {
+  --list-height: min(51dvh, 32rem);
+  width: min(94vw, 50rem);
+  /* Anchor the search field as the list contracts, including zero matches. */
+  margin-block: max(3dvh, (100dvh - var(--list-height)) / 2 - 5.5rem) auto;
+}
 .index .viewer { padding: clamp(1.1rem, 3vw, 3rem); }
 .index h2 { font-size: clamp(2.2rem, 5vw, 4.5rem); }
 .index .viewer-head { margin-bottom: 1.1rem; }
@@ -104,11 +123,15 @@ main {
   flex: 1;
   min-width: 0;
   font-size: 1.05rem;
+  color: var(--ink);
 }
+.find-project:focus-within { border-color: var(--primary); box-shadow: 0 1px var(--primary); }
+.find-project input:focus-visible { outline-color: transparent; }
+.find-project input::placeholder { color: var(--muted-foreground); }
 .find-project input::-webkit-search-cancel-button { display: none; }
 .find-project button { min-width: 32px; height: 44px; display: grid; place-items: center; }
 .index-list {
-  max-height: min(51dvh, 32rem);
+  max-height: var(--list-height);
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--rule) transparent;
@@ -131,13 +154,20 @@ main {
 .index-list a:is([aria-current],:hover,:focus-visible), .find-project:focus-within { color: var(--primary); }
 .empty-result { padding: 2em .1em; }
 
+@media (min-width: 991px) and (min-height: 700px) {
+  .index { --list-height: min(68dvh, 45rem); }
+  .index .viewer { padding: min(3vw, 3.4svh, 3rem); }
+  .index h2 { font-size: min(4.8vw, 7.2svh, 6rem); }
+  .index-list a { min-height: clamp(44px, 6.1svh, 60px); padding-block: .36em; }
+  .index-list a span:nth-child(2) { font-size: clamp(1.45rem, min(2.1vw, 3.7svh), 2.1rem); }
+}
+
 @media (pointer: coarse) {
-  main { --leg: clamp(720px, 145svh, 1800px); }
+  main { --base-leg: clamp(1260px, 250svh, 3100px); }
 }
 @media (orientation: portrait) {
   main { --book-width: 86vw; --book-start: 7vw; }
-  .book { top: 43%; height: 44%; }
-  .sheet-body { max-height: calc(44dvh + 1rem); }
+  .book { top: 42.5%; --sheet-height: 45.5dvh; }
   .sheet h2.project-title, .book .empty h2 {
     font-size: min(12vw, 6.6svh);
     margin-block: 1.6svh 1.9svh;
@@ -149,14 +179,13 @@ main {
 }
 @media (orientation: landscape) and (max-height: 700px), (orientation: landscape) and (max-width: 990px) {
   main { --book-width: 38vw; --book-start: 5.6vw; }
-  .book { top: 17%; height: 66%; }
-  .sheet-body { max-height: calc(66dvh + 1rem); }
+  .book { top: 17%; --sheet-height: 66dvh; }
   .sheet p { font-size: 1rem; line-height: 1.39; }
   .sheet .project-note { font-size: .92rem; }
   .sheet .ink-link { margin-top: .55em; }
 }
-@media (orientation: landscape) and (max-height: 550px), (orientation: portrait) and (max-height: 737px), (orientation: portrait) and (max-width: 355px) {
-  .project-meta { font-size: .65rem; }
+@media (orientation: landscape) and (max-height: 550px), (orientation: portrait) and (max-height: 780px), (orientation: portrait) and (max-width: 370px) {
+  .sheet .project-meta { font-size: .65rem; gap: .7em; }
   .sheet h2.project-title { margin-block: .67rem; }
   .sheet p { font-size: .923rem; line-height: 1.31; }
   .sheet .project-note:not([data-open="true"]) { display: none; }
@@ -166,16 +195,37 @@ main {
     font-weight: 550;
     color: var(--primary);
     min-height: 30px;
+    outline-offset: -1px;
+  }
+  .sheet-story:has([aria-expanded="true"]) {
+    overscroll-behavior-y: contain;
+    mask-image: linear-gradient(transparent, black .5rem);
   }
   .sheet .project-links { gap: 1rem; }
   .sheet .ink-link { min-height: 32px; margin-top: .3rem; font-size: .84rem; }
+}
+@media (max-height: 430px) and (orientation: landscape) {
+  .book {
+    top: calc(var(--vertical) + 44px);
+    --sheet-height: calc(100dvh - 2 * var(--vertical) - 88px);
+  }
+  .read-more { min-height: 28px; }
+}
+@media (max-height: 370px) and (orientation: landscape) {
+  main { --book-start: var(--frame); --book-width: 41.5vw; }
+  .sheet h2.project-title { font-size: 8.5svh; margin-block: .35rem; }
+  .sheet p, .sheet .project-note { font-size: .84rem; line-height: 1.27; }
+  .sheet .project-note { margin-top: .25rem; }
 }
 @media (max-width: 640px) {
   .index-list a { grid-template-columns: 1.55em 1fr 17px; gap: .4em; }
   .index-list a span:nth-child(3) { display: none; }
   .index .dismiss { font-size: .66rem; gap: .4em; }
 }
+@media (max-width: 399px), (max-width: 640px) and (orientation: landscape) {
+  .index-label { display: none; }
+  .index-short { display: inline; }
+}
 @media (max-width: 360px) {
   .masthead .show-index svg { display:none; }
-  .masthead nav { gap: 4.5vw; }
 }

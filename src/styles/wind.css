@@ -1,0 +1,97 @@
+.scenery {
+  position: fixed;
+  inset: 0;
+  isolation: isolate;
+  pointer-events: none;
+}
+/* The text column clears last when the gust comes from the right. */
+main[data-wind="forward"] { --wind-delay: .28s; }
+main[data-wind] > section:not([inert]) > :is(.copy, .book),
+main[data-wind] .scene-bar { animation: wind-in .25s var(--wind-delay, .17s) ease-out both; }
+@keyframes wind-in { from { opacity: 0; } }
+
+/* Only the outgoing landscape is masked. The new one is live underneath. */
+.scenery::view-transition-group(*),
+.scenery::view-transition-new(*) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+.scenery::view-transition-old(*) {
+  z-index: 1;
+  mix-blend-mode: normal;
+  mask: url("/scene/ink-wash.webp") left center / 300% 100% no-repeat;
+  animation: wind-reveal .62s cubic-bezier(.25,.12,.35,.94) both;
+}
+[data-wind="back"] .scenery::view-transition-old(*) {
+  mask-image: linear-gradient(black, black), url("/scene/ink-wash.webp");
+  mask-composite: exclude;
+  animation-direction: reverse;
+  animation-timing-function: cubic-bezier(.65,.06,.75,.88);
+}
+@keyframes wind-reveal {
+  from { mask-position: left center; }
+  to { mask-position: right center; }
+}
+
+.wind-sweep {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: clip;
+  color: var(--paper);
+}
+[data-wind] .wind-sweep {
+  display: grid;
+  align-items: center;
+  animation: wind-pass .9s linear both;
+}
+[data-mono="true"] .wind-sweep { filter: grayscale(1); }
+.wind-sweep svg {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: clamp(46svh, 44vw, 88svh);
+  overflow: visible;
+}
+[data-wind="back"] .wind-sweep svg { transform: scaleX(-1); }
+.wind-strands {
+  opacity: .82;
+  mask: linear-gradient(90deg, transparent 34%, black 44%, rgb(0 0 0 / 67%) 53%, transparent 65%) 0 50% / 300% 100%;
+  animation: wind-reveal .69s cubic-bezier(.25,.12,.35,.94) both;
+}
+.wind-wisp {
+  opacity: .32;
+  filter: blur(5px);
+}
+.wind-leaf {
+  offset-rotate: 0deg;
+  animation: wind-flight .65s cubic-bezier(.27,.19,.38,.86) both;
+}
+.wind-leaf image {
+  transform-origin: center;
+  transform-box: fill-box;
+  animation: flutter .79s linear infinite;
+}
+@keyframes wind-pass {
+  0%, 100% { opacity: 0; }
+  14%, 63% { opacity: .84; }
+}
+@keyframes wind-flight {
+  from { offset-distance: 0%; }
+  to { offset-distance: 100%; }
+}
+@keyframes flutter {
+  from { transform: rotate(0deg) scaleY(.78); }
+  28% { transform: rotate(102deg) scaleY(.28); }
+  63% { transform: rotate(228deg) scaleY(1); }
+  to { transform: rotate(360deg) scaleY(.78); }
+}
+@media (orientation: portrait) {
+  .wind-sweep svg { translate: 0 -11svh; }
+  .wind-leaf image { scale: 1.85 1; }
+  .wind-strands path { vector-effect: non-scaling-stroke; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-wind] .wind-sweep { display: none; }
+}

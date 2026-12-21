@@ -5,7 +5,7 @@
 - User and situation: A visitor lands on Om's personal site and wants to see what he makes.
 - The one job they finish in the demo: Find a project without having to navigate a 3D world. Open GAMBIT's gallery and compare the incoming call with its delayed-call scenario.
 - The key moment a judge should remember: Fly low through the grass, pass under the maple and follow the red sail out of the city docks.
-- Main device and where it's shown: desktop, 1280 x 900.
+- Main device and where it's shown: desktop, from a 1280 x 900 laptop to a 1920 x 1080 monitor. The 390 x 844 phone is a secondary check.
 - Comparison context: First visits to creative websites. What does the person or team make, and how do you see it in action?
 
 ## Directions
@@ -20,17 +20,32 @@ through the field and looks out between the branches and the ground. At the
 docks it turns alongside a boat. The sail catches the wind and the hull leaves
 a wake in the reflection.
 
+Visitors can open the project index from the field or press `/` to search.
+Choosing a result takes them straight to the project. Scrolling still takes
+them under the maple and down to the boat.
+
 Each stop shows one project. The type stays flat while an ink wash clears it
 back to the red rule and reveals the next title. The shore picks up details
 from the work, like the scaffolding for Claudhino and the mountain road for
 Self Driving Car. All projects share one camera path. New entries can reuse
 any shore or let the site choose one.
 
+The homepage offers a direct route to the CV and contact details. On the far
+shore, Profile, Highlights and Beyond code share a reading area. Switching
+between them leaves the email address and download link in place. The visible
+email with a separate copy action comes from [Sanjiv Karthikeyan's portfolio](https://sanjiv.uk/).
+
+Behind this website opens from About. Drag the divider across two matching
+camera views to see what the foliage, reflection and shoreline add. These are
+stills from the renderer, so the comparison also works without WebGL. The
+gallery keeps a still on screen until the visitor asks to play a clip. The
+controls to enlarge, pan or play a recording leave the boat at the current stop.
+
 ## Picks
 
 | Slot | Pick | Where it goes |
 |---|---|---|
-| Stage | desktop | Portfolio landing page |
+| Stage | both | Desktop first. Check that project search and contact links still work on phones. |
 | Shell | story-landing | A single opening, a scroll-showcase style fixed stage behind the work index, then About. |
 | Theme | atelier | Ink on warm paper with a vermilion accent |
 | Fonts | Cormorant Garamond, Instrument Sans, IBM Plex Mono | Headings, descriptions and navigation |
@@ -58,17 +73,17 @@ any shore or let the site choose one.
 
 ## LOOK
 
-Reviewed the 1280 x 900 field, the crossing, the project index and the gallery. The light and dark system preferences show the same daylight composition. Reduced motion keeps the still landscape and omits the pause control.
+Reviewed the field, crossing, project index, gallery and far shore at 1280 x 900. Checked desktop layouts from 1024 x 768 to 2560 x 1440 and the search and contact controls at 390 x 844. Both system colour preferences show the same daylight scene. Reduced motion keeps the scene still and omits the pause control.
 
-1. Primary action: yes, "Scroll to view work" leads to the first project. Each project links to its repository.
-2. Hierarchy: yes, the name and project titles lead. Descriptions sit above smaller notes and controls.
-3. Spacing and legibility: yes, the name clears the tree, and the project and About text share a left margin.
+1. Primary action: yes, "Project index" and `/` open search from the field. The index scrolls on shorter screens and the search box stays in place as the list shrinks. "Scroll to view work" takes the scenic route. "Get in touch" skips the voyage and "View CV" opens the PDF. Clicking the crest mid-sweep turns the leaves back towards home.
+2. Hierarchy: yes, the name and project titles lead. Each project describes the product first, with smaller notes on its engineering and results. DOOMSDAY, Claudhino and GAMBIT open the index and the voyage.
+3. Spacing and legibility: yes, the name clears the tree. At 1366 x 768 the full Profile fits alongside the boat, including the Battlecode result and the finance paragraph. At 1024 x 768, "More" scrolls the biography while the email and CV links stay put.
 4. One accent colour: yes, the maple, seal, sail and selected project use red.
-5. Real copy and project evidence: yes, the catalogue links to public repositories and five projects have captioned screenshots.
-6. Empty, loading and error states: yes, an empty catalogue links to About. The gallery reserves image space and offers a retry.
+5. Real copy and project evidence: yes, the profile links directly to projects. Twelve galleries include screenshots, diagrams and recorded results. The Claudhino dashboard identifies its sample data. The DOOMSDAY score chart and Chess960 board replay recorded matches. GAMBIT has a captioned gameplay clip and a comparison of both call timings.
+6. Empty, loading and error states: yes, an empty catalogue links to About. The gallery reserves image space and offers a retry. Failed clips offer a download. At 390px, the gallery needs zoom for small labels. Drag or scroll to pan an enlarged image.
 7. Key moment: yes, the camera passes beneath the maple and follows the red sail out of the harbour.
 8. Showpiece at full size: yes, the landscape fills the viewport without a surrounding card.
-9. Icons label things: yes, the arrow buttons name their destinations. The motion and monochrome controls have accessible names and tooltips.
+9. Icons label things: yes, the arrow buttons name their destinations. The motion and monochrome controls have accessible names and tooltips. The copy control announces the outcome and selects the address for manual copying if the browser blocks clipboard access.
 
 ## Unslop pass
 
@@ -83,8 +98,8 @@ Reviewed the 1280 x 900 field, the crossing, the project index and the gallery. 
 
 - Compared: design/impact/ours-1280.png, design/refs/resend-1280.png, design/refs/paper-1280.png
 - Remembered: ours
-- Why: B is the most memorable: a painterly red tree over wind-swept grass and misty mountains, paired with a serif name, gives a distinct identity you would recall the next day. It also states plainly what the person makes (games and simulations). Its weakness is that no work appears in the first viewport, so the 'see it in action' part of the job is left to a small scroll hint. A best fits the job of showing the product in action: a real app screenshot with an agent/MCP terminal overlay shows exactly how Paper works, and its two clear CTAs (download / open in browser) make the next action instantly obvious. Its restrained typography and paper texture read as polished and credible. C has a clear headline and CTA, but the dark gradient, abstract glossy cube, high-contrast serif-plus-gradient text and dense dropdown nav follow a very familiar dev-tool template. It shows nothing of the product working, so it reads as the most generic/generated.
+- Why: B is the most memorable by far: the painterly red tree over wind-swept monochrome grass, the serif name and the om seal form a distinctive, personal image that sticks. It states clearly what the person makes, but the actual work sits behind 'Scroll to view work' and a small nav link, so 'see it in action' is deferred. A is the most professional and fastest to act on. A plain-language value prop sits directly above a real product screenshot showing the canvas, layers, inspector and an agent terminal log, so the visitor sees the product working immediately, and 'download Paper' is the unmistakable primary action. C is polished, but its dark-void hero, gradient serif headline and floating dark 3D cube are a very common template pattern. The cube shows nothing about email, so C reads as the most generated and the least demonstrative of the product in action.
 - Bolder change: none
 - Round: 1/2
-- Visual: 80/100
-- Demo: 70/100. The project index search finds GAMBIT directly, and the gallery's captioned, numbered slides (01/03 to 03/03) make the call-then-replay comparison easy to follow. The main weakness is that this route isn't offered upfront: the hero shows only WORK/ABOUT/GITHUB and 'Scroll to view work', and the 'Project index' link appears only after scrolling through the 3D scenes. The payoff is also thin at 1280px. The incoming call and the delayed-call replay sit on separate slides, the in-game UI text is too small to read, and the 'What if I'd waited? 5 ticks later' difference is never called out. So the actual comparison relies on flipping back and forth and on the captions.
+- Visual: 83/100
+- Demo: 70/100. The task flows cleanly at both widths: the project index works as a searchable non-3D route, GAMBIT is one search away, and the gallery steps through the call (02/06), the five-ticks-later replay (03/06) and the comparison (04/06), with captions that state the outcome. The payoff is weak at 390px. The 'One call, five ticks later' comparison is shown as a scaled-down image, so 'Send the tugs' vs 'Stay out', the deadline marker and the timeline labels are too small to read. Only the caption carries the result there. The 390px map slides have the same problem. At 1280 the comparison is legible and convincing. Other issues: the 'Gallery' entry link on the project page is understated, and the persistent red focus box around CLOSE draws the eye away from the content.

@@ -3,6 +3,7 @@
 @import "./styles/landscape.css";
 @import "./styles/portfolio.css";
 @import "./styles/book.css";
+@import "./styles/wind.css";
 
 @font-face {
   font-family: "IBM Plex Mono";
@@ -62,17 +63,16 @@ main {
   --copy-alpha: 1;
   --copy-offset: 0px;
   --print-opacity: 0;
+  --footer-wash: 0;
   overflow-anchor: none;
 }
 main[data-mono="true"] { --primary: var(--ink); }
-#home { height: clamp(2400px, 410svh, 5600px); }
-@media (pointer: coarse) {
-  #home { height: clamp(1820px, 305svh, 4000px); }
-}
+#home { height: calc(2 * var(--leg)); }
 [data-still="true"] #home { height: 100svh; }
 [data-still="true"] { --leg: 100svh; }
 #about { height: 100dvh; }
-main > section[inert] { visibility: hidden; }
+/* Preserve the scroll track, but cut any outgoing text fade on a direct jump. */
+main > section[inert] > * { display: none; }
 .copy {
   position: fixed;
   top: 46%;
@@ -95,7 +95,7 @@ main > section[inert] { visibility: hidden; }
   align-items: center;
   gap: 1.25rem;
   pointer-events: none;
-  transition: opacity .47s ease-out, visibility .47s;
+  transition: opacity var(--duration-base) ease-out, visibility var(--duration-base);
 }
 .meter { font-size: .78rem; }
 .loader img { animation: drift 2.2s infinite linear; }
@@ -115,6 +115,17 @@ main > section[inert] { visibility: hidden; }
 }
 
 .masthead { top: var(--vertical); }
+.masthead::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc(-1 * var(--vertical)) calc(-1 * var(--frame)) -4rem;
+  background: linear-gradient(to bottom, rgb(248 247 240 / 84%), rgb(248 247 240 / 66%) 45%, transparent);
+  opacity: 0;
+  transition: opacity var(--duration-slow);
+}
+/* Keep the navigation legible as the camera passes under the red canopy. */
+[data-departed][data-chapter="home"] .masthead::before { opacity: 1; }
 .masthead :is(a,button), .scene-bar :is(a,button) { pointer-events: auto; }
 .masthead img { width: clamp(43px, 3.68vw, 68px); }
 .masthead nav, .masthead :is(a,button), footer a, .ink-link, .brand {
@@ -123,7 +134,10 @@ main > section[inert] { visibility: hidden; }
   align-items: center;
 }
 .brand { gap: clamp(.8rem,1.19vw,1.65rem); }
-.brand img { transition: transform .6s var(--ease-standard); }
+.brand img {
+  filter: drop-shadow(0 0 1px var(--paper)) drop-shadow(0 0 3px var(--paper));
+  transition: transform .6s var(--ease-standard);
+}
 .brand a:hover img { transform: rotate(14deg); }
 .london { font-size: clamp(.661rem,.82vw,.99rem); line-height: 1.56; }
 .london time { display: block; font-variant-numeric: tabular-nums; }
@@ -131,6 +145,13 @@ main > section[inert] { visibility: hidden; }
   gap: clamp(1.5rem, 3.26vw, 4.2rem);
   font-size: clamp(.788rem, .95vw, 1.125rem);
 }
+/* A narrow paper keyline travels with the type, not across the canopy. */
+.masthead :is(nav, .london, .wordmark) {
+  paint-order: stroke fill;
+  -webkit-text-stroke: .17em rgb(248 247 240 / 92%);
+  text-shadow: 0 0 .27em var(--paper), 0 0 .45em var(--paper);
+}
+.masthead nav svg { filter: drop-shadow(0 0 2px var(--paper)); }
 .wordmark { letter-spacing: .08em; }
 .masthead [aria-current] { position: relative; color: var(--primary); }
 .masthead [aria-current]::before {
@@ -214,14 +235,28 @@ main > section[inert] { visibility: hidden; }
   white-space: nowrap;
   pointer-events: auto;
 }
+[data-still="false"][data-chapter="home"] :is(.identity, .london, .follow) {
+  transition: opacity .42s ease, visibility .42s;
+}
+[data-departed][data-chapter="home"] :is(.identity, .london, .stir, .follow),
+[data-between] :is(.book, .about-copy, .follow) {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+[data-still="false"] :is(.wordmark, .show-index, .page-arrows, .passage) {
+  animation: unfurl .38s ease-out;
+}
+@keyframes unfurl { from { opacity: 0; } }
+[data-chapter="about"] .follow { opacity: var(--copy-alpha); }
 .follow svg { transition: transform var(--duration-slow) var(--ease-emphasized); }
 .follow:hover svg { transform: translateY(6px); }
-[data-chapter="work"] .scene-bar {
+main:not([data-chapter="home"]) .scene-bar {
   color: var(--ink);
   text-shadow: none;
   --ring: var(--primary);
 }
-[data-chapter="work"] .scene-bar svg { filter: none; }
+main:not([data-chapter="home"]) .scene-bar svg { filter: none; }
 .passage {
   position: absolute;
   left: 50%;
@@ -303,9 +338,6 @@ main > section[inert] { visibility: hidden; }
 
 @media (max-aspect-ratio: 1/1) {
   .identity { top: 24%; }
-  main[data-chapter="about"] .exposure {
-    background:linear-gradient(0deg, rgb(6 15 12 / 84%),rgb(12 25 19 / 55%) 6%, transparent 12%);
-  }
   .identity h1 { font-size: 11.75vw; }
   .identity p { max-width: min(36ch, 66vw); }
   .stir { top:37%; left:17%; width:71%; height:27%; }
@@ -327,7 +359,17 @@ main > section[inert] { visibility: hidden; }
   .passage { gap: .91em; font-size: .67rem; }
   .course { width: 19vw; }
   .page-arrows { gap: 0; }
-  .show-index svg { margin-right: 0; }
+}
+
+@media (max-width: 470px), (max-width: 640px) and (orientation: landscape) {
+  .masthead nav { gap: 4vw; }
+  .masthead nav a svg { display: none; }
+}
+
+@media (max-height: 640px) and (orientation: portrait) {
+  .masthead { top: .62rem; }
+  .identity h1 { font-size: min(14.95vw, 8svh); }
+  .identity p { margin-top: .55rem; font-size: .875rem; line-height: 1.32; }
 }
 
 @media (max-height: 570px) and (orientation: landscape) {

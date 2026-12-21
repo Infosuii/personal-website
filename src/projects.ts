@@ -8,11 +8,12 @@ export type Project = {
   title: string;
   category: string;
   url: string;
+  linkLabel?: string;
   summary: string;
   shore?: string;
   note?: string;
   status?: "Fork" | "Deprecated";
-  slides: { src: string; caption: string }[];
+  slides: { src: string; caption: string; video?: string }[];
   demo?: string;
 };
 

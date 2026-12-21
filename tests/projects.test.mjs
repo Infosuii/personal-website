@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import test from "node:test";
 
 const slide = { src: "/work/sample.webp", caption: "The first screen." };
@@ -71,6 +71,20 @@ test("shore art is optional, reusable and limited to available shoreline paintin
   ok("move", "two", "1");
   ok("edit", "one", "--clear", "shore");
   assert.deepEqual(JSON.parse(read()), [{ ...item, id: "two", shore: "clocktower" }, item]);
+});
+
+test("clips require a local poster and a separate, existing video file", t => {
+  const { ok, reject, image, read } = scratch(t, [item]);
+  const clip = { ...slide, video: "/work/replay.webm" };
+  const patch = { linkLabel: "Public archive", slides: [clip] };
+  reject("edit", "one", "--json", JSON.stringify(patch));
+  writeFileSync(join(dirname(image), "replay.webm"), "video fixture");
+  ok("edit", "one", "--json", JSON.stringify(patch));
+  assert.deepEqual(JSON.parse(read()), [{ ...item, ...patch }]);
+  reject("edit", "one", "--slides", JSON.stringify([{ video: clip.video, caption: "No still" }]));
+  for (const video of [slide.src, null, "/work/../work/replay.webm", "https://example.org/clip.webm"]) {
+    reject("edit", "one", "--slides", JSON.stringify([{ ...slide, video }]));
+  }
 });
 
 test("dry runs never write; positions can exceed two digits", t => {

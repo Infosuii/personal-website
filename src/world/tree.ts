@@ -19,8 +19,11 @@ const woodFragment = `
   varying float light;
   void main() {
     vec3 fiber = texture2D(uPaper, bark).rgb;
-    float v = (.42 + fiber.r*.18 + fiber.b*.7 + fiber.g*.38) * light;
-    vec3 color = vec3(.158,.129,.106)*v;
+    vec2 grain = vec2(bark.x*6.+fiber.g*.11,bark.y*1.47);
+    vec3 ridges = texture2D(uPaper,grain).rgb;
+    float split = smoothstep(.49,.76,ridges.r+.12*ridges.g);
+    float v = (.51 + fiber.b*.52 + fiber.g*.27 + .33*split) * light;
+    vec3 color = mix(vec3(.117,.098,.09),vec3(.21,.165,.133),ridges.b)*v;
     gl_FragColor = vec4(color*color,1.);
   }
 `;
@@ -71,6 +74,7 @@ export function maple(air: Air, sprig: T.Texture, lite: boolean) {
   const rand = dice(65382);
   const tree = new T.Group();
   const positions: number[] = [], tex: number[] = [], indices: number[] = [];
+  const seams: number[] = [];
   const roots: number[] = [], traits: number[] = [];
   const joints: T.Vector3[] = [];
   const point = (x: number, y: number, depth: number) => new T.Vector3((x-906)/100, (982-y)/100, depth);
@@ -93,11 +97,14 @@ export function maple(air: Air, sprig: T.Texture, lite: boolean) {
       axis = new T.Vector3().crossVectors(cross, dir).normalize();
       const f = t*(radii.length-1);
       const r = mix(radii[Math.floor(f)], radii[Math.ceil(f)], f%1);
+      const first = positions.length/3;
+      if (sides>=9)seams.push(first,first+sides);
       for (let j = 0; j <= sides; j++) {
         const a = j/sides*Math.PI*2;
         const width = r*(1+.061*Math.sin(a*5+length*2.8)+.085*Math.cos(a*3-length*3.1)+rand()*.052);
         const pos = origin.clone().addScaledVector(axis, Math.cos(a)*width).addScaledVector(cross, Math.sin(a)*width);
-        positions.push(pos.x, pos.y, pos.z);
+        if (j===sides)positions.push(positions[first*3],positions[first*3+1],positions[first*3+2]);
+        else positions.push(pos.x, pos.y, pos.z);
         tex.push(j/sides, length*.16);
         if (i && j) {
           const b = offset+i*(sides+1)+j;
@@ -124,7 +131,8 @@ export function maple(air: Air, sprig: T.Texture, lite: boolean) {
     const pts = limb.map(([x,y], j) => {
       const t = j/(limb.length-1);
       const z = center.z + Math.sin(t*Math.PI*2)*.29 + fan*t;
-      return j ? point(x,y,z) : center;
+      const root = limb===branches.limbs[0] || limb===branches.limbs[1];
+      return j ? point(x,root?y+42*t*t:y,z) : center;
     });
     grow(pts, limb.map(p => p[2]/100), limb === trunk ? 26 : 12, pts.length*6);
   }
@@ -155,17 +163,35 @@ export function maple(air: Air, sprig: T.Texture, lite: boolean) {
       }
     }
   }
+  for(let i=0;i<7;i++){
+    const angle=i*2.4;
+    const dx=Math.cos(angle), dz=Math.sin(angle);
+    grow([
+      point(904,946,0),
+      new T.Vector3(.67*dx,.24,.52*dz),
+      new T.Vector3(1.27*dx,.066,1.07*dz),
+      new T.Vector3(1.97*dx,-.28,1.45*dz),
+    ],[.33,.208,.093,.006],10,18);
+  }
   const bark = new T.BufferGeometry();
   bark.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
   bark.setAttribute("uv", new T.Float32BufferAttribute(tex, 2));
   bark.setIndex(indices);
   bark.computeVertexNormals();
+  const normals=bark.getAttribute("normal");
+  const n=new T.Vector3(),other=new T.Vector3();
+  for(let i=0;i<seams.length;i+=2){
+    const a=seams[i],b=seams[i+1];
+    n.fromBufferAttribute(normals,a).add(other.fromBufferAttribute(normals,b)).normalize();
+    normals.setXYZ(a,n.x,n.y,n.z);
+    normals.setXYZ(b,n.x,n.y,n.z);
+  }
   tree.add(new T.Mesh(bark, new T.ShaderMaterial({
     uniforms: air, vertexShader: woodVertex, fragmentShader: woodFragment, side: T.DoubleSide,
   })));
   tree.add(instances(new T.PlaneGeometry(), roots, traits, new T.ShaderMaterial({
     uniforms: { ...air, uSprig: { value: sprig } },
     vertexShader: sprigVertex, fragmentShader: sprigFragment, alphaToCoverage: true,
-  })));
+  }), lite));
   return tree;
 }

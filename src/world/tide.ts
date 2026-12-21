@@ -12,10 +12,8 @@ const integrate = `
   uniform vec3 impact, displacement;
   uniform float dt, seconds;
   uniform vec2 size;
-  varying vec2 vUv;
-
-  float head(vec2 uv) {
-    vec4 s=texture2D(state,uv);
+  float head(ivec2 cell) {
+    vec4 s=texelFetch(state,cell,0);
     return s.x+s.z+s.w;
   }
 
@@ -36,10 +34,13 @@ const integrate = `
 
   void main() {
     vec2 p=gl_FragCoord.xy*4.;
-    vec2 dx=vec2(4./size.x,0.), dy=vec2(0.,4./size.y);
-    vec4 s=texture2D(state,vUv);
-    float axis=head(vUv-dx)+head(vUv+dx)+head(vUv-dy)+head(vUv+dy);
-    float corners=head(vUv+dx+dy)+head(vUv-dx-dy)+head(vUv+dx-dy)+head(vUv-dx+dy);
+    // The solver reads exact grid cells. Only the visible water needs filtering.
+    ivec2 cell=ivec2(gl_FragCoord.xy);
+    ivec2 lo=max(cell-1,ivec2(0)), hi=min(cell+1,textureSize(state,0)-1);
+    vec4 s=texelFetch(state,cell,0);
+    float axis=head(ivec2(lo.x,cell.y))+head(ivec2(hi.x,cell.y))+
+               head(ivec2(cell.x,lo.y))+head(ivec2(cell.x,hi.y));
+    float corners=head(lo)+head(hi)+head(ivec2(lo.x,hi.y))+head(ivec2(hi.x,lo.y));
     float lap=(4.*axis+corners-20.*(s.x+s.z+s.w))/6.;
     vec2 edge=min(p,size-p);
     float damping=.045+.48*(1.-smoothstep(0.,47.,min(edge.x,edge.y)));
@@ -81,10 +82,10 @@ export function tide(renderer: T.WebGLRenderer, air: Air) {
   const camera = new T.Camera();
   let last = -1;
 
-  function advance(bank: number, pointer?: Tip, splash?: Splash, boat?: T.Vector3) {
+  function advance(active: boolean, bank: number, pointer?: Tip, splash?: Splash, boat?: T.Vector3) {
     const aspect = air.uAspect.value, time = air.uTime.value;
     view.set(aspect,1).multiplyScalar(Math.min(900,1920/aspect));
-    if (!supported || air.uLake.value === 0) {
+    if (!supported || !active) {
       last = -1;
       state.value = null;
       return;
@@ -225,14 +226,16 @@ const water = atmosphere + `
     float glint=smoothstep(.68,.99,rise+.19*detail.z+.17*drift.x);
     color+=vec3(.91,.97,1.)*(.67*glimmer+.17*rim+.095*wet*min(1.,abs(wave.y))+.105*wet*glint);
     color=mix(color,vec3(1.,.989,.929),min(.98,froth*(.64+1.36*chop+.46*detail.y)));
-    gl_FragColor=vec4(color*color,1.);
+    // Lose the far water in the same ink haze as the foot of the mountains.
+    float distant=smoothstep(-84.,-59.,world.y+3.*detail.y);
+    gl_FragColor=vec4(color*color,distant);
   }
 `;
 
 export function lake(air:Air, waves:ReturnType<typeof tide>, image:T.Texture, keel:T.Vector4) {
   const resolution=new T.Vector2();
   const bank={value:.5};
-  const surface=new T.Mesh(new T.PlaneGeometry(400,400),new T.ShaderMaterial({
+  const surface=new T.Mesh(new T.PlaneGeometry(400,86),new T.ShaderMaterial({
     uniforms:{...air,...waves.uniforms,uBank:bank,keel:{value:keel},resolution:{value:resolution},reflection:{value:image}},
     vertexShader:`
       varying vec2 world;
@@ -242,9 +245,11 @@ export function lake(air:Air, waves:ReturnType<typeof tide>, image:T.Texture, ke
         gl_Position=projectionMatrix*viewMatrix*p;
       }
     `,
-    fragmentShader:water,
+    fragmentShader:water,transparent:true,
   }));
   surface.rotation.x=-Math.PI/2;
+  surface.position.z=-47;
   surface.position.y=lakeLevel;
+  surface.renderOrder=-4;
   return {surface,bank,resolution};
 }

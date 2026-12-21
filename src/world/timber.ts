@@ -37,9 +37,21 @@ export class Timber {
       const t=k*2*Math.PI/sides;
       return p.clone().addScaledVector(u,rad*Math.cos(t)).addScaledVector(v,rad*Math.sin(t)).toArray();
     };
+    // Adjacent facets can share both rings: lighting comes from screen-space
+    // derivatives, so sharing a position does not smooth its edges.
+    const first=this.points.length/3;
+    const cap=first+2*sides;
+    const red=(ink>>16)/255, green=((ink>>8)&255)/255, blue=(ink&255)/255;
     for(let i=0;i<sides;i++){
-      this.face(edge(a,i,r),edge(b,i,tip),edge(b,i+1,tip),edge(a,i+1,r),ink);
-      if(tip>.035)this.face(end,edge(b,i,tip),edge(b,i+1,tip),end,ink);
+      this.points.push(...edge(a,i,r),...edge(b,i,tip));
+      this.colours.push(red,green,blue,red,green,blue);
+      const j=first+2*i, k=first+2*((i+1)%sides);
+      this.indices.push(j,j+1,k+1,k+1,k,j);
+      if(tip>.035)this.indices.push(cap,j+1,k+1);
+    }
+    if(tip>.035){
+      this.points.push(...end);
+      this.colours.push(red,green,blue);
     }
   }
 
@@ -51,13 +63,17 @@ export class Timber {
 
   lamp(x:number,y:number,z:number,size:number){
     const at=(t:number):Point=>[x,y+t*size,z];
-    this.pole(at(-.39),at(.39),size*.272,0xc3331b,size*.272,12);
+    for(let i=-3;i<3;i++){
+      const radius=(j:number)=>size*(.313-.041*(j/3)**2);
+      this.pole(at(i*.13),at((i+1)*.13),radius(i),0xcf361e,radius(i+1),12);
+    }
     for(const side of [-1,1]){
       this.pole(at(side*.39),at(side*.468),size*.272,0xab2b17,size*.19,12);
       this.pole(at(side*.468),at(side*.53),size*.20,0x1b1714,size*.20,12);
     }
     for(let i=-3;i<=3;i++){
-      this.pole(at(i*.108),at(i*.108+.014),size*.28,0x792315,size*.28,12);
+      const radius=size*(.319-.039*(i/3)**2);
+      this.pole(at(i*.108),at(i*.108+.014),radius,0x8c2c1c,radius,12);
     }
     this.pole(at(-.54),at(-.76),size*.019,0x852319,size*.033);
   }
@@ -68,7 +84,7 @@ export class Timber {
     geometry.setAttribute("tint",new T.Float32BufferAttribute(this.colours,3));
     geometry.setIndex(this.indices);
     return new T.Mesh(geometry,new T.ShaderMaterial({
-      uniforms:air,side:T.DoubleSide,transparent:true,forceSinglePass:true,
+      uniforms:air,side:T.DoubleSide,
       vertexShader:`
         attribute vec3 tint;
         varying vec3 tone, local, surface;
@@ -83,11 +99,15 @@ export class Timber {
         varying vec3 tone, local, surface;
         void main(){
           vec3 n=normalize(cross(dFdx(surface),dFdy(surface)));
-          n.y*=1.-2.*uMirror;
-          float light=.74+.41*max(0.,dot(n,normalize(vec3(-.68,.92,.41))));
-          vec3 grain=texture2D(uPaper,vec2(local.x*.39+local.z*.25,local.y*3.1+local.z*1.8)).rgb;
-          vec3 c=(tone*(.81+.32*grain.r)+.043*(grain.g-.5))*light;
-          gl_FragColor=harbourMist(c);
+          n*=1.-2.*uMirror;
+          float light=.71+.42*max(0.,dot(n,normalize(vec3(-.68,.92,.41))));
+          vec2 wood=vec2(local.x*.32+local.z*.19,local.y*2.9+local.z*1.8);
+          vec3 grain=texture2D(uPaper,wood).rgb;
+          vec3 streak=texture2D(uPaper,wood*vec2(.82,4.2)+grain.xy*.057).rgb;
+          vec3 c=(tone*(.74+.24*grain.r+.3*streak.b)+.055*(grain.g-.5))*light;
+          c=mix(c,vec3(dot(c,vec3(.25,.6,.15))),.26);
+          if(tone.r>.68 && tone.g<.32)c+=vec3(.18,.049,.01)*(.74+.49*grain.g);
+          gl_FragColor=harbourMist(c,1./gl_FragCoord.w);
         }
       `,
     }));

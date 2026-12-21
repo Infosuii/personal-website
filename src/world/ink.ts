@@ -1,5 +1,6 @@
 import * as T from "three";
 import { lakeLevel, stride } from "./camera";
+import { closePainting, readPainting, type Painting } from "./paint";
 import { atmosphere, type Air } from "./shared";
 import { shores } from "./voyage";
 
@@ -14,7 +15,7 @@ const vertex = `
 const fragment = atmosphere + `
   uniform sampler2D pigment;
   uniform vec3 hands;
-  uniform float kind, density;
+  uniform float kind, density, crop;
   varying vec2 tex;
   float hand(vec2 p, float angle, float len, float width){
     vec2 end=vec2(sin(angle),cos(angle))*len;
@@ -31,7 +32,7 @@ const fragment = atmosphere + `
       float smoke=bell((p-vec2(.39,.82))*vec2(8.,6.));
       p.x+=.016*smoke*sin(uTime*1.1-p.y*21.);
     }
-    vec4 ink=texture2D(pigment,p);
+    vec4 ink=texture2D(pigment,vec2(p.x,1.-(1.-p.y)*crop));
     if(ink.a<.007)discard;
     if(kind==1.) {
       float fall=smoothstep(.55,.85,ink.r)*smoothstep(.36,.41,p.y)*(1.-smoothstep(.68,.79,p.y));
@@ -47,7 +48,9 @@ const fragment = atmosphere + `
     float lowMist=texture2D(uPaper,wind).r*exp(-sq((p.y-.388)*14.));
     ink.rgb=mix(ink.rgb,vec3(.957,.953,.909),.36*lowMist);
     ink.rgb*=mix(vec3(1.),vec3(1.,.895,.816),uDusk);
-    gl_FragColor=vec4(ink.rgb*ink.rgb, ink.a*density);
+    float distanceMist=smoothstep(59.,99.,1./gl_FragCoord.w);
+    ink.rgb=mix(ink.rgb,vec3(.921,.925,.901),.77*distanceMist);
+    gl_FragColor=vec4(ink.rgb*ink.rgb, ink.a*density*(1.-.8*distanceMist));
   }
 `;
 
@@ -56,28 +59,50 @@ const london = new Intl.DateTimeFormat("en-GB", {
   timeZone:"Europe/London",hour:"2-digit",minute:"2-digit",second:"2-digit",
 });
 
-export function shoreline(air: Air, request: () => void) {
+// The square master is also the fallback for any newly painted shore.
+const prints = import.meta.glob<string>("./prints/*.webp", { eager:true, import:"default" });
+
+export function inkLoader(compact: boolean, request: () => void) {
+  return (name: string, texture: T.Texture<Painting | null>, signal: AbortSignal) => {
+    const small = compact && prints[`./prints/${name}.webp`];
+    readPainting(small || `/ink/${name}.webp`, signal).then(image => {
+      if (signal.aborted) return closePainting(image);
+      texture.image = image;
+      texture.needsUpdate = true;
+      request();
+    }).catch(error => {
+      if (!signal.aborted) console.warn(`Missing painting: ${name}`, error);
+    });
+  };
+}
+
+export function shoreline(air: Air, load: ReturnType<typeof inkLoader>) {
   const group = new T.Group();
   const mesh = new T.PlaneGeometry(1,1);
   const hands = new T.Vector3();
-  let expired = false, second = -1;
-  const cache = new Map<string,T.Texture>();
-  const loader = new T.TextureLoader();
+  let second = -1;
+  type Print = { texture: T.Texture<Painting | null>; abort: AbortController };
+  const cache = new Map<string,Print>();
   function get(name: string) {
-    let texture=cache.get(name);
-    if (!texture) {
-      texture=loader.load(`/ink/${name}.webp`, () => {
-        if (expired) return;
-        request();
-      });
-      cache.set(name,texture);
-    }
+    const cached=cache.get(name);
+    if (cached) return cached.texture;
+    const texture=new T.Texture<Painting | null>();
+    const abort=new AbortController();
+    cache.set(name,{texture,abort});
+    load(name,texture,abort.signal);
     return texture;
+  }
+
+  function release({texture,abort}: Print, name: string) {
+    cache.delete(name);
+    abort.abort();
+    texture.dispose();
+    closePainting(texture.image);
   }
 
   function layer(){
     const plate = new T.Mesh(mesh,new T.ShaderMaterial({
-      uniforms:{...air,pigment:{value:null},kind:{value:0},density:{value:1},hands:{value:hands}},
+      uniforms:{...air,pigment:{value:null},kind:{value:0},density:{value:1},crop:{value:1},hands:{value:hands}},
       vertexShader:vertex,fragmentShader:fragment,transparent:true,depthWrite:false,side:T.DoubleSide,
     }));
     plate.material.forceSinglePass=true;
@@ -89,35 +114,38 @@ export function shoreline(air: Air, request: () => void) {
   const framing = layer();
   framing.renderOrder=3;
   let centre=-1;
-  function place(s: number, arrival: number) {
+  function prepare(index: number) {
+    if(shores[index])get(shores[index]);
+  }
+  function place(s: number, arrival: number, clarity: number) {
     // The foreground passes the camera faster than the shore. Both are at
     // fixed positions in world space, never translated as screen sprites.
     const index=Math.round(s);
     if(centre!==index){
       centre=index;
-      const near=shores.slice(Math.max(0,index-2),index+3);
-      near.forEach(get);
+      const near=shores.slice(Math.max(0,index-1),index+2);
       for(const [name,texture] of cache){
         if(near.includes(name) || kinds[name]===4)continue;
-        texture.dispose();
-        cache.delete(name);
+        release(texture,name);
       }
     }
+    // A shortcut should fetch the chosen painting before its neighbours.
+    const adjacent=clarity===1 && !!get(shores[index]).image;
     for(let j=0;j<3;j++){
       const i=index+j-1;
       const plate=banks[j], name=shores[i];
-      plate.visible=!!name && air.uLake.value>0 && arrival<1;
+      const offset=Math.abs(i-s-arrival*1.09);
+      plate.visible=!!name && offset<1.18 && (i===index || adjacent);
       if(!plate.visible)continue;
       const pigment=get(name);
       if(!pigment.image){plate.visible=false;continue;}
       const uniforms=plate.material.uniforms;
       uniforms.pigment.value=pigment;
+      uniforms.crop.value=pigment.image.width/pigment.image.height;
       uniforms.kind.value=kinds[name]??0;
       const depth=3*Math.sin(i*1.56);
       const size=48+depth;
-      const offset=Math.abs(i-s);
-      const fog=1-T.MathUtils.smoothstep(offset,.56,1.13);
-      uniforms.density.value=air.uLake.value*fog*(1-arrival);
+      uniforms.density.value=clarity*(1-T.MathUtils.smoothstep(offset,.61,1.18));
       plate.scale.set(size,size,1);
       plate.position.set(i*stride+15,lakeLevel+.146*size,-70-depth);
       if(name==="clocktower"){
@@ -129,19 +157,19 @@ export function shoreline(air: Air, request: () => void) {
         }
       }
     }
-    const bend=Math.floor(s);
-    const plant=["pine","bamboo","reeds"][bend%3];
+    // Change the nearest foreground bank only when both are out of view.
+    const bend=2*Math.round((s+.55)/2)-1;
+    if(bend<0 || bend>=shores.length-1){framing.visible=false;return;}
+    const plant=bend%4===1?"bamboo":"reeds";
     const frond=get(plant);
-    framing.visible=!!frond.image && bend%2===1 && bend<shores.length-1 && s-bend>.14 && s-bend<.84;
+    framing.visible=!!frond.image;
     if(framing.visible){
-      framing.position.set((bend+.45)*stride,lakeLevel+3.2,-23);
-      framing.scale.set(12,12,1);
+      const height=plant==="bamboo"?.86:4.84;
+      framing.position.set((bend+.45)*stride,lakeLevel+height,-23);
+      framing.scale.set(10,10,1);
       framing.material.uniforms.pigment.value=frond;
       framing.material.uniforms.kind.value=4;
     }
   }
-  return {group,place,dispose(){
-    expired=true;
-    for(const texture of cache.values())texture.dispose();
-  }};
+  return {group,prepare,place,dispose(){ cache.forEach(release); }};
 }

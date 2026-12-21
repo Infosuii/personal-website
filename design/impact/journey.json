@@ -1,18 +1,27 @@
 {
-  "build": "5c5cc5dd3e6f663ee1e61e3580fa270e40aac9087a5b52824f94399887bc4565",
-  "url": "http://127.0.0.1:5173/",
-  "at": "2026-12-16T19:09:55.874Z",
+  "build": "9e42ed37e4ad1445785a9a7e38ef09feadd98b4f4157c9876210a0e00c500146",
+  "url": "http://127.0.0.1:4186/",
+  "at": "2026-12-20T21:00:31.389Z",
   "hero": ".cinema > canvas",
   "touch": ".leaf-trail",
-  "first": "277629992a7ca3a84c554ffd26be8fa22ac0813901adec94df20b57622731c68",
+  "first": "d9ec355f5c0071199ab759a394f6389015ea0c42e53f220b0542fecea0293796",
   "screenshots": {
-    "ours-1280.png": "277629992a7ca3a84c554ffd26be8fa22ac0813901adec94df20b57622731c68",
-    "journey-1280.png": "92e6c1ab02151e1ebaf80d23f384ea6f3f8d299b4f62134a184f50f525b5dca3"
+    "ours-1280.png": "d9ec355f5c0071199ab759a394f6389015ea0c42e53f220b0542fecea0293796",
+    "journey-1280.png": "058a277f01a30f09434ae8a0ff1634ccc6b0b1249b42a41a64cdc2ebdef3ed51",
+    "ours-390.png": "620df9dfc4bcf65181716f558278b5eb268bb0bddc360580bbc6d62f96f5ea31",
+    "journey-390.png": "db52b8107e96552bc8817b0dbbc399f0339e8b76686c598fdae19af4e1ac9ba0"
   },
   "views": [
     {
       "width": 1280,
-      "visiblePercent": 71.2,
+      "visiblePercent": 65.6,
+      "primaryAboveFold": true,
+      "touchSeen": true,
+      "clipped": []
+    },
+    {
+      "width": 390,
+      "visiblePercent": 55.2,
       "primaryAboveFold": true,
       "touchSeen": true,
       "clipped": []

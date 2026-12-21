@@ -5,7 +5,7 @@ import { parseArgs } from "node:util";
 const root = join(import.meta.dirname, "..");
 const file = join(root, "content", "projects.json");
 const required = ["id", "title", "category", "url", "summary"];
-const optional = ["note", "status", "slides", "demo", "shore"];
+const optional = ["note", "status", "slides", "demo", "shore", "linkLabel"];
 const ink = join(root, "public", "ink");
 const layers = new Set(["pine", "bamboo", "reeds", "boat", "stroke", "hills", "washi", "sun"]);
 const fields = [...required, ...optional];
@@ -28,7 +28,8 @@ const help = `Usage: npm run projects -- <command>
 
 Add appends. Use --id ID instead of a positional ID on add if preferred.
 Add/edit accept --description as --summary and optional --note, --status,
---shore, --demo and --slides '[{"src":"/work/image.webp","caption":"..."}]'.
+--shore, --linkLabel, --demo and --slides '[{"src":"/work/image.webp","caption":"..."}]'.
+Slides may include a local "video" path (.webm or .mp4) alongside the still.
 Or pass --json '{...}' instead of field flags. IDs cannot be edited.
 Append --dry-run to any write command to preview it without saving.`;
 
@@ -75,17 +76,22 @@ function gallery(slides, id) {
   const seen = new Set();
   for (const [i, slide] of slides.entries()) {
     const label = `${id}.slides[${i}]`;
-    checkKeys(slide, ["src", "caption"], label);
+    checkKeys(slide, ["src", "caption", "video"], label);
     text(slide.caption, `${label}.caption`);
     const { src } = slide;
-    ensure(typeof src === "string" && /^\/work\/(?:[\w-]+\/)*[\w-]+\.(?:avif|gif|jpe?g|png|webp)$/i.test(src),
-      `${label}.src: expected a local image such as /work/image.webp`);
+    for (const key of ["src", "video"]) {
+      if (key === "video" && !(key in slide)) continue;
+      const asset = slide[key];
+      const extension = key === "video" ? /\.(?:webm|mp4)$/i : /\.(?:avif|gif|jpe?g|png|webp)$/i;
+      ensure(typeof asset === "string" && /^\/work\/(?:[\w-]+\/)*[\w-]+\.\w+$/.test(asset) && extension.test(asset),
+        `${label}.${key}: expected a local ${key === "video" ? "video" : "image"} under /work/`);
+      const path = join(root, "public", asset);
+      const stat = statSync(path, { throwIfNoEntry: false });
+      ensure(stat?.isFile() && stat.size && realpathSync(path) === path,
+        `${label}.${key}: missing, empty or linked file public${asset}`);
+    }
     ensure(!seen.has(src), `${label}: duplicate image ${src}`);
     seen.add(src);
-    const path = join(root, "public", src);
-    const stat = statSync(path, { throwIfNoEntry: false });
-    ensure(stat?.isFile() && stat.size && realpathSync(path) === path,
-      `${label}: missing, empty or linked image public${src}`);
   }
 }
 
@@ -102,6 +108,7 @@ function validate(projects) {
     ensure(!ids.has(id), `Duplicate project id: ${id}`);
     ids.add(id);
     link(project.url, `${id}.url`);
+    if ("linkLabel" in project) text(project.linkLabel, `${id}.linkLabel`);
     if ("demo" in project) link(project.demo, `${id}.demo`);
     if ("note" in project) text(project.note, `${id}.note`);
     if ("shore" in project) ensure(shoreline(project.shore), `${id}.shore: choose an illustration from "projects -- shores"`);
