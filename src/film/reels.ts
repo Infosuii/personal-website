@@ -12,6 +12,8 @@ export type Clip = {
   loop?: number;
   /** Where a loop starts over, if not at the beginning. */
   from?: number;
+  /** For a still picture: a second one of how close everything is, white near and black far. The still then leans in depth with the pointer. */
+  near?: string;
 };
 export type Rest = {
   /** Shown until the clip has loaded. It is the clip's first picture. */
@@ -22,9 +24,11 @@ export type Rest = {
   /** Seconds the scene takes to come to life when it is cut to. */
   perform: number;
   /** `from` is how far through that a tag appears, and `at` where it points in the picture. */
-  labels: { text: string; note?: string; strong?: boolean; from: number; at: [x: number, y: number] }[];
+  labels: { text: string; note?: string; strong?: boolean; from: number; at: [x: number, y: number]; near?: number }[];
   /** What can be pressed, by its corners in the picture. `pic` is a file in public/work without its ending, and opens the gallery there. A strip belongs to that row of the list, and strip 0 stays blank. */
-  signs?: { at: Quad; pic?: string; strip?: number }[];
+  signs?: { at: Quad; near?: number[]; pic?: string; strip?: number }[];
+  /** For a still picture: the camera it was drawn with (position, turn, lens), then how many metres away the white in `near` is. */
+  view?: number[];
 };
 export type Flight = {
   clip: Clip;
@@ -48,12 +52,12 @@ export const rests: Record<string, Rest> = {
 };
 type Marks = Record<string, number[][]>;
 /** A stop that is one still picture so far. Blender writes down where its framed pictures, strips and names are. */
-export function still(src: string, marks: Marks, look: Pick<Rest, "words" | "mist"> & Partial<Rest>): Rest {
-  const all = Object.entries(marks), named = all.filter(([n]) => n.startsWith("tag "));
+export function still(src: string, near: string, marks: Marks, look: Pick<Rest, "words" | "mist"> & Partial<Rest>): Rest {
+  const all = Object.entries(marks).filter(([n]) => n !== "camera"), named = all.filter(([n]) => n.startsWith("tag "));
   return {
-    clip: { src }, keep: [.6, .5], perform: 2.5,
-    labels: named.map(([n, [p]], i) => ({ text: n.slice(4), from: .15 + .6 * i / named.length, at: [p[0], p[1]] })),
-    signs: all.filter(([n]) => !n.startsWith("tag ")).map(([n, p]) => ({ at: p.map(([x, y]) => [x, y]) as Quad, ...(n.startsWith("strip") ? { strip: +n.slice(5) } : { pic: n }) })),
+    clip: { src, near }, keep: [.6, .5], perform: 2.5, view: marks.camera?.[0],
+    labels: named.map(([n, [p]], i) => ({ text: n.slice(4), from: .15 + .6 * i / named.length, at: [p[0], p[1]], near: p[3] })),
+    signs: all.filter(([n]) => !n.startsWith("tag ")).map(([n, p]) => ({ at: p.map(([x, y]) => [x, y]) as Quad, near: p.map(q => q[3] ?? 0), ...(n.startsWith("strip") ? { strip: +n.slice(5) } : { pic: n }) })),
     ...look,
   };
 }

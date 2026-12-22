@@ -33,8 +33,24 @@ def check_flight():
         was = (at, q)
     for i in range(0, len(row), 5): print("  " + " | ".join(row[i:i + 5]))
     said(f"fastest turn {worst[0]:.0f} deg/s at frame {worst[1]}, closest thing {near[0]:.1f} m at frame {near[1]}")
+def on_screen(points):
+    "Where points of the world land in the picture: x from the left, y from the top, both 0 to 1, and how far away."
+    from bpy_extras.object_utils import world_to_camera_view as to_view
+    return [[round(q.x, 5), round(1 - q.y, 5), round(q.z, 2)] for q in (to_view(S, cam, Vector(p[:3])) for p in np.asarray(points, float).reshape(-1, 3))]
+def how_near(path, w=960):
+    """Draws how close everything is, white near and black far, so the page can lean a still picture in depth. Returns a function that reads it at a place on screen, and how many metres away white is."""
+    r, v, im, c = S.render, S.view_layers[0], S.render.image_settings, S.cycles; was = (S.compositing_node_group, r.resolution_x, r.resolution_y, c.samples, c.use_denoising, r.use_motion_blur, im.file_format, r.filepath)
+    t = bpy.data.node_groups.new("Near", "CompositorNodeTree"); t.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor"); a = t.nodes.new("CompositorNodeRLayers"); b = t.nodes.new("NodeGroupOutput"); v.use_pass_z = True
+    t.links.new(a.outputs["Depth"], b.inputs[0]); S.compositing_node_group = t; r.resolution_x, r.resolution_y = w, w * 9 // 16; c.samples = 1; c.use_denoising = r.use_motion_blur = False; im.file_format = "OPEN_EXR"; im.color_depth = "32"; r.filepath = path + ".exr"
+    bpy.ops.render.render(write_still=True); i = bpy.data.images.load(path + ".exr"); x, y = i.size; q = np.empty(x * y * 4, "f4"); i.pixels.foreach_get(q); k = 1 / np.maximum(q.reshape(y, x, 4)[::-1, :, 0], .05); bpy.data.images.remove(i); os.remove(path + ".exr"); top = np.percentile(k, 99)
+    k = np.clip(k / top, 0, 1) ** .5                      # the eye wants more depth in the middle distance than strict perspective gives
+    def slide(k, f, n): e = np.pad(k, n, "edge"); return f([e[u:u + y, s:s + x] for u in range(2 * n + 1) for s in range(2 * n + 1)], axis=0)
+    k = slide(k, np.max, 2); k = slide(slide(k, np.mean, 2), np.mean, 3)     # edges belong to whatever is in front, and fade softly
+    with open(path + ".pgm", "wb") as f: f.write(b"P5 %d %d 255\n" % (x, y)); f.write((k * 255).astype("u1").tobytes())
+    S.compositing_node_group, r.resolution_x, r.resolution_y, c.samples, c.use_denoising, r.use_motion_blur, im.file_format, r.filepath = was; bpy.data.node_groups.remove(t)
+    return (lambda sx, sy: round(float(k[min(max(int(sy * y), 0), y - 1), min(max(int(sx * x), 0), x - 1)]), 3)), 1 / float(top)
 def finish(region):
-    """still F… [--w --cpu --s --at --to --lens --tag], path, save, or nothing."""
+    """still F… [--w --cpu --s --at --to --lens --tag --depth], path, save, or nothing."""
     src = open(f"{HERE}/forge_picture.py").read(); exec(compile(src, "forge_picture.py", "exec"), globals()); S.cycles.transparent_max_bounces = ASK["depth"]; w = opt("--w", 1600); S.render.resolution_x, S.render.resolution_y, S.render.resolution_percentage = w, w * 9 // 16, 100
     tris = 0; dg = bpy.context.evaluated_depsgraph_get(); n_ = 0
     for i in dg.object_instances: n_ += 1; tris += len(i.object.data.polygons) if i.object.type == "MESH" else 0
@@ -49,6 +65,12 @@ def finish(region):
             S.render.image_settings.file_format = "JPEG"; S.render.image_settings.quality = 93; S.render.filepath = f"{SHOP}/out/{region}/{tag}-{F}.jpg"; door = open(os.environ["GPU_LOCK"]) if "GPU_LOCK" in os.environ else None
             if door: fcntl.flock(door, fcntl.LOCK_EX)                       # one picture at a time on the card
             k = time.time(); bpy.ops.render.render(write_still=True); said("drawn", F, f"{time.time() - k:.0f}s")
+            near, reach = how_near(f"{SHOP}/out/{region}/{tag}-{F}") if "--depth" in args else (None, 1)
             if door: door.close()
+            marks = {n: [[*p, near(*p[:2])] if near else p for p in on_screen(q)] for n, q in corners.items()}
+            if near:                                                           # the page paints in ink with the same camera, in its own axes: x right, y up, z towards you
+                at, q = cam.matrix_world.translation, Euler((-math.pi / 2, 0, 0)).to_quaternion() @ cam.matrix_world.to_quaternion(); e = 2 * cam.data.lens / cam.data.sensor_width
+                marks["camera"] = [[round(float(v), 5) for v in (at.x, at.z, -at.y, q.x, q.y, q.z, q.w, e, e * 16 / 9, 0, 0, reach)]]
+            if marks: json.dump(marks, open(f"{SHOP}/out/{region}/{tag}-{F}.json", "w"))
     if "save" in args:
         os.makedirs(f"{SHOP}/shores", exist_ok=True); S.frame_set(240); json.dump(corners, open(f"{SHOP}/shores/{region}.json", "w"), default=float); bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=f"{SHOP}/shores/{region}.blend", compress=True); said("saved", region)

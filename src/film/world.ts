@@ -109,8 +109,8 @@ export class World {
   cue(i: number, label: number, stage: number) { return smooth(0, .3, stage - rests[this.shores[i]].labels[label].from); }
 
   project(i: number, label: number) {
-    const [x, y] = rests[this.shores[i]].labels[label].at, fit = this.effects.film.uFit.value;
-    return { x: (x - fit.z) / fit.x, y: 1 - (1 - y - fit.w) / fit.y };
+    const { at: [x, y], near = 0 } = rests[this.shores[i]].labels[label], { uFit: { value: fit }, uLean: { value: lean } } = this.effects.film;
+    return { x: (x + lean.x * near - fit.z) / fit.x, y: 1 - (1 - y + lean.y * near - fit.w) / fit.y };
   }
 
   get turning() { return this.effects.look.uTurn.value.z < 1; }
@@ -149,10 +149,16 @@ export class World {
 
   /** The filmed camera, so ink keeps to the ground as the picture moves. */
   private aim(page: number) {
+    const own = this.leg < 0 ? rests[this.shores[Math.round(page)]].view : undefined;
+    if (own) { this.effects.reach.value = own[11]; this.point(own); return; }
     const k = Math.min(this.shores.length - 2, Math.floor(page)), f = this.flight(Math.max(0, k));
     if (!f) return;
     const v = this.leg >= 0 ? this.flying[this.leg].video : undefined, at = v ? v.currentTime / f.step : page > 0 ? f.view.length - 1 : 0;
-    const i = Math.min(f.view.length - 2, Math.floor(at)), t = clamp(at - i), a = f.view[i], b = f.view[i + 1], n = a.map((x, j) => mix(x, b[j], t)), c = this.camera, fit = this.effects.film.uFit.value;
+    const i = Math.min(f.view.length - 2, Math.floor(at)), t = clamp(at - i), a = f.view[i], b = f.view[i + 1];
+    this.point(a.map((x, j) => mix(x, b[j], t)));
+  }
+  private point(n: number[]) {
+    const c = this.camera, fit = this.effects.film.uFit.value;
     c.position.set(n[0], n[1], n[2]);
     c.quaternion.set(n[3], n[4], n[5], n[6]).normalize();
     c.updateMatrixWorld();
@@ -178,9 +184,16 @@ export class World {
     this.sway.lerp({ x: still ? 0 : view.pointer?.x ?? 0, y: still ? 0 : view.pointer?.y ?? 0 }, approach(2.4, dt));
     const wide = this.aspect / (16 / 9), room = .972, x = room * Math.min(1, wide), y = room * Math.min(1, 1 / wide);
     film.uFit.value.set(x, y, clamp(this.keep.x - x / 2, .014, .986 - x) + this.sway.x * .011, clamp(this.keep.y - y / 2, .014, .986 - y) + this.sway.y * .009);
+    // Close things slide a little further than the rest, and never quite stop: a still picture has room in it too.
+    const now = shared.uTime.value, drift = still ? 0 : .1;
+    film.uLean.value.set(-(this.sway.x + Math.sin(now * .23) * drift) * .0105, -(this.sway.y + Math.sin(now * .31 + 1.) * drift) * .0075);
     seen.fit = film.uFit.value;
+    seen.lean = film.uLean.value;
     seen.strip = view.focus ?? -1;
     const { top, under } = this.player;
+    film.uNearTop.value = top?.near ?? null;
+    film.uNearUnder.value = under?.near ?? null;
+    film.uDeep.value.set(top?.near ? 1 : 0, under?.near ? 1 : 0);
     film.uTop.value = top?.texture ?? null;
     film.uUnder.value = under?.texture ?? null;
     film.uMix.value = this.player.mix;

@@ -8,7 +8,9 @@ export class Layer {
   readonly video?: HTMLVideoElement;
   /** A second copy of a loop, so its start can fade in over its end. */
   twin?: Layer;
-  constructor(readonly clip: Clip, source: HTMLVideoElement | ImageBitmap) {
+  /** How close everything in a still picture is. */
+  readonly near?: T.Texture;
+  constructor(readonly clip: Clip, source: HTMLVideoElement | ImageBitmap, near?: ImageBitmap) {
     if (source instanceof HTMLVideoElement) {
       this.video = source;
       this.texture = new T.VideoTexture(source);
@@ -21,7 +23,15 @@ export class Layer {
     }
     this.texture.colorSpace = T.NoColorSpace;
     this.texture.minFilter = this.texture.magFilter = T.LinearFilter;
-    this.texture.generateMipmaps = false;
+    // A still is drawn larger than most windows, so it needs smaller copies of itself to stay clean.
+    this.texture.generateMipmaps = !!near;
+    if (near) {
+      this.texture.minFilter = T.LinearMipmapLinearFilter;
+      this.near = new T.Texture(near as unknown as HTMLImageElement);
+      this.near.flipY = this.near.generateMipmaps = false;
+      this.near.minFilter = this.near.magFilter = T.LinearFilter;
+      this.near.needsUpdate = true;
+    }
     this.texture.needsUpdate = true;
   }
   rewind() {
@@ -35,6 +45,7 @@ export class Layer {
     const v = this.video;
     if (v) { v.pause(); v.removeAttribute("src"); v.load(); }
     this.texture.dispose();
+    this.near?.dispose();
   }
 }
 
@@ -62,7 +73,8 @@ const ready = (v: HTMLVideoElement) => new Promise<void>((yes, no) => {
 });
 
 export async function layer(clip: Clip, blob: Blob): Promise<Layer> {
-  if (blob.type.startsWith("image/")) return new Layer(clip, await createImageBitmap(blob, { imageOrientation: "flipY" }));
+  const picture = (b: Blob) => createImageBitmap(b, { imageOrientation: "flipY" });
+  if (blob.type.startsWith("image/")) return new Layer(clip, await picture(blob), clip.near ? await picture(await fetched(clip.near)) : undefined);
   const url = URL.createObjectURL(blob), open = async () => {
     const v = document.createElement("video");
     v.muted = v.playsInline = true;

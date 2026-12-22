@@ -17,13 +17,16 @@ export default function Signs({ shore, shown, project, others, open, visit }: {
     let frame = 0, last = "";
     const place = () => {
       frame = requestAnimationFrame(place);
-      const { fit: { x, y, z, w }, strip } = seen, now = [x, y, z, w].map(n => n.toFixed(5)).join() + innerWidth + "x" + innerHeight + "s" + strip;
+      const { fit: { x, y, z, w }, lean, strip } = seen, now = [x, y, z, w, lean.x, lean.y].map(n => n.toFixed(5)).join() + innerWidth + "x" + innerHeight + "s" + strip;
       if (now === last || !box.current) return;
       last = now;
       signs.forEach((s, i) => {
         const el = box.current!.children[i] as HTMLElement | undefined;
         if (!el) return;
-        const [a, b, c, d] = s.at.map(([u, v]) => [(u - z) / x * innerWidth, (1 - (1 - v - w) / y) * innerHeight]) as Quad;
+        const [a, b, c, d] = s.at.map(([u, v], j) => {
+          const n = s.near?.[j] ?? 0;
+          return [(u + lean.x * n - z) / x * innerWidth, (1 - (1 - v + lean.y * n - w) / y) * innerHeight];
+        }) as Quad;
         const wide = (span(a, b) + span(d, c)) / 2, tall = (span(a, d) + span(b, c)) / 2;
         el.style.width = `${wide.toFixed(1)}px`;
         el.style.height = `${tall.toFixed(1)}px`;
