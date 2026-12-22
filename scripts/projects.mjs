@@ -1,13 +1,11 @@
-import { readdirSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 
 const root = join(import.meta.dirname, "..");
 const file = join(root, "content", "projects.json");
 const required = ["id", "title", "category", "url", "summary"];
-const optional = ["note", "status", "slides", "demo", "shore", "linkLabel"];
-const ink = join(root, "public", "ink");
-const layers = new Set(["pine", "bamboo", "reeds", "boat", "stroke", "hills", "washi", "sun"]);
+const optional = ["line", "result", "technical", "note", "status", "slides", "demo", "shore", "linkLabel"];
 const fields = [...required, ...optional];
 const reserved = new Set([
   "root", "top", "main", "home", "name", "work", "work-heading", "about", "about-heading",
@@ -17,7 +15,7 @@ const reserved = new Set([
 const help = `Usage: npm run projects -- <command>
   list [--json]                 Show display order or the complete JSON array
   show ID                       Print one record as JSON
-  shores                        List available shoreline illustrations
+  shores                        List shores and whether each has a finished scene
   add ID --title T --category C --url URL --summary TEXT
   edit ID --description TEXT    Change only the supplied fields
   edit ID --clear FIELD         Remove an optional field
@@ -30,6 +28,9 @@ Add appends. Use --id ID instead of a positional ID on add if preferred.
 Add/edit accept --description as --summary and optional --note, --status,
 --shore, --linkLabel, --demo and --slides '[{"src":"/work/image.webp","caption":"..."}]'.
 Slides may include a local "video" path (.webm or .mp4) alongside the still.
+A main project's page also uses --line (one sentence) and --result '{"value":"..","label":".."}'.
+--technical is the write-up behind Look closer, as JSON: intro, flow and sections
+(lists of {"title","text"}), facts (a list of {"value","label"}) and stack.
 Or pass --json '{...}' instead of field flags. IDs cannot be edited.
 Append --dry-run to any write command to preview it without saving.`;
 
@@ -54,6 +55,11 @@ function text(value, label) {
   ensure(typeof value === "string" && value.trim(), `${label}: expected non-empty text`);
 }
 
+function words(record, keys, label) {
+  checkKeys(record, keys, label);
+  for (const key of keys) text(record[key], `${label}.${key}`);
+}
+
 function link(value, label) {
   const url = typeof value === "string" ? URL.parse(value) : null;
   // URL parsing alone repairs missing slashes, whitespace and backslashes.
@@ -64,12 +70,7 @@ function link(value, label) {
   ensure(valid, `${label}: expected an absolute HTTPS URL without credentials`);
 }
 
-function shoreline(name) {
-  if (typeof name !== "string" || !/^[a-z][a-z0-9-]*$/.test(name) || layers.has(name)) return false;
-  const path = join(ink, `${name}.webp`);
-  const stat = statSync(path, { throwIfNoEntry: false });
-  return stat?.isFile() && stat.size && realpathSync(path) === path;
-}
+const shores = () => parse(readFileSync(join(root, "src", "shores.json"), "utf8"), "src/shores.json");
 
 function gallery(slides, id) {
   ensure(Array.isArray(slides), `${id}.slides: expected an array`);
@@ -110,8 +111,19 @@ function validate(projects) {
     link(project.url, `${id}.url`);
     if ("linkLabel" in project) text(project.linkLabel, `${id}.linkLabel`);
     if ("demo" in project) link(project.demo, `${id}.demo`);
-    if ("note" in project) text(project.note, `${id}.note`);
-    if ("shore" in project) ensure(shoreline(project.shore), `${id}.shore: choose an illustration from "projects -- shores"`);
+    for (const key of ["note", "line"]) if (key in project) text(project[key], `${id}.${key}`);
+    if ("result" in project) words(project.result, ["value", "label"], `${id}.result`);
+    if ("technical" in project) {
+      const label = `${id}.technical`, { intro, flow, sections, facts, stack } = project.technical ?? {};
+      checkKeys(project.technical, ["intro", "flow", "sections", "facts", "stack"], label);
+      text(intro, `${label}.intro`);
+      text(stack, `${label}.stack`);
+      for (const [name, list, keys] of [["flow", flow, ["title", "text"]], ["sections", sections, ["title", "text"]], ["facts", facts, ["value", "label"]]]) {
+        ensure(Array.isArray(list) && list.length, `${label}.${name}: expected a list`);
+        list.forEach((entry, n) => words(entry, keys, `${label}.${name}[${n}]`));
+      }
+    }
+    if ("shore" in project) ensure(typeof project.shore === "string" && Object.hasOwn(shores(), project.shore), `${id}.shore: choose one from "projects -- shores"`);
     if ("status" in project) {
       ensure(["Fork", "Deprecated"].includes(project.status), `${id}.status: use Fork or Deprecated`);
     }
@@ -121,7 +133,7 @@ function validate(projects) {
 
 function payload(json, flags) {
   ensure(json === undefined || !Object.keys(flags).length, "Use --json or field flags, not both");
-  if ("slides" in flags) flags.slides = parse(flags.slides, "--slides");
+  for (const key of ["slides", "result", "technical"]) if (key in flags) flags[key] = parse(flags[key], `--${key}`);
   const data = json === undefined ? flags : parse(json, "--json");
   checkKeys(data, [...fields, "description"], "Input");
   if ("description" in data) {
@@ -165,7 +177,7 @@ function run([command = "help", ...args]) {
     `Wrong arguments for ${command}. Run npm run projects -- help`);
   if (command === "help") return help;
   if (command === "shores") {
-    return readdirSync(ink).map(name => name.replace(/\.webp$/, "")).filter(shoreline).sort().join("\n");
+    return Object.entries(shores()).map(([id, { name, scene }]) => `${id}\t${name}\t${scene ? "scene" : "no scene yet"}`).join("\n");
   }
 
   const original = readFileSync(file, "utf8");

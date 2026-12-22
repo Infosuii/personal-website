@@ -5,8 +5,67 @@
     "title": "DOOMSDAY",
     "category": "Game AI",
     "url": "https://github.com/Infosuii/Cambridge-Battlecode-bot---DOOMSDAY",
+    "line": "A team of bots that drafts its own champions and fights without human input.",
+    "result": {
+      "value": "41st in the world",
+      "label": "and 5th in the UK, at its peak in Cambridge Battlecode"
+    },
     "summary": "DOOMSDAY drafts champions and coordinates battles without human input. Its bots peaked at 5th in the UK and 41st worldwide in Cambridge Battlecode.",
     "note": "Each C++20 bot gets 100,000 WebAssembly fuel units per standard turn. SIMD and 16-bit neural inference speed up camp selection, leaving time to simulate fights. The final build won 72.8% of 1,920 local games on 240 maps.",
+    "technical": {
+      "intro": "Every champion runs its own copy of the bot and gets 100,000 units of WebAssembly fuel a turn. Everything below has to fit inside that.",
+      "flow": [
+        {
+          "title": "Look",
+          "text": "Each champion keeps its own map of terrain, camps and sightings."
+        },
+        {
+          "title": "Rank",
+          "text": "A 500-feature neural network scores the camps, alongside hand-written rules."
+        },
+        {
+          "title": "Simulate",
+          "text": "A short simulation compares the cost of fighting with the cost of retreating."
+        },
+        {
+          "title": "Act",
+          "text": "A fixed order of priorities picks one move, and a small message tells nearby teammates."
+        }
+      ],
+      "sections": [
+        {
+          "title": "Affording a neural network",
+          "text": "The network runs on 16-bit numbers with SIMD and reuses its cached encoders. That leaves enough fuel to simulate a fight in the same turn. Its scores are blended with the hand-written ones and checked before the bot acts on them."
+        },
+        {
+          "title": "Fighting as a team",
+          "text": "Only teammates who can reach a firing position count towards a fight. The others finish capturing a camp or pull a pursuer off whoever is carrying the most."
+        },
+        {
+          "title": "How we tested it",
+          "text": "The final build won 1,398 of 1,920 local games against four reference bots, playing both sides of 240 maps. The ladder ranks came from earlier versions."
+        },
+        {
+          "title": "What we switched off",
+          "text": "A bigger tactical search, a central economy planner and several learned movement systems are in the repository but disabled in the final build."
+        }
+      ],
+      "facts": [
+        {
+          "value": "72.8%",
+          "label": "of local games won"
+        },
+        {
+          "value": "240",
+          "label": "maps, both sides"
+        },
+        {
+          "value": "22,055",
+          "label": "lines of source"
+        }
+      ],
+      "stack": "C++20, WebAssembly and SIMD"
+    },
     "slides": [
       {
         "src": "/work/doomsday-replay.webp",
@@ -33,8 +92,79 @@
     "title": "Claudhino",
     "category": "Agent orchestration",
     "url": "https://github.com/Infosuii/Claudhino-s_harnesses.LEGACY/tree/main/hackathon-team-v5",
-    "summary": "Claudhino coordinates Claude Code, Codex and Devin across machines to build an app from a hackathon brief. An AI judge scores the live demo and queues fixes.",
+    "line": "A crew of coding agents that turns a hackathon brief into a working app, with its own design library and idea bank.",
+    "result": {
+      "value": "5 of 5 builds passed",
+      "label": "in lean mode, against 1 of 5 without it"
+    },
+    "summary": "Claudhino coordinates Claude Code, Codex and Devin across machines to build an app from a hackathon brief. It draws on two linked repos: Hack Design, a library every interface is built from, and Hack Ideas, the bank of ideas it starts from.",
     "note": "Agents work in parallel in isolated Git worktrees and resume from checkpoints. In five paired Next.js trials, all five production builds passed in lean mode, versus one without it. Versions after v5 are closed source.",
+    "technical": {
+      "intro": "Claudhino is a harness with two repos plugged into it. Hack Design gives the agents an interface library and Hack Ideas gives them somewhere to start. A task board on its own Git branch keeps everyone in step.",
+      "flow": [
+        {
+          "title": "Ideas",
+          "text": "A planner draws on Hack Ideas, and a strict judge scores each option before you pick one."
+        },
+        {
+          "title": "Design",
+          "text": "A designer locks one spec for the whole team, built from Hack Design."
+        },
+        {
+          "title": "Build",
+          "text": "Agents claim tasks and work in their own Git worktrees. When a dependency clears, whoever is waiting wakes up."
+        },
+        {
+          "title": "Review",
+          "text": "A critic with a fresh context reads each branch before it merges."
+        },
+        {
+          "title": "Judge",
+          "text": "An AI judge scores the live demo and names the cheapest fixes."
+        }
+      ],
+      "sections": [
+        {
+          "title": "Hack Design",
+          "text": "139 React and Tailwind components, restyled onto one set of tokens so parts from different libraries look like one product. It has six accessible themes, a font bank and an audit that opens the running page in a real browser."
+        },
+        {
+          "title": "Hack Ideas",
+          "text": "Research on past hackathon winners and a ranked bank of ideas. Every kickoff starts from the ones that fit the event’s theme and sponsors."
+        },
+        {
+          "title": "The night shift",
+          "text": "Agents build on branches, review each other’s work and merge what passes while you sleep. They stop when the goal checks pass, or when the time or budget runs out."
+        },
+        {
+          "title": "One board, three tools",
+          "text": "Claude Code, Codex and Devin run the same engine on the same branch. If an agent can’t reach a linked repo, it carries on without it."
+        },
+        {
+          "title": "Does lean mode help?",
+          "text": "In five paired Next.js trials, all five production builds passed with it on and one passed with it off. Only the last two pairs used equal reasoning effort, so it isn’t proof."
+        },
+        {
+          "title": "What’s public",
+          "text": "This describes version 5, which is open source. Hack Design and Hack Ideas are private, and later versions of Claudhino are closed."
+        }
+      ],
+      "facts": [
+        {
+          "value": "1,340",
+          "label": "end-to-end checks"
+        },
+        {
+          "value": "139",
+          "label": "components in Hack Design"
+        },
+        {
+          "value": "3",
+          "label": "coding agents on one board"
+        }
+      ],
+      "stack": "Bash, Node.js, React, Tailwind and Git worktrees"
+    },
     "linkLabel": "GitHub · public v5",
     "slides": [
       {
@@ -53,8 +183,67 @@
     "title": "GAMBIT",
     "category": "Voice AI",
     "url": "https://github.com/Infosuii/Mistral-Hackathon",
+    "line": "A strategy game you play over the phone. Five AI leaders remember what you promise them.",
+    "result": {
+      "value": "Best Use of the Voxtral API",
+      "label": "at Mistral’s London hackathon"
+    },
     "summary": "Negotiate by voice with five AI leaders in a grand strategy game spanning 40 provinces. They remember your promises and compare notes in private.",
     "note": "Pause for more than 2.5 seconds and rivals doubt your resolve. The replay engine lets you delay a call and rerun the same crisis to see what changes. GAMBIT won Best Use of the Voxtral API at Mistral’s London hackathon.",
+    "technical": {
+      "intro": "Underneath is a simulation of five nations with trade routes, elections and wars. The phone is how you change it.",
+      "flow": [
+        {
+          "title": "You speak",
+          "text": "Voxtral transcribes the call while the browser times your pauses and interruptions."
+        },
+        {
+          "title": "They answer",
+          "text": "Mistral Large replies in character, and Voxtral speaks it with the emotion the leader chose."
+        },
+        {
+          "title": "It’s on record",
+          "text": "Another model logs promises, agreed actions and trust in the background."
+        },
+        {
+          "title": "Nations move",
+          "text": "Each leader chooses from legal moves scored by their advisers."
+        }
+      ],
+      "sections": [
+        {
+          "title": "Hesitation counts",
+          "text": "Wait more than 2.5 seconds after a leader finishes and they start to doubt your resolve. Cut them off mid-sentence and that counts too."
+        },
+        {
+          "title": "What if I’d called later?",
+          "text": "The replay engine moves your calls by up to five ticks and reruns the crisis from the same starting state. Shift them by zero and you get the original decisions back."
+        },
+        {
+          "title": "Quick enough to argue with",
+          "text": "A leader starts talking about 1.8 seconds after you send a typed line, going by the median times from ten live calls."
+        },
+        {
+          "title": "My part",
+          "text": "I built the campaign map in React and TypeScript, and the Python logic for trade routes, border closures and monthly revenue. Four of us made the game in a day."
+        }
+      ],
+      "facts": [
+        {
+          "value": "1.8 s",
+          "label": "to the first spoken word"
+        },
+        {
+          "value": "40",
+          "label": "provinces"
+        },
+        {
+          "value": "8",
+          "label": "MCP tools into the live game"
+        }
+      ],
+      "stack": "Python, React, TypeScript, Voxtral and Mistral Large"
+    },
     "slides": [
       {
         "src": "/work/gambit-0.webp",
@@ -84,13 +273,154 @@
     ]
   },
   {
+    "id": "jane",
+    "shore": "terraces",
+    "title": "Jane Avenue",
+    "category": "UK tax simulator",
+    "url": "https://github.com/Infosuii/Jane-Avenue",
+    "line": "Describe a UK tax change in plain English and get a five-year forecast, simulated 2,000 times.",
+    "result": {
+      "value": "18 of 18 planted faults caught",
+      "label": "by the checker that can refuse to show a forecast"
+    },
+    "summary": "Jane Avenue turns UK corporation tax proposals written in plain English into five-year forecasts of tax revenue and business investment.",
+    "note": "Gemini finds the sources. A NumPy model estimates how firms respond and runs 2,000 Monte Carlo simulations. A separate verifier checks the maths and citations. It caught all 18 faults planted in tests.",
+    "technical": {
+      "intro": "Ask a chatbot what a tax rise would bring in and you’ll get a confident number with nothing behind it. Here the language model reads and writes, and never does the sums.",
+      "flow": [
+        {
+          "title": "Read",
+          "text": "Plain English becomes a typed policy that you can edit before anything runs."
+        },
+        {
+          "title": "Research",
+          "text": "Gemini searches official sources. Conflicting figures stay visible."
+        },
+        {
+          "title": "Simulate",
+          "text": "NumPy runs 2,000 draws for revenue, investment and GDP in under 30 ms."
+        },
+        {
+          "title": "Verify",
+          "text": "18 checks cover citations, arithmetic and uncertainty. One serious failure withholds the forecast."
+        }
+      ],
+      "sections": [
+        {
+          "title": "What a spreadsheet gets wrong",
+          "text": "Companies can now write off new machinery in its first year, so at the margin a higher rate doesn’t change that investment. The model puts the drag on buildings and intangibles instead."
+        },
+        {
+          "title": "Testing it on the past",
+          "text": "Trained on 1983 to 2007 and tested on the 17 years after, it missed corporation tax receipts by 9.36% on average. It beat all three baselines, including a linear regression."
+        },
+        {
+          "title": "The model we rejected",
+          "text": "LightGBM looked better in training, then its error rose by 93% on years it hadn’t seen. The results are in the report, and the model isn’t in the app."
+        },
+        {
+          "title": "Where numbers come from",
+          "text": "Gemini drafts the report with placeholders. Python fills in every figure from the engine and checks that none were invented."
+        }
+      ],
+      "facts": [
+        {
+          "value": "2,000",
+          "label": "draws per forecast"
+        },
+        {
+          "value": "9.36%",
+          "label": "average error on unseen years"
+        },
+        {
+          "value": "17",
+          "label": "tax and benefit measures"
+        }
+      ],
+      "stack": "Python, NumPy, Gemini, TypeScript and SQLite"
+    },
+    "slides": [
+      {
+        "src": "/work/jane-0.webp",
+        "caption": "Each grey line is one possible path for tax revenue. The shaded bands use all 2,000 simulations."
+      },
+      {
+        "src": "/work/jane-1.webp",
+        "caption": "The question didn’t specify a start date. Jane Avenue suggests 1 April 2027 and lets you change it."
+      },
+      {
+        "src": "/work/jane-2.webp",
+        "caption": "Of the 18 checks on this forecast, 16 passed, one raised a warning and one failed."
+      }
+    ]
+  },
+  {
     "id": "cysense",
     "shore": "riders",
     "title": "Cysense",
     "category": "Computer vision",
     "url": "https://github.com/Infosuii/Cysense",
+    "line": "One cyclist’s camera spots a blocked lane. The next rider is sent another way.",
+    "result": {
+      "value": "Within 30 metres, no GPS",
+      "label": "using a street sign and a building number"
+    },
     "summary": "Cysense turns street footage into spoken warnings and cycling detours. A blocked lane spotted by one rider can change the route for the next.",
     "note": "NVIDIA Cosmos verifies video reports before the router weighs direction and arrival time. In New York, a street sign and a building number placed roadworks within roughly 30 metres without GPS.",
+    "technical": {
+      "intro": "Street footage already shows blocked lanes. Cysense checks what the camera saw, works out where it was and tells the next rider in time.",
+      "flow": [
+        {
+          "title": "Claim",
+          "text": "Llama 3.3 turns a video caption into a claim, such as a vehicle in the bike lane."
+        },
+        {
+          "title": "Check",
+          "text": "NVIDIA Cosmos watches the clip and answers supported, contradicted or unclear."
+        },
+        {
+          "title": "Place",
+          "text": "With no usable GPS, street signs and shopfronts in the footage fix the location."
+        },
+        {
+          "title": "Route",
+          "text": "The next rider is told to carry on, slow down, wait or take a detour."
+        }
+      ],
+      "sections": [
+        {
+          "title": "A caption isn’t evidence",
+          "text": "On one 6th Avenue ride, captions claimed a blocked bike lane five times. Cosmos contradicted three and wasn’t sure about two, so none of them became a hazard."
+        },
+        {
+          "title": "Reports go stale",
+          "text": "A report moves from observed to confirmed to stale to cleared. Stale never counts as cleared, and a second look from the same camera doesn’t count as confirmation."
+        },
+        {
+          "title": "Will it still be there?",
+          "text": "The router checks that the hazard is on your route, in your direction and still fresh when you’d arrive. Then it asks for a real cycling detour."
+        },
+        {
+          "title": "What was real",
+          "text": "The roadworks at Broadway and Walker Street came from real footage. The blockage on the demo ride was made up, and the app labels it that way."
+        }
+      ],
+      "facts": [
+        {
+          "value": "±30 m",
+          "label": "without GPS"
+        },
+        {
+          "value": "21 of 21",
+          "label": "hazard scenarios passed"
+        },
+        {
+          "value": "1 day",
+          "label": "to build"
+        }
+      ],
+      "stack": "Python, TypeScript, NVIDIA Cosmos, Llama 3.3 and openrouteservice"
+    },
     "status": "Fork",
     "slides": [
       {
@@ -104,25 +434,21 @@
     ]
   },
   {
-    "id": "jane",
-    "shore": "terraces",
-    "title": "Jane Avenue",
-    "category": "UK tax simulator",
-    "url": "https://github.com/Infosuii/Jane-Avenue",
-    "summary": "Jane Avenue turns UK corporation tax proposals written in plain English into five-year forecasts of tax revenue and business investment.",
-    "note": "Gemini finds the sources. A NumPy model estimates how firms respond and runs 2,000 Monte Carlo simulations. A separate verifier checks the maths and citations. It caught all 18 faults planted in tests.",
+    "id": "stealth",
+    "shore": "peaks",
+    "title": "Futures Trading",
+    "category": "Quant research",
+    "url": "https://github.com/Infosuii/stealth",
+    "summary": "A quantitative forecasting system that ranks 90 futures contracts by expected return over the next 20 trading days for Everesteer’s Himalayas tournament.",
+    "note": "The research pipeline compares tree ensembles and neural networks using purged walk-forward validation. A 178-feature LightGBM model trained on 468,236 observations passed the tournament’s sandbox checks.",
     "slides": [
       {
-        "src": "/work/jane-0.webp",
-        "caption": "Each grey line is one possible path for tax revenue. The shaded bands use all 2,000 simulations."
+        "src": "/work/stealth-validation.webp",
+        "caption": "In this walk-forward test, the 40-period gap keeps future returns used to label training data out of the test window."
       },
       {
-        "src": "/work/jane-1.webp",
-        "caption": "The question didn’t specify a start date. Jane Avenue suggests 1 April 2027 and lets you change it."
-      },
-      {
-        "src": "/work/jane-2.webp",
-        "caption": "Of the 18 checks on this forecast, 16 passed, one raised a warning and one failed."
+        "src": "/work/stealth-profile.webp",
+        "caption": "The CPU model produced 90 distinct forecasts on an offline test batch. These checks measure correctness and runtime, not trading returns."
       }
     ]
   },
@@ -148,25 +474,6 @@
       {
         "src": "/work/chess960-1.webp",
         "caption": "Both versions played the same 220 winning positions. The five extra mates came in two types of endgame, all with one minor piece left to defend."
-      }
-    ]
-  },
-  {
-    "id": "stealth",
-    "shore": "peaks",
-    "title": "Futures Trading",
-    "category": "Quant research",
-    "url": "https://github.com/Infosuii/stealth",
-    "summary": "A quantitative forecasting system that ranks 90 futures contracts by expected return over the next 20 trading days for Everesteer’s Himalayas tournament.",
-    "note": "The research pipeline compares tree ensembles and neural networks using purged walk-forward validation. A 178-feature LightGBM model trained on 468,236 observations passed the tournament’s sandbox checks.",
-    "slides": [
-      {
-        "src": "/work/stealth-validation.webp",
-        "caption": "In this walk-forward test, the 40-period gap keeps future returns used to label training data out of the test window."
-      },
-      {
-        "src": "/work/stealth-profile.webp",
-        "caption": "The CPU model produced 90 distinct forecasts on an offline test batch. These checks measure correctness and runtime, not trading returns."
       }
     ]
   },

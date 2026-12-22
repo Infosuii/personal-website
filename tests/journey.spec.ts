@@ -1,387 +1,273 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
-import { projects as catalogue } from "../src/projects";
-import { crossingTime } from "../src/route";
+import { expect, test, type Page } from "@playwright/test";
+import { projects } from "../src/projects";
+import { address, grove, main, others, spot, stops } from "../src/site/stops";
 
-async function atChapter(page: Page, chapter: string) {
-  const main = page.locator("main");
-  await expect(main).not.toHaveAttribute("data-mode", "loading");
-  await expect(main).toHaveAttribute("data-chapter", chapter, {timeout: 12000});
-  await expect(page.locator(`#${chapter} .copy, #${chapter} .book`)).toHaveCSS("opacity", "1", {timeout: 10000});
+const cv = "/Om-Dhande-CV.pdf";
+const last = stops.length - 1;
+
+async function ready(page: Page) {
+  await expect(page.locator("main.site")).toHaveAttribute("data-ready", "true", { timeout: 60000 });
 }
-
-async function expectInBook(control: Locator) {
-  await expect.poll(() => control.evaluate(el => {
-    const frame = el.closest(".book")!.getBoundingClientRect();
-    const r = el.getBoundingClientRect();
-    return r.top >= frame.top - 1 && r.bottom <= frame.bottom + 1 &&
-      r.left >= 0 && r.right <= innerWidth && el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
-  })).toBe(true);
+async function at(page: Page, id: string) {
+  await expect(page.locator("main.site")).toHaveAttribute("data-moving", "false", { timeout: 25000 });
+  await expect(page.locator(`#${id}-title`)).toBeVisible();
+  await expect(page.locator(`section.page[data-shown="true"] #${id}-title`)).toHaveCount(1);
 }
+/** Whether flights run here. Without a graphics card the site shows still scenes. */
+const flies = (page: Page) => page.getByRole("button", { name: "Pause motion" }).count().then(Boolean);
+const errors = (page: Page) => {
+  const list: string[] = [];
+  page.on("pageerror", e => list.push(e.message));
+  page.on("console", m => { if (m.type() === "error") list.push(m.text()); });
+  return list;
+};
 
-test("sail from the field, read one project at a time, and return from About", async ({ page }) => {
-  // The opening, two project crossings and landing can exceed Playwright's 30s default.
-  test.setTimeout(45000);
-  const errors: string[] = [];
-  page.on("pageerror", error => errors.push(error.message));
-  page.on("console", msg => { if (msg.type() === "error") errors.push(msg.text()); });
+test("travels from the opening to the first project and back", async ({ page }) => {
+  test.setTimeout(90000);
+  const problems = errors(page);
   await page.goto("/");
-  await atChapter(page, "home");
-  await page.getByRole("link", { name: "Scroll to view work" }).click();
-  await atChapter(page, "work");
-  await expect(page.locator("audio, video")).toHaveCount(0);
-  if (catalogue.length > 1) {
-    const title = page.locator(".project-title");
-    await expect(page.getByRole("article")).toHaveCount(1);
-    await expect(title).toHaveText(catalogue[0].title);
-    await page.getByRole("button", { name: "Next project" }).click();
-    await expect(title).toHaveText(catalogue[1].title);
-    await expect(page).toHaveURL(new RegExp(`#${catalogue[1].id}$`));
-    await expectInBook(title);
-    await page.keyboard.press("ArrowLeft");
-    await expect(title).toHaveText(catalogue[0].title);
-    await expect(page).toHaveURL(new RegExp(`#${catalogue[0].id}$`));
-    await expectInBook(title);
-    await page.getByRole("button", { name: "Project index" }).click();
-    const index = page.getByRole("dialog");
-    await expect(index.getByRole("link")).toHaveCount(catalogue.length);
-    await expect(index.getByRole("link").locator("span:nth-child(2)")).toHaveText(catalogue.map(p => p.title));
-    await index.getByRole("link").last().click();
-    await expect(page.locator(".wind-sweep")).toBeVisible();
-    await expect(title).toHaveText(catalogue.at(-1)!.title);
-    await expect(page.getByRole("slider")).toHaveValue(String(catalogue.length));
-  }
-  await page.getByRole("button", { name: "Monochrome" }).click();
-  await expect(page.locator(".cinema")).toHaveCSS("filter", /grayscale/);
-  await page.getByRole("link", { name: "About", exact: true }).click();
-  await atChapter(page, "about");
-  await page.getByRole("link", { name: "Back to the field" }).click();
-  await atChapter(page, "home");
-  expect(errors).toEqual([]);
+  await ready(page);
+  await at(page, "home");
+  await page.getByRole("button", { name: "See my work" }).click();
+  await at(page, main[0].id);
+  await expect(page).toHaveURL(new RegExp(`#${main[0].id}$`));
+  await expect(page.getByRole("listitem").getByRole("link", { name: main[0].title })).toHaveAttribute("aria-current", "step");
+  await page.keyboard.press("ArrowUp");
+  await at(page, "home");
+  expect(problems).toEqual([]);
 });
 
-test("a second shortcut can reverse the wind without blocking navigation or replaying it on Back", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "no-preference" });
+test("a flight can be turned round, or skipped by pressing on", async ({ page }) => {
+  test.setTimeout(90000);
   await page.goto("/");
-  await atChapter(page, "home");
-  const main = page.locator("main");
-  const home = page.getByRole("link", { name: "Om Dhande, home" });
-  await page.getByRole("link", { name: "Get in touch" }).click();
-  await expect(main).toHaveAttribute("data-wind", "forward");
-  // An ordinary click can silently wait for a blocking transition to finish.
-  expect(await home.evaluate(el => {
-    const r = el.getBoundingClientRect();
-    return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
-  })).toBe(true);
-  await home.click();
-  await expect(main).toHaveAttribute("data-wind", "back");
-  await atChapter(page, "home");
-  await expect(page.locator(".wind-sweep")).toBeHidden();
-  await expect(page).toHaveURL(/#home$/);
+  await ready(page);
+  test.skip(!await flies(page), "Still scenes");
+  const site = page.locator("main.site");
+  await page.keyboard.press("ArrowDown");
+  await expect(site).toHaveAttribute("data-moving", "true");
+  await page.waitForTimeout(3000);
+  await page.keyboard.press("ArrowUp");
+  await at(page, "home");
+  await page.keyboard.press("ArrowDown");
+  await page.waitForTimeout(1800);
+  await page.keyboard.press("ArrowDown");
+  await expect(site).toHaveAttribute("data-moving", "false", { timeout: 1500 });
+  await at(page, main[0].id);
+});
+
+test("one push of the wheel moves one stop, however long it coasts", async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto("/");
+  await ready(page);
+  await page.mouse.move(900, 500);
+  // The tail of a trackpad flick: dozens of shrinking events with no pause.
+  for (let d = 120; d > 1; d *= .86) { await page.mouse.wheel(0, d); await page.waitForTimeout(12); }
+  await at(page, main[0].id);
+  await page.waitForTimeout(800);
+  await expect(page).toHaveURL(new RegExp(`#${main[0].id}$`));
+});
+
+test("search opens any project, moves focus to it, and Back returns", async ({ page }) => {
+  await page.goto("/");
+  await ready(page);
+  await page.keyboard.press("/");
+  const dialog = page.getByRole("dialog", { name: "All projects" }), field = dialog.getByRole("searchbox");
+  await expect(field).toBeFocused();
+  await expect(dialog.getByRole("link")).toHaveCount(projects.length);
+  await field.fill("no-such-project-123");
+  await expect(dialog.getByText("No projects match that.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Clear search" }).click();
+  const target = others[0] ?? main[0];
+  await field.fill(target.title);
+  await field.press("Enter");
+  await expect(dialog).toHaveCount(0);
+  await at(page, target.id);
+  await expect(page.locator(`#${target.id}-title`)).toBeFocused();
+  await expect(page).toHaveURL(new RegExp(`#${target.id}$`));
   await page.goBack();
-  await atChapter(page, "about");
-  await expect(main).not.toHaveAttribute("data-wind");
-  await page.goForward();
-  await atChapter(page, "home");
-  await expect(main).not.toHaveAttribute("data-wind");
-});
-
-test("search from the field without loading the lake, then read a project on a small phone", async ({ page }) => {
-  const project = catalogue.find(entry => entry.note && entry.slides.length);
-  test.skip(!project, "No illustrated project with notes");
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  const paintings: string[] = [];
-  page.on("request", request => {
-    if (request.resourceType() !== "script" && /\/(ink|prints)\/.*\.webp/.test(request.url())) {
-      paintings.push(request.url());
-    }
-  });
-  await page.goto("/");
-  await atChapter(page, "home");
+  await at(page, "home");
   await page.getByRole("button", { name: "Projects", exact: true }).click();
-  const index = page.getByRole("dialog", { name: "Project index" });
-  await expect(index.locator("[aria-current]")).toHaveCount(0);
-  const search = index.getByRole("searchbox");
-  await search.fill(project!.title);
-  expect(paintings).toEqual([]);
-  await search.press("Enter");
-  await expect(page.locator("main")).toHaveAttribute("data-wind", "forward");
-  await expect(page.locator(".project-title:focus")).toHaveText(project!.title);
-  await atChapter(page, "work");
-  await expect(page).toHaveURL(new RegExp(`#${project!.id}$`));
-  await page.getByRole("button", { name: "Read more" }).click();
-  await expect(page.locator(".project-note")).toBeInViewport();
-  await expectInBook(page.locator(".project-links a").first());
-  await expectInBook(page.getByRole("button", { name: "Gallery" }));
-  await page.getByRole("button", { name: "Less" }).click();
-  await expectInBook(page.locator(".project-title"));
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Projects", exact: true })).toBeFocused();
+});
+
+test("Look closer opens a write-up with its own address", async ({ page }) => {
+  const project = main.find(p => p.technical)!;
+  await page.goto(`/#${project.id}`);
+  await ready(page);
+  await at(page, project.id);
+  await page.getByRole("button", { name: "Look closer" }).click();
+  const sheet = page.getByRole("article", { name: `How ${project.title} works` });
+  await expect(sheet).toBeVisible();
+  await expect(sheet).toBeFocused();
+  await expect(page).toHaveURL(new RegExp(`#${project.id}/notes$`));
+  for (const s of project.technical!.sections) await expect(sheet.getByRole("heading", { name: s.title })).toBeAttached();
+  await page.keyboard.press("Escape");
+  await at(page, project.id);
+  await expect(page.locator(`#${project.id}-title`)).toBeFocused();
   await page.goBack();
-  await atChapter(page, "home");
-  await expect(page.locator("main")).not.toHaveAttribute("data-wind");
+  await expect(sheet).toBeVisible();
+  await page.reload();
+  await ready(page);
+  await expect(sheet).toBeVisible();
 });
 
-test("releasing the wheel partway through a crossing leaves one readable project", async ({ page }) => {
-  test.skip(catalogue.length < 2, "No second stop");
-  await page.goto("/#work");
-  await atChapter(page, "work");
-  test.skip(await page.locator("main").getAttribute("data-still") === "true", "Static navigation");
-  const { width, height } = page.viewportSize()!;
-  await page.mouse.move(width * .8, height * .6);
-  // The field spans two project legs. Scroll 60% of one, then reverse.
-  const leg = await page.locator("#home").evaluate(el => el.clientHeight / 2);
-  const distance = Math.round(leg * .6);
-  for (const direction of [1, -1]) {
-    await page.mouse.wheel(0, direction * distance);
-    await expect(page.locator(".book[data-washing]")).toBeVisible();
-    const project = catalogue[direction === 1 ? 1 : 0];
-    await expect(page.locator(".project-title")).toHaveText(project.title);
-    await expect(page.getByRole("article")).toHaveCount(1);
-    await expectInBook(page.locator(".project-links a").first());
-    await expect(page).toHaveURL(new RegExp(`#${project.id}$`));
-  }
+test("every other project can be read in the grove", async ({ page }) => {
+  test.skip(!others.length, "Nothing beyond the main projects");
+  await page.goto("/#more");
+  await ready(page);
+  await at(page, "more");
+  const list = page.locator(".strips");
+  await expect(list.getByRole("link")).toHaveCount(others.length);
+  await list.getByRole("link", { name: others[0].title }).click();
+  await at(page, others[0].id);
+  await expect(page.getByRole("link", { name: /GitHub|Visit/ }).first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await at(page, "more");
+  await expect(page).toHaveURL(/#more$/);
 });
 
-test("a fast wheel flick can be braked before it turns the first page", async ({ page }) => {
-  test.skip(catalogue.length < 3, "No projects to skip");
-  await page.goto("/#work");
-  await atChapter(page, "work");
-  test.skip(await page.locator("main").getAttribute("data-still") === "true", "Static navigation");
-  const { width, height } = page.viewportSize()!;
-  await page.mouse.move(width * .8, height * .6);
-  const washing = page.locator(".book[data-washing]");
-  const start = performance.now();
-  await page.mouse.wheel(0, height * 18);
-  await expect(washing).toBeVisible();
-  const crossingMs = crossingTime(1, 2) * 1000;
-  expect(performance.now() - start).toBeGreaterThan(crossingMs * .2);
-  await page.mouse.wheel(0, -height * .6);
-  await expect(washing).toHaveCount(0);
-  await expect(page.locator(".project-title")).toHaveText(catalogue[0].title);
-  await expectInBook(page.locator(".project-links a").first());
-});
-
-test("pausing, rotating and resuming keep the boat at About", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/#about");
-  await atChapter(page, "about");
-  const pause = page.getByRole("button", { name: "Pause motion" });
-  test.skip(!await pause.count(), "Static navigation");
-  await pause.click();
-  await expect(page.locator("main")).toHaveAttribute("data-still", "true");
-  await expect(page).toHaveURL(/#about$/);
-  await page.setViewportSize({ width: 844, height: 390 });
-  await expect.poll(() => page.locator(".cinema canvas").evaluate((canvas: HTMLCanvasElement) =>
-    canvas.width > canvas.height)).toBe(true);
-  await page.getByRole("button", { name: "Play motion" }).click();
-  await expect.poll(() => page.locator("#about").evaluate(el => Math.abs(el.getBoundingClientRect().top))).toBeLessThan(2);
-  await expect(page).toHaveURL(/#about$/);
-  await expect(page.getByRole("heading", { name: "About me" })).toBeVisible();
-});
-
-test("contact and CV stay accessible while reading About on a phone", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
-  await atChapter(page, "home");
-  const cv = page.getByRole("link", { name: "View CV" });
-  const path = await cv.getAttribute("href");
-  const pdf = await page.request.get(path!);
-  expect(pdf.headers()["content-type"]).toContain("application/pdf");
-  expect((await pdf.body()).subarray(0, 5).toString()).toBe("%PDF-");
-
-  await page.getByRole("link", { name: "Get in touch" }).click();
-  await atChapter(page, "about");
-  await expect(page.locator("main")).not.toHaveAttribute("data-wind");
-  const profile = page.getByRole("tabpanel", { name: "Profile" });
-  await page.getByRole("button", { name: "More of this tab" }).click();
-  await expect.poll(() => profile.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
-  await expect(page.getByRole("link", { name: "Download CV" })).toBeInViewport();
-  await expect(page).toHaveURL(/#about$/);
-  await page.getByRole("tab", { name: "Profile" }).focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("tabpanel", { name: "Highlights" })).toContainText("Cambridge Battlecode");
-  await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("tabpanel", { name: "Beyond code" })).toContainText("Ghost of Tsushima");
-  await expect(page).toHaveURL(/#about$/);
-
-  const address = page.getByRole("link", { name: "omdhande@outlook.com" });
-  await expect(address).toHaveAttribute("href", "mailto:omdhande@outlook.com");
-  // A visitor without clipboard permission should still be able to copy the selected address.
-  await page.evaluate(() => {
-    Object.defineProperty(navigator, "clipboard", { value: undefined });
-  });
-  await page.getByRole("button", { name: "Copy email address" }).click();
-  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(await address.innerText());
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  const download = page.getByRole("link", { name: "Download CV" });
-  await expect(download).toHaveAttribute("href", path!);
-  const downloading = page.waitForEvent("download");
-  await download.click();
-  const file = await downloading;
-  expect(await file.failure()).toBeNull();
-  await page.getByRole("link", { name: "Back to the field" }).click();
-  await atChapter(page, "home");
-});
-
-test("gallery retry, slide changes and Escape return focus to the triggering project", async ({ page }) => {
-  const project = catalogue.find(entry => entry.slides.length >= 2);
-  test.skip(!project, "No multi-image gallery in this catalogue");
-  const [first, second] = project!.slides;
-  await page.route(`**${first.src}`, route => route.abort(), { times: 1 });
-  await page.goto(`/#${project!.id}`);
-  await atChapter(page, "work");
-  const open = page.getByRole("button", { name: "Gallery" });
-  await expectInBook(open);
+test("the gallery retries, plays clips on request and gives focus back", async ({ page }) => {
+  const project = projects.find(p => p.slides.length > 1 && p.slides[0].video)!, [first, second] = project.slides, clips: string[] = [];
+  page.on("request", r => { if (r.resourceType() === "media") clips.push(r.url()); });
+  await page.route(`**${first.src}`, r => r.abort(), { times: 1 });
+  await page.goto(`/#${project.id}`);
+  await ready(page);
+  await at(page, project.id);
+  const open = page.locator('section.page[data-shown="true"]').getByRole("button", { name: "Gallery" });
   await open.click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Retry image" }).click();
   await expect(dialog.getByAltText(first.caption)).toBeVisible();
-  await page.keyboard.press("ArrowRight");
+  expect(clips).toEqual([]);
+  await dialog.getByRole("button", { name: "Play clip" }).click();
+  await expect.poll(() => dialog.locator("video").evaluate((v: HTMLVideoElement) => v.muted && v.currentTime > 0)).toBe(true);
+  await page.mouse.wheel(0, 400);
+  await dialog.getByRole("button", { name: "Next screenshot" }).click();
   await expect(dialog.getByAltText(second.caption)).toBeVisible();
+  await dialog.getByRole("button", { name: "Zoom in" }).click();
+  await expect.poll(() => dialog.locator('.image-pan[data-zoom="true"]').evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(open).toBeFocused();
+  await at(page, project.id);
 });
 
-test("gallery loads clips on demand and resets playback and zoom when changing slides", async ({ page }) => {
-  const project = catalogue.find(p => p.slides.length > 1 && p.slides[0].video);
-  test.skip(!project, "No multi-slide gallery with a clip");
-  const [poster, next] = project!.slides;
-  const videos: string[] = [];
-  page.on("request", r => { if (r.resourceType() === "media") videos.push(r.url()); });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto(`/#${project!.id}`);
-  await atChapter(page, "work");
-  await page.getByRole("button", { name: "Gallery" }).click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog.getByAltText(poster.caption)).toBeVisible();
-  expect(videos).toEqual([]);
-  await dialog.getByRole("button", { name: "Play clip" }).click();
-  const video = dialog.locator("video");
-  await expect(video).toHaveAttribute("src", poster.video!);
-  await expect.poll(() => video.evaluate(v => v instanceof HTMLVideoElement && v.muted && v.currentTime > 0)).toBe(true);
-  await dialog.getByRole("button", { name: "Next screenshot" }).click();
-  await expect(video).toHaveCount(0);
-  await expect(dialog.getByAltText(next.caption)).toBeVisible();
-  await dialog.getByRole("button", { name: "Zoom in" }).click();
-  const enlarged = dialog.locator('.image-pan[data-zoom="true"]');
-  await expect.poll(() => enlarged.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
-  await dialog.getByRole("button", { name: "Previous screenshot" }).click();
-  await expect(dialog.getByAltText(poster.caption)).toBeVisible();
-  await expect(enlarged).toHaveCount(0);
-  await expect(video).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Play clip" }).click();
+test("About has the CV, the links and an address that can be copied", async ({ page }) => {
   await page.goto("/#about");
-  await expect(dialog).toHaveCount(0);
-  await atChapter(page, "about");
+  await ready(page);
+  await at(page, "about");
+  const pdf = await page.request.get(cv);
+  expect((await pdf.body()).subarray(0, 5).toString()).toBe("%PDF-");
+  await expect(page.locator(`header a[href="${cv}"]`)).toBeVisible();
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: undefined }));
+  const shown = page.locator('section.page[data-shown="true"]');
+  await shown.getByRole("button", { name: "Copy email address" }).click();
+  expect(await page.evaluate(() => getSelection()?.toString())).toBe("omdhande@outlook.com");
+  await shown.getByRole("button", { name: "Read more" }).click();
+  const sheet = page.getByRole("article", { name: "A bit more about me" });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("link", { name: main[0].title }).click();
+  await at(page, main[0].id);
 });
 
-test("About compares scene layers without moving the camera or preloading the comparison", async ({ page }) => {
-  const layers: string[] = [];
-  page.on("request", r => { if (/-(before|after)\.webp$/.test(r.url())) layers.push(r.url()); });
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/#about");
-  await atChapter(page, "about");
-  const trigger = page.getByRole("button", { name: "Behind this website" });
-  expect(layers).toEqual([]);
-  await trigger.click();
-  const viewer = page.getByRole("dialog", { name: "Behind this website" });
-  for (const tab of ["Maple", "Water", "Shore"]) {
-    await viewer.getByRole("tab", { name: tab }).click();
-    const pair = viewer.getByRole("tabpanel", { name: tab }).getByRole("img");
-    await expect(pair).toHaveCount(2);
-    await pair.evaluateAll(images => Promise.all(images.map(img => (img as HTMLImageElement).decode())));
-    const slider = viewer.getByRole("slider");
-    await slider.press("Home");
-    await expect(slider).toHaveValue("0");
-    await slider.press("ArrowRight");
-    await expect(slider).toHaveValue("1");
-    await expect(page).toHaveURL(/#about$/);
-  }
-  await page.keyboard.press("Escape");
-  await expect(trigger).toBeFocused();
-  await atChapter(page, "about");
+test("the look is remembered", async ({ page }) => {
+  await page.goto("/");
+  await ready(page);
+  const ink = page.getByRole("button", { name: "Ink" });
+  await ink.click();
+  await expect(ink).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await ready(page);
+  await expect(ink).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("html")).toHaveAttribute("data-look", "ink");
 });
 
-test("reduced motion keeps search, keyboard browsing and direct links usable after rotation", async ({ page }) => {
-  const last = catalogue.at(-1);
-  test.skip(!last, "Empty catalogue");
+test("reduced motion keeps every stop but never flies, and rests when idle", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto(`/#${last!.id}`);
-  await atChapter(page, "work");
-  await expect(page.locator(".leaf-trail, .stir")).toHaveCount(0);
+  await page.goto("/");
+  await ready(page);
   await expect(page.getByRole("button", { name: "Pause motion" })).toHaveCount(0);
-  await page.setViewportSize({ width: 390, height: 844 });
-  const title = page.locator(`#${last!.id} .project-title`);
-  await expect(title).toHaveText(last!.title);
-  await expectInBook(title);
-  await page.keyboard.press("/");
-  const field = page.getByRole("searchbox");
-  await field.fill("no-such-project-123456789");
-  await expect(page.getByText("No projects match your search.")).toBeVisible();
-  await page.getByRole("button", { name: "Clear search" }).click();
-  await field.fill(catalogue[0].title);
-  await field.press("Enter");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.locator(".project-title:focus")).toHaveText(catalogue[0].title);
-  await expect(page.locator("[data-washing]")).toHaveCount(0);
-  await expect(page).toHaveURL(new RegExp(`#${catalogue[0].id}$`));
-  const index = page.getByRole("button", { name: "Projects", exact: true });
-  await index.click();
-  await page.keyboard.press("Escape");
-  await expect(index).toBeFocused();
-  await page.goBack();
-  await expect(page.locator(".project-title")).toHaveText(last!.title);
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator(`#${main[0].id}-title`)).toBeVisible({ timeout: 4000 });
+  await page.keyboard.press("End");
+  await at(page, "about");
+  await page.waitForTimeout(400);
+  const frames = await page.evaluate(() => new Promise<number>(done => {
+    const world = (window as unknown as { world: { render(v: unknown): void } }).world, draw = world.render.bind(world);
+    let n = 0;
+    world.render = v => { n++; draw(v); };
+    setTimeout(() => done(n), 900);
+  }));
+  expect(frames).toBe(0);
+});
+
+test("phones get a short note and none of the scene", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const page = await context.newPage(), heavy: string[] = [];
+  page.on("request", r => { if (/island|three|webp/.test(r.url())) heavy.push(r.url()); });
+  await page.goto("/");
+  await expect(page.getByText("isn’t available on mobile")).toBeVisible();
+  await expect(page.getByRole("link", { name: "View CV" })).toHaveAttribute("href", cv);
+  expect(heavy).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await context.close();
 });
 
 test.describe("without WebGL", () => {
-  test.beforeEach(async ({ page }) => {
-    // Fail just the WebGL context request, leaving canvas images and other pages alone.
-    await page.addInitScript(() => {
-      HTMLCanvasElement.prototype.getContext = new Proxy(HTMLCanvasElement.prototype.getContext, {
-        apply(target, canvas, args) {
-          return args[0] === "webgl2" ? null : Reflect.apply(target, canvas, args);
-        },
-      });
+  test.beforeEach(({ page }) => page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = new Proxy(HTMLCanvasElement.prototype.getContext, {
+      apply: (target, canvas, args) => args[0] === "webgl2" ? null : Reflect.apply(target, canvas, args),
     });
-  });
+  }));
 
-  // Vite serves the catalogue as a JSON module. Swap it only inside this page,
-  // never on disk, to exercise both boundary cases in a real browser.
-  async function withRows(page: Page, count: number) {
-    const rows = Array.from({ length: count }, (_, i) => ({
-      id: `sample-${i}`, title: `Sample ${i}`, url: `https://example.org/${i}`,
-      category: "Software", summary: `A short description for sample ${i}.`,
-    }));
-    await page.route("**/content/projects.json*", route => route.fulfill({
-      contentType: "text/javascript", body: `export default ${JSON.stringify(rows)}`,
-    }));
-    await page.goto("/#work");
-    await atChapter(page, "work");
-    await expect(page.locator("main")).toHaveAttribute("data-mode", "fallback");
+  /** Vite serves the catalogue as a module. Swap it inside this page only, never on disk. */
+  async function withRows(page: Page, count: number, hash: string) {
+    const rows = Array.from({ length: count }, (_, i) => ({ id: `sample-${i}`, title: `Sample ${i}`, url: `https://example.org/${i}`, category: "Software", summary: `A short description for sample ${i}.` }));
+    await page.route("**/content/projects.json*", r => r.fulfill({ contentType: "text/javascript", body: `export default ${JSON.stringify(rows)}` }));
+    await page.goto(`/${hash}`);
+    await ready(page);
   }
 
-  test("the index jumps to entry 150 without mounting 150 sheets or requiring new artwork", async ({ page }) => {
-    await withRows(page, 150);
-    await page.getByRole("button", { name: "Project index" }).click();
-    await page.getByRole("searchbox").fill("Sample 149");
-    await page.getByRole("link", { name: /Sample 149/ }).click();
-    await expect(page.getByRole("heading", { name: "Sample 149" })).toBeVisible();
-    await expect(page.locator("#work article")).toHaveCount(1);
-    await expectInBook(page.getByRole("link", { name: "View project" }));
-    await expect.poll(() => page.locator(".still-town").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
-    await expect(page.getByRole("button", { name: "Gallery" })).toHaveCount(0);
-    await page.keyboard.press("Home");
-    await atChapter(page, "home");
-    await expect(page.locator(".landscape")).toBeVisible();
+  test("still pictures stand in for the scenes", async ({ page }) => {
+    await page.goto("/");
+    await ready(page);
+    const picture = page.locator("img.still");
+    await expect.poll(() => picture.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(1000);
+    for (let i = 1; i <= last; i++) {
+      await page.keyboard.press("ArrowDown");
+      await at(page, stops[i].id);
+      await expect(picture).toHaveAttribute("src", `/stills/${stops[i].shore}.webp`);
+      await expect.poll(() => picture.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(1000);
+    }
+    await page.getByRole("button", { name: "Ink" }).click();
+    await expect(picture).toHaveAttribute("src", /-ink\.webp$/);
   });
 
-  test("empty collection still offers a route to About", async ({ page }) => {
-    await withRows(page, 0);
-    await expect(page.getByText("No projects published yet.")).toBeVisible();
-    await page.locator("#work .empty a").click();
-    await atChapter(page, "about");
+  test("150 projects fit in the grove and in search", async ({ page }) => {
+    await withRows(page, 150, "#more");
+    await expect(page.locator(".strips").getByRole("link")).toHaveCount(150);
+    await page.keyboard.press("/");
+    await page.getByRole("searchbox").fill("Sample 149");
+    await page.keyboard.press("Enter");
+    await at(page, "sample-149");
+    await expect(page.locator('section.page[data-shown="true"]').getByRole("link", { name: "Visit" })).toHaveAttribute("href", "https://example.org/149");
   });
+
+  test("an empty catalogue still leads to About", async ({ page }) => {
+    await withRows(page, 0, "");
+    await page.getByRole("button", { name: "See my work" }).click();
+    await at(page, "about");
+  });
+});
+
+test("addresses and stops agree with each other", () => {
+  for (const [i, s] of stops.entries()) expect(spot(`#${s.id}`)).toEqual({ stop: i, pick: null, read: false });
+  for (const p of others) {
+    expect(spot(`#${p.id}`)).toMatchObject({ stop: grove, pick: p });
+    expect(address(spot(`#${p.id}`))).toBe(`#${p.id}`);
+  }
+  expect(spot("#nowhere").stop).toBe(0);
+  expect(spot("#work").stop).toBe(1);
+  expect(main.length + others.length).toBe(projects.length);
 });

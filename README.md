@@ -1,112 +1,86 @@
-# Om Dhande / The Guiding Wind
+# Om Dhande
 
-Move the pointer through the silver grass to stir the leaves, then scroll
-under the maple to the docks. Follow the red sail through my projects or open
-the project index from the top of the page. Press `/` to search from anywhere.
-The left and right arrow keys move between stops.
+My portfolio, at [omdhande.pages.dev](https://omdhande.pages.dev/). It's one island
+drawn in Three.js. You start under a red maple and scroll from project to project,
+following something each time: an eagle, an ember, a letter, a koi, a swallow.
 
-![A red maple above a field of silver grass](design/impact/ours-1280.png)
+![Om Dhande's name beside a red maple in a field of silver grass](public/social.jpg)
 
-## Run locally
+Each main project has a scene that acts out what it does. DOOMSDAY's signal fires
+stand at the heights of its ladder ranks, and Jane Avenue's river carries 2,000
+lanterns for its 2,000 simulations. **Look closer** turns the scene into an ink
+drawing beside a technical write-up. **Ink** at the top right redraws the whole site.
 
-Use Node.js 22.12 or later and npm.
+| Do this | To |
+|---|---|
+| Scroll, arrow keys or space | Fly to the next stop. Go the other way to turn round, or press on to skip the flight |
+| `/` | Search every project |
+| Escape | Close whatever is open |
+
+## Run it
+
+Node.js 22.12 or later.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open the URL Vite prints. Try `/#work` for the first project, `/#claudhino`
-for a specific stop or `/#about` for the far shore. In a gallery, use the
-arrow keys to change images and Escape to return to the project. Zoom in to
-read a screenshot or choose Play clip to load a recording. Clips start muted.
-In About, open **Behind this website** and drag the divider or use its arrow
-keys to compare the WebGL scene with and without a rendering layer.
+Every project has its own address, such as `/#gambit`. Add `/notes` for its write-up.
 
-## Edit the portfolio
+## Edit the projects
 
-[content/projects.json](content/projects.json) holds project descriptions,
-links and slide captions in reading order. `src/projects.ts` imports that
-catalogue. To preview an edit or a new stop without saving it:
+[content/projects.json](content/projects.json) holds all of them, in order. The first
+six can have a scene of their own and the rest go to the bamboo grove.
 
 ```sh
 npm run projects -- list
-npm run projects -- show gambit
-npm run projects -- edit gambit --description 'New project description.' --dry-run
-npm run projects -- add tide-clock --title 'Tide Clock' --category 'Data viz' \
-  --url 'https://example.org/tide-clock' --summary 'Compare the next high tides at two ports.' --dry-run
+npm run projects -- edit gambit --line 'A new sentence.' --dry-run
+npm run projects -- help
 ```
 
-Remove `--dry-run` to save. Run `npm run projects -- check` to validate the
-catalogue and local images. [AGENTS.md](AGENTS.md) covers reordering, removing
-entries, adding screenshots and choosing the artwork on the bank.
+[AGENTS.md](AGENTS.md) covers every field, and how to add a scene. The About page is in
+`src/site/about.tsx`. To update the CV, replace `public/Om-Dhande-CV.pdf`.
 
-The name, navigation and introduction live in `src/App.tsx`. Edit the profile,
-highlights, interests and contact details in `src/components/About.tsx`.
-To update the CV, replace `public/Om-Dhande-CV.pdf`. The homepage preview and
-the download link in About use the same file.
+## How it works
 
-`src/components/Journey.tsx`
-uses the scroll position to drive the camera and the ink wash between titles.
-`src/world/` contains the Three.js scene, including the boat and water simulation.
-Pick a project from the index to skip the camera ride. A gust of leaves covers
-the jump and reverses on the way back. The slider scrubs through stops instantly.
-Pausing or turning on reduced motion skips both the gust and the camera ride.
-Browsers without WebGL 2 show still illustrations with the same project controls.
+- `src/site/` is the page: the words, search, keyboard and scrolling.
+- `src/island/` is the world. `land.ts` raises the island on the graphics card,
+  `grass.ts` grows it, `places/` dresses each stop and `guide.ts` plans the flights.
+- Each flight is worked out in advance as one smooth line, with a different one for the
+  way back. A test measures them and fails if the camera jolts, loses its guide or
+  barely moves.
+- Everything loads, compiles and is drawn once behind the loading screen, which also
+  times a few frames to choose a level of detail. File names contain a hash and
+  `public/_headers` lets browsers keep them, so a second visit downloads very little.
+- With reduced motion, or no graphics card, the scenes stand still. Without WebGL the
+  pictures in `public/stills/` take over. Phones get a short note with contact links.
+
+The grass follows Eric Wohllaib's 2021 GDC talk on *Ghost of Tsushima*, which is also
+where the idea of following the wind comes from.
 
 ## Test and deploy
 
 ```sh
 npm run test:projects
-npx playwright install chromium
-npm run test:journey
+CHROME_PATH=/path/to/chromium npm run test:site
 npm run build
-npm run preview
 ```
 
-If Chromium is already installed, skip the download and set `CHROME_PATH` to
-its executable for the browser tests. Playwright starts Vite on `127.0.0.1:5173`
-or reuses the local server. `npm test` runs both suites.
-
-The build validates the catalogue and type-checks the app. Serve `dist/` at
-the root of a static site. Asset paths start at `/`, and the project links use
-URL fragments. The site needs no credentials, external runtime services or image server.
+Serve `dist/` from the root of any static host. It needs no server or keys.
 
 ## Artwork
 
-For a new project's background, follow the [shoreline guide](art/README.md).
-`npm run art -- brief ID` prepares a prompt and a reference for any image tool.
-`npm run art -- generate ID --assign` uses Codex image generation and pins the
-new illustration to an existing project. Neither command is part of the build.
-
-The field and the original lake scenery use procedural illustrations.
-The browser uses the checked-in WebPs. To repaint them, run the relevant
-scripts from the project root with `uv` and Cairo installed:
+I model everything in Python with headless Blender: buildings, birds, leaves, flowers.
+[uv](https://docs.astral.sh/uv/) fetches Blender as a library, so there's nothing to install.
 
 ```sh
-for layer in ridges maple meadow fieldwork ink gorge village landing lookouts markets trails scholars prints; do
-  uv run --no-project --python 3.12 --with numpy==2.5.5 --with pillow==13.0.0 \
-    --with pycairo==1.29.2 --with scipy==1.18.1 python "art/$layer.py" || break
-done
+uv run --no-project --python 3.11 --with 'bpy==4.5.*' --with pillow python art/island/kit.py pagoda
+uv run --no-project --python 3.11 --with 'bpy==4.5.*' --with pillow python art/island/foliage.py lily
+CHROME_PATH=/path/to/chromium npm run stills
 ```
 
-Run `art/prints.py` after repainting the lake. It makes smaller textures for
-phones and software rendering. The boat's reflection comes from the live scene,
-so those textures omit the painted water. The full prints in `public/ink/`
-still work on their own.
-
-Frontline, Iris and Chess960 use transparent illustrations made with GPT
-Image through Codex. The source metadata says `gpt-image` without a version.
-Their [motifs](art/motifs/) share the castle reference. The fitter adds the
-static reflections and exports both WebP sizes. Running the procedural scripts
-does not regenerate the source paintings.
-
-To update the fallback sunset, start the site and capture the About view with
-Chromium on your `PATH`. Pass a different local URL after the script if needed.
-
-```sh
-uv run --no-project --python 3.12 --with playwright==1.66.0 --with pillow==13.0.0 python art/stills.py
-```
+Leave the name off to rebuild all of them. The scripts expect an NVIDIA card.
 
 ## Gallery sources
 
@@ -151,7 +125,5 @@ specifies its own path.
 - [Cysense](https://github.com/Infosuii/Cysense): desktop map and phone route.
 - [Mandate](https://github.com/Infosuii/Mandate): portfolio, analyst decisions and trustee review.
 
-The opening adapts Hack Design's `story-landing` shell and `depth-theatre`
-component. The three fonts are self-hosted via Fontsource. See `public/` for
-licence notices. The reference and review captures in `design/` stay out of
-the deployed site.
+The gallery viewer uses components from Hack Design. The three fonts are self-hosted via
+Fontsource. See `public/` for licence notices.

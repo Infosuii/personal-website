@@ -9,7 +9,7 @@ export default defineConfig({
   use: {
     baseURL,
     viewport: { width: 1280, height: 900 },
-    launchOptions: { executablePath: process.env.CHROME_PATH },
+    launchOptions: { executablePath: process.env.CHROME_PATH, args: ["--use-angle=gl", "--ignore-gpu-blocklist"] },
   },
   webServer: {
     command: "npm run dev -- --host 127.0.0.1 --port 5173 --strictPort",

@@ -9,12 +9,13 @@
     "art:review": "node scripts/review-art.mjs",
     "test:art": "uv run --no-project --python 3.12 --with-requirements art/requirements.txt python -m unittest discover -s art",
     "projects": "node scripts/projects.mjs",
-    "test": "npm run test:projects && npm run test:journey",
-    "test:journey": "playwright test",
+    "test": "npm run test:projects && npm run test:site",
     "test:projects": "node --test tests/projects.test.mjs",
     "build": "node scripts/projects.mjs check && tsc --noEmit -p tsconfig.json && vite build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "stills": "node scripts/stills.mjs",
+    "test:site": "playwright test"
   },
   "dependencies": {
     "@fontsource-variable/cormorant-garamond": "^5.3.1",

@@ -13,14 +13,14 @@ function scratch(t, entries) {
   // Run a copy of the actual CLI; even its script-relative paths are isolated.
   const root = mkdtempSync(join(tmpdir(), "portfolio-projects-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  for (const dir of ["content", "scripts", "public/work", "public/ink"]) mkdirSync(join(root, dir), { recursive: true });
+  for (const dir of ["content", "scripts", "src", "public/work"]) mkdirSync(join(root, dir), { recursive: true });
   const cli = join(root, "scripts/projects.mjs");
   const file = join(root, "content/projects.json");
   const image = join(root, "public", slide.src);
   copyFileSync(new URL("../scripts/projects.mjs", import.meta.url), cli);
   writeFileSync(file, JSON.stringify(entries));
   writeFileSync(image, "fixture");
-  for (const plate of ["clocktower", "hills"]) writeFileSync(join(root, "public/ink", `${plate}.webp`), "fixture");
+  writeFileSync(join(root, "src/shores.json"), JSON.stringify({ clocktower: { name: "The lookout" }, beacons: { name: "Signal fires", scene: true } }));
   const read = () => readFileSync(file, "utf8");
   const run = (...args) => spawnSync(process.execPath, [cli, ...args], { cwd: root, encoding: "utf8" });
   function ok(...args) {
@@ -60,10 +60,10 @@ test("add, edit, move and remove preserve other fields, records and images", t =
   ok("check");
 });
 
-test("shore art is optional, reusable and limited to available shoreline paintings", t => {
+test("a shore is optional, reusable and has to exist", t => {
   const { ok, read, reject } = scratch(t, [item]);
-  assert.equal(ok("shores").trim(), "clocktower");
-  for (const shore of ["hills", "unknown", "../work/sample", "https://example.org/ink"]) {
+  assert.equal(ok("shores").trim(), "clocktower\tThe lookout\tno scene yet\nbeacons\tSignal fires\tscene");
+  for (const shore of ["hills", "toString", "../work/sample", "https://example.org/ink"]) {
     reject("edit", "one", "--shore", shore);
   }
   ok("edit", "one", "--shore", "clocktower");
@@ -85,6 +85,19 @@ test("clips require a local poster and a separate, existing video file", t => {
   for (const video of [slide.src, null, "/work/../work/replay.webm", "https://example.org/clip.webm"]) {
     reject("edit", "one", "--slides", JSON.stringify([{ ...slide, video }]));
   }
+});
+
+test("a line, a result and a technical write-up are optional but must be complete", t => {
+  const { ok, reject, read } = scratch(t, [item]);
+  const result = { value: "41st in the world", label: "at its peak" };
+  const technical = { intro: "It has a budget.", flow: [{ title: "Look", text: "It looks." }], sections: [{ title: "Fuel", text: "Enough." }], facts: [{ value: "240", label: "maps" }], stack: "C++20" };
+  ok("edit", "one", "--line", "It plays by itself.", "--result", JSON.stringify(result), "--technical", JSON.stringify(technical));
+  assert.deepEqual(JSON.parse(read()), [{ ...item, line: "It plays by itself.", result, technical }]);
+  for (const bad of [{ value: "41st" }, { ...result, colour: "red" }, "41st", null]) reject("edit", "one", "--json", JSON.stringify({ result: bad }));
+  for (const bad of [null, {}, { ...technical, flow: [] }, { ...technical, facts: [{ value: "240" }] }, { ...technical, stack: " " }, { ...technical, extra: 1 }]) reject("edit", "one", "--json", JSON.stringify({ technical: bad }));
+  reject("edit", "one", "--line", " ");
+  ok("edit", "one", "--clear", "technical");
+  ok("check");
 });
 
 test("dry runs never write; positions can exceed two digits", t => {

@@ -1,0 +1,20 @@
+{
+  "beacons": {"name": "Signal fires", "scene": true, "dark": true},
+  "scaffold": {"name": "The unbuilt pagoda", "scene": true, "dark": true},
+  "capital": {"name": "The council of five", "scene": true, "dark": false},
+  "riders": {"name": "Rain on the cedar road", "scene": true, "dark": true},
+  "terraces": {"name": "The river of lanterns", "scene": true, "dark": true},
+  "chess960": {"name": "The garden of 960"},
+  "peaks": {"name": "Ninety stones"},
+  "scales": {"name": "The gate on the water"},
+  "pass": {"name": "The golden pass"},
+  "frontline": {"name": "The lit village"},
+  "iris": {"name": "Eight bridges"},
+  "arena": {"name": "The wind that parts the field"},
+  "college": {"name": "The paper grove"},
+  "village": {"name": "Three fishing boats"},
+  "gate": {"name": "The old gate"},
+  "gorge": {"name": "The red bridge"},
+  "clocktower": {"name": "The lookout"},
+  "maple": {"name": "The maple rest"}
+}
