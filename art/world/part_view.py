@@ -82,4 +82,4 @@ def finish(region):
             k = time.time(); bpy.ops.render.render(write_still=True); said("drawn", tag, f"{time.time() - k:.0f}s"); door and door.close()
         S.camera = cam
     if "save" in args:
-        os.makedirs(f"{SHOP}/shores", exist_ok=True); S.frame_set(240); json.dump(corners, open(f"{SHOP}/shores/{region}.json", "w"), default=float); bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=f"{SHOP}/shores/{region}.blend", compress=True); said("saved", region)
+        os.makedirs(f"{SHOP}/shores", exist_ok=True); S.frame_set(240); json.dump(corners, open(f"{SHOP}/shores/{region}.json", "w"), default=lambda v: [float(q) for q in v] if hasattr(v, "__len__") else float(v)); bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=f"{SHOP}/shores/{region}.blend", compress=True); said("saved", region)

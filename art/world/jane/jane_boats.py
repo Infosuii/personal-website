@@ -7,7 +7,7 @@ def hull_(k, L, wide, deep, free, tint="#4a3020", sheer=1.1, stern=.72, bow=1.4,
         I = np.stack([np.stack([x(q), e * half_ * prof(q) * .94, bot + (top - bot) * q + .03], -1) for q in (.3, .65, 1.)], 1); k.sheet(I[:, ::-1] if e < 0 else I, "#6d4e34", 0., True, "planks"); q = np.column_stack([x(1.), e * half_, top]); k.beam(q[:-1], q[1:], .2, .13, "#2c1c13", kind="wood"); k.beam(q[:-1] - (0, 0, .34 * free), q[1:] - (0, 0, .34 * free), .12, .1, "#2c1c13", kind="wood")
         i = np.arange(4, 30, 4); k.box(np.column_stack([x(.8)[i], e * (half_ * .97 + .06)[i], (bot + (top - bot) * .84)[i]]), (.2, .3, .17), "#2c1c13", kind="wood"); k.box(np.column_stack([x(.8)[i], e * (half_ * .97 + .22)[i], (bot + (top - bot) * .84)[i]]), (.22, .03, .19), BRONZE, kind="metal")
     k.path([(L / 2 * .93, 0, bot[-3]), (L / 2 * 1.02, 0, free * .6), (L / 2 * 1.1, 0, top[-1] * 1.12)], .13, "#2c1c13", 8, kind="wood"); k.turned([(0, 0), (.17, 0), (.19, .3), (.12, .42), (0, .44)], (L / 2 * 1.095, 0, top[-1] * 1.06), BRONZE, 10, kind="metal"); k.box((-L / 2, 0, (top[0] + bot[0]) / 2), (.14, wide * stern * .98, top[0] - bot[0]), tint, kind="planks"); k.sheet(np.stack([np.column_stack([u * L / 2 * .97, -half_ * .9, 0 * u + free * .42]), np.column_stack([u * L / 2 * .97, half_ * .9, 0 * u + free * .42])], 1), "#7a5a3c", 0., False, "planks"); return lambda q: float(np.interp(q / (L / 2), u, top)), lambda q: float(np.interp(q / (L / 2), u, half_))
-def ricebarge(name, L=24., seed=0, sail=(16.6, 11.2), pic=("Sail", "jane-0.webp", 13.6), at=(0, 0, 0), foot=6.2):
+def ricebarge(name, L=24., seed=0, sail=(16.6, 11.2), pic=("jane-0", "jane-0.webp", 13.6), at=(0, 0, 0), foot=6.2):
     """A coaster with one great square sail hoisted to dry, tax rice stacked on deck. It lies along +y with its stern to us; the sail carries the chart."""
     k = Works(seed + 60); r = k.r; top, wd = hull_(k, L, 6.6, .9, 1.5, "#4d3222", 1.25, .8); mx = -L * .06; H = foot + sail[1] + .5
     for i, x in enumerate(np.arange(2.4, L * .4, .86)):                                    # rice on deck, three and four high
@@ -38,7 +38,7 @@ def partyboat(name, L=21., seed=0, pics=(), at=(0, 0, 0), yaw=0., tall=3.5):
     for x, s_ in ((b_ + 2.9, 1), (a - 2., -1)): k.pole((x, 0, .7), (x, 0, 4.), .06, INK); add(k, "lamp_sake", (x + .1 * s_, 0, 3.96), 0., 1.5)
     [add(k, n_, (x, y, .5), r.uniform(-.4, .4), 1.) for x, y, n_ in ((b_ + 2., -.8, "cask"), (b_ + 2., .8, "cask2"), (b_ + 3.6, 0, "coil"), (a - 1.9, .9, "barrel"))]; k.pole((a - 2.2, .9, 1.4), (a - 6.2, 2.4, -.9), .06, PINE_, .05, 7)
     o = k.done(name); o.location = at; o.rotation_euler = (0, 0, yaw); R = np.array([(math.cos(yaw), -math.sin(yaw), 0), (math.sin(yaw), math.cos(yaw), 0), (0, 0, 1)])
-    for nm, file, x, pw in pics: c = R @ np.array((x, -w / 2 - .06, z + .16 + pw / 3.2)) + np.array(at); picture(nm, file, tuple(c), yaw, pw, bow=0., glow=1.5, frame=INK, rim=.07)
+    for nm, file, x, pw in pics: c = R @ np.array((x, -w / 2 - .2, z + .1 + pw / 3.2)) + np.array(at); picture(nm, file, tuple(c), yaw, pw, bow=0., glow=1.5, frame=INK, rim=.07)
     return o
 def skiff(name, col, seed=0, load=(), lamp="lamp_amber", L=7.2):
     """A working boat of the canals, with its oar, pole and load."""

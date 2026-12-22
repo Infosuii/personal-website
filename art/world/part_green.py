@@ -83,6 +83,18 @@ def _gr_barkmat(t, key):
         wax = smooth(t,.53,.66,stain*.62 + grain*.38)
         return pbr(t, c * (.44 + grain * .59 + flake * .41) + vec(t,.047,.054,.039)*wax, .42 + fib * .28, grain*.0014 + w*.0005, coat=.07)
     g = noise(t, p, 2.6, 5, .63); f = noise(t, p, 63., 4, .7)
+    if key == 'cedar':
+        # Interleaved strips a hand wide and taller than a door. Dark gaps, silvered edges, red where one has come away.
+        wander = noise(t, vec(t, u * 1.1, v * .43, own(t) * 5.), 1., 3, .6); q = vec(t, u + (wander - .5) * .42 + (w - .5) * .1, v, own(t) * 8.)
+        d1 = cellular(t, q * (8.6, .57, 1.), 1., 'DISTANCE_TO_EDGE'); d2 = cellular(t, q * (27., 1.5, 1.), 1., 'DISTANCE_TO_EDGE')
+        tone = cellular(t, q * (8.6, .57, 1.), 1., out='Color').split()[0]; fine = noise(t, q * (150., 3.2, 1.), 1., 3, .7)
+        gap = 1. - smooth(t, .01, .13, d1 + (fine - .5) * .07); slit = 1. - smooth(t, .0, .11, d2 + (fine - .5) * .08)
+        c = c * (.3 + .92 * d) * (.5 + .62 * tone) * (.4 + 1.05 * fine) * (.8 + .4 * f) * (1. - gap * .86) * (1. - slit * .5)
+        c = mix(t, smooth(t, .62, .9, tone * .6 + fine * .42) * (1. - gap) * .5, c, (.23, .2, .165)); c = mix(t, smooth(t, .8, .93, 1. - tone + (fine - .5) * .2) * .55, c, (.2, .062, .02))
+        h = (1. - gap) * (.011 + .013 * tone) - slit * .004 + fine * .0052 + f * .0011
+        damp = damp + .25 * n.dot((-.34, -.56, .74)) + .12 * climate(t, 'moss'); moss = smooth(t, .92, 1.24, damp + (g - .5) * 1.7 + (f - .5) * .5 - gap * .12)
+        c = mix(t, moss, lichen(t, p * 1.6, c, .4), mix(t, smooth(t, .28, .76, f), (.012, .021, .006), (.13, .185, .022))); wet = climate(t, 'wet')
+        return pbr(t, c * (1. - .3 * wet), .84 - .42 * wet + gap * .1, h + moss * (.012 + f * .008), spec=.26, coat=.14 * wet, sheen=moss * .18)
     cleft = (1. - smooth(t, 0., .075, cellular(t, uv * (13., 1.8, 1.), 1., 'DISTANCE_TO_EDGE'))) * smooth(t, .26, .62, w)
     c = c * (.23 + 1.06 * d) * (.08 + 1.02 * flake + fib * .77) * (.67 + .7 * f) * (1. - cleft * .72)
     h = fib * .006 + flake * .024 - cleft * .011 + f * .0048
@@ -99,7 +111,7 @@ def _gr_mat(key):
     if not isinstance(key, str): return key
     if key not in _gr_mats:
         def make(t):
-            if key in ('bark', 'cane', 'prunus'): return _gr_barkmat(t, key)
+            if key in ('bark', 'cane', 'prunus', 'cedar'): return _gr_barkmat(t, key)
             if key.startswith('ground '): return _gr_floor(t,key[7:])
             if key.startswith('stone '): return _gr_stonemat(t, key[6:])
             if key == 'solid':
@@ -190,7 +202,7 @@ def _gr_rind(k, p, radius, m, c, roots=None, mat='bark', plait=False, damp=.2):
     if m > 40:
         h += perlin3(np.cos(b) * j, np.sin(b) * j, v * 3 / scale, k.seed + 9) * R * .033 / scale
         band = perlin2(u * 8. / scale, v * .93 / scale, k.seed + 19)
-        x, y = np.broadcast_arrays((u * 6. + band * .4) / scale, (v * 1.5 - band * .22) / scale)
+        lean = (9.4, .62, 1.5) if mat == 'cedar' else (6., 1.5, .4); x, y = np.broadcast_arrays((u * lean[0] + band * lean[2]) / scale, (v * lean[1] - band * .22) / scale)
         d0, d1, colour = cells2(x, y, k.seed + 20)
         seam = ss(.15, 0., d1 - d0); h += R * (.026 if plait else .036) / scale * (colour - .5 - seam * 1.3); rib -= seam * .54
     Q = p[:, None] + axis * h[..., None]; uv = np.stack(np.broadcast_arrays(u, v, wet), -1)
@@ -221,7 +233,7 @@ def _gr_strip(k, p, side, width, mat, c=(1., 1., 1.), d=.7, fold=0., up=UP):
 
 # Flared trunk, finger roots and thinner returning roots on the soil line.
 def _gr_base(k, p, radius, c, kind, roots=9):
-    r, l = k.r, k.lod; big = kind == 'sugi'; mat = 'prunus' if kind in _gr_cherry else 'bark'
+    r, l = k.r, k.lod; big = kind == 'sugi'; mat = 'prunus' if kind in _gr_cherry else ('cedar' if big else 'bark')
     a = np.arange(roots) * (math.tau / roots) + r.normal(0, .12, roots); R = radius[0]
     if not l:
         _gr_stems(k, _gr_at(p,np.linspace(0.,1.,9)), R, c, 5); return
@@ -230,12 +242,12 @@ def _gr_base(k, p, radius, c, kind, roots=9):
         f, s = _gr_dir(b), _gr_dir(b + math.pi / 2); v = r.uniform(3.1, 6.2) if R > .06 else r.uniform(2.4, 3.25); e = r.uniform(-.78, .78); g = r.uniform(.75, 1.23)
         path = bend_([R * q + p[0] * (1., 1., 0.) for q in (f * .03 + UP * (1.72 * g), f * .9 + UP * (.83 * g), f * 1.56 + s * e * .35 + UP * .19, f * (.55 * v) + s * e + UP * .07, f * (.84 * v) + s * e * .67 + UP * .015, f * v + s * e - UP * .31)], 10 if l == 1 else 45)
         t = np.linspace(0, 1, len(path)); rad = R * g * (.55 * (1 - t) ** 1.1 + .035) * ss(-.11, .16, t)
-        _gr_rind(k, path, rad, 8 if l == 1 else (56 if big else 28), c, damp=.64)
+        _gr_rind(k, path, rad, 8 if l == 1 else (56 if big else 28), c, mat=mat, damp=.64)
         if l == 2 and R > .06:
             for flip in (-1, 1):
                 q = path[r.integers(19, 31)]; z = f + s * flip * r.uniform(.45, 1.2)
                 arm = bend_([q, q + z * R * .43, q + z * R - UP * .076 * R, q + (z + f) * R - UP * .42 * R], 14)
-                _gr_rind(k, arm, R * np.linspace(.124, .01, len(arm)), 11, c, damp=.58)
+                _gr_rind(k, arm, R * np.linspace(.124, .01, len(arm)), 11, c, mat=mat, damp=.58)
     if l == 2:
         if R > .06: _gr_onwood(k, Q, R, big)
         if big: _gr_splints(k, Q)
