@@ -26,7 +26,7 @@ float fbm(vec2 p){
 export const common = /* glsl */`
 ${noise}
 uniform float uTime;
-uniform vec3 uFocus;
+uniform vec2 uWindOffset;
 uniform sampler2D uNoise;
 uniform vec3 uSunDir,uSunColor,uZenith,uHorizon,uGlow,uSkyAmb,uGroundAmb,uFogTint;
 uniform vec4 uFog;      // low mist, falloff, base height, distance haze
@@ -77,14 +77,14 @@ float dapple(vec2 p){
 
 // Travelling gusts. x: bend in the wind direction, y: how bright the wave crest is.
 vec2 windAt(vec2 p){
-  vec2 q=p-uWind.xy*uWind.w;
-  float broad=textureLod(uNoise,q*.0062,0.).r;
-  float fine=textureLod(uNoise,q*.029+vec2(.31,.17),0.).r;
-  float wave=smoothstep(.36,.74,broad*.68+fine*.32);
+  vec2 q=p-uWindOffset;
+  float broad=textureLod(uNoise,q*.0062,2.).r;
+  float fine=textureLod(uNoise,q*.024+vec2(.31,.17),3.).r;
+  float wave=smoothstep(.35,.73,broad*.73+fine*.27);
   float ring=length(p-uGust.xy)-uGust.z*34.;
   float call=uGust.w*exp(-ring*ring*.006);
-  float bend=uWind.z*(.22+1.05*wave)+call*.9;
-  return vec2(bend,wave*uWind.z+call);
+  float bend=uWind.z*(.22+1.05*wave)+call*.63;
+  return vec2(bend,wave*uWind.z+call*.65);
 }
 `;
 

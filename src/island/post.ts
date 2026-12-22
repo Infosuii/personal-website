@@ -189,9 +189,9 @@ void main(){
     vec2 p=uv*vec2(uAspect,1.),o=uTurn.xy*vec2(uAspect,1.);
     float n=texture2D(uNoise,p*.42).r*.6+texture2D(uNoise,p*1.6+.2).g*.28+texture2D(uNoise,p*5.3).r*.12;
     float d=mix(length(p-o)/length(vec2(uAspect,1.)),mix(uv.x,1.-uv.x,step(.5,uTurn.x)),uTurn.w)+(n-.5)*.42;
-    float edge=uTurn.z*1.5-.24,m=smoothstep(edge+.012,edge-.012,d);
+    float edge=uTurn.z*1.5-.24,m=1.-smoothstep(edge-.018,edge+.018,d);
     vec3 was=texture2D(uBefore,uv).rgb;
-    float rim=smoothstep(.055,0.,abs(d-edge))*(1.-uTurn.z*.6);
+    float rim=(1.-smoothstep(0.,.055,abs(d-edge)))*(1.-uTurn.z*.6);
     c=mix(was,c,m)*(1.-rim*.5);
   }
   c*=1.-uFilm.z;
@@ -201,7 +201,7 @@ void main(){
 export function post(renderer: T.WebGLRenderer, software: boolean) {
   const opts = { type: T.HalfFloatType, depthBuffer: false } as const;
   // Eleven bits a channel and no alpha: the same light in half the memory traffic.
-const compact = renderer.extensions.has("EXT_color_buffer_float");
+  const compact = renderer.extensions.has("EXT_color_buffer_float");
   const slim = { format: compact ? T.RGBFormat : T.RGBAFormat, type: compact ? T.UnsignedInt101111Type : T.HalfFloatType, depthBuffer: false } as const;
   const scene = new T.WebGLRenderTarget(4, 4, { ...slim, depthBuffer: true, samples: software ? 0 : 4, depthTexture: new T.DepthTexture(4, 4) });
   const half = new T.WebGLRenderTarget(4, 4, opts);
@@ -288,7 +288,7 @@ const compact = renderer.extensions.has("EXT_color_buffer_float");
       final.render(renderer, before);
       final.uniforms.uBefore.value = before.texture;
       renderer.setRenderTarget(null);
-      turn.set(x, y, 0, straight);
+      turn.set(x, y, straight ? .09 : 0, straight);
     },
     /** Begin on a blank sheet and let the first picture soak through. */
     paper(x: number, y: number) {

@@ -8,7 +8,7 @@ export const home: Place = {
   view: "sea", hour: hours.field, biome: susuki, reach: 66,
   stamps: [{ kind: "add", x: 9, z: -25, radius: 22, height: 2.4, rough: 3 }, { kind: "level", x: 0, z: 2, radius: 24, height: 6.6, soft: .9 }],
   shot: { eye: [-1.5, 1.62, 11.5], look: [4.4, 5.6, -25], fov: 38, shift: [.15, -.02] },
-  soar: [-3, 17, -40, 7],
+  soar: [.6, 17.5, -40, 5.4],
   drift: { kind: "maple", amount: .55 },
   build(site) {
     site.trees("maple", [{ x: 9, z: -25, scale: 1.62, yaw: 24, sink: .2 }], { seed: 4, detail: 1.9 });

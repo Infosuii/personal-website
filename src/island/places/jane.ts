@@ -41,12 +41,12 @@ export const terraces: Place = {
     const posts = [[-1.2, 4.2], [3.6, 3.4], [-7.6, 3.6]].map(([x, z]) => site.lamp(x, site.y(x, z) + 1.5, z, "#ffb468", 5.5, .9, .1));
     const windows = site.lamp(36, site.y(36, -61) + 2.4, -57, "#ffb060", 15, 1.7, .05);
     void windows; void posts;
-    site.tick(({ stage, still, time }) => {
+    site.tick(({ stage, still, dt }) => {
       // They set off together and only later drift apart.
       const s = still ? 1 : stage * stage * (3 - 2 * stage);
       flow.uniforms.uSpread.value = .012 + .988 * s;
-      flow.uniforms.uFlow.value = s >= 1 ? 0 : 0;
-      flow.uniforms.uFlow.value = still ? 0 : smooth(.9, 1, stage) * ((time * .0032) % 1);
+      const phase = flow.uniforms.uFlow;
+      phase.value = still || !stage ? 0 : (phase.value + smooth(.9, 1, stage) * dt * .0032) % 1;
       near.forEach((l, i) => { l.power = 2.3 * (still ? 1 : smooth(i * .16, i * .16 + .2, stage + (i ? 0 : .2))); });
     });
   },

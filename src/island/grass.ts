@@ -31,10 +31,16 @@ vec3 parted(vec2 p){
     if(t.w<=.001)continue;
     vec2 v=p-t.xy;
     float d=length(v),f=t.w*sq(sat(1.-d/t.z));
-    away+=v/max(d,.05)*f;
+    away+=v*inversesqrt(dot(v,v)+.0225*t.z*t.z)*f;
     flat_=max(flat_,f);
   }
   return vec3(away,flat_);
+}
+// Keep a consistent left and right even when a bent tip points at the eye.
+vec3 ribbonSide(vec3 along,vec3 eye){
+  vec3 right=vec3(viewMatrix[0].x,viewMatrix[1].x,viewMatrix[2].x);
+  vec3 side=cross(along,eye);
+  return normalize(side+right*max(.06,.42-dot(right,side)));
 }
 `;
 
@@ -64,7 +70,7 @@ void main(){
   float size=tip.a*2.;
   if(keep<.02||size<.06){gl_Position=vec4(2.,2.,2.,1.);return;}
   vec4 clump=textureLod(uClump,p*.071,0.);
-  float ht=size*(.62+.5*h.x)*(.78+.44*clump.z)*mix(.35,1.,keep);
+  float ht=size*(.62+.5*h.x)*(.78+.44*clump.z)*mix(.16,1.,keep);
   // Neighbours share a lean. That is what makes a field read as tufts.
   float turn=mix(h.y,clump.w,.55)*6.2832+(h.x-.5)*1.7;
   vec2 face=vec2(cos(turn),sin(turn));
@@ -73,10 +79,8 @@ void main(){
   vec2 lean=face*(.13+.3*h.y)+uWind.xy*(wind.x*.56+bob)+face.yx*vec2(-1.,1.)*bob*.6;
   vec3 touch=parted(p);
   lean+=touch.xy*1.5;
-  float l=length(lean);
-  lean*=min(1.,.955/max(l,1e-4));
-  l=min(l,.955);
-  float rise=sqrt(1.-l*l);
+  lean*=inversesqrt(1.+dot(lean,lean)*1.08);
+  float rise=sqrt(1.-dot(lean,lean));
   ht*=1.-.35*touch.z;
   vec3 top=vec3(lean.x,rise,lean.y)*ht;
   vec3 mid=vec3(lean.x*.26,.62+.12*rise,lean.y*.26)*ht;
@@ -85,14 +89,13 @@ void main(){
   vec3 along=normalize(2.*(1.-t)*mid+2.*t*(top-mid)+vec3(0.,1e-4,0.));
   vec3 eye=normalize(cameraPosition-origin-local*.5);
   vec3 flatSide=vec3(-face.y,0.,face.x);
-  vec3 facing=normalize(cross(along,eye));
+  vec3 facing=ribbonSide(along,eye);
   // Never let a blade turn fully edge-on, and widen it as neighbours drop out.
-  vec3 across=normalize(mix(flatSide*sign(dot(flatSide,facing)+1e-4),facing,mix(.42,.9,smoothstep(3.,26.,dist))));
-  float width=uWiden*(.0095+.0085*h.z)*(1.+dist*.062)*mix(.55,1.,keep)*(.7+.3*size);
+  vec3 across=normalize(mix(flatSide*dot(flatSide,facing),facing,mix(.42,.9,smoothstep(3.,26.,dist))));
+  float width=uWiden*(.0095+.0085*h.z)*(1.+dist*.062)*sqrt(keep)*(.7+.3*size);
   local+=across*position.x*width;
   vec3 world=origin+local;
   vec3 n=normalize(cross(across,along));
-  n*=sign(dot(n,eye)+1e-5);
   n=normalize(n+across*position.x*.55);
   n=normalize(mix(n,land.yzw,mix(.32,.72,smoothstep(4.,40.,dist))));
   float shade=shadowVertex(origin+vec3(0.,ht*.55,0.));
@@ -124,13 +127,13 @@ ${common}${shadowedVertex}${lamps}${place}${push}
 uniform sampler2D uTip,uSoil,uKind;
 varying vec2 vUvA;
 varying vec3 vLight,vHaze;
-varying vec3 vMisc; // haze amount, distance, layer
+varying vec4 vMisc; // haze amount, distance, layer, coverage
 void main(){
   vec3 h;
   float level;
   vec2 p=plant(h,level);
   vec2 uv=landUv(p);
-  vec4 soil=textureLod(uSoil,uv,0.),kind=textureLod(uKind,uv,0.);
+  vec4 soil=textureLod(uSoil,uv,0.),kind=texelFetch(uKind,ivec2(uv*vec2(textureSize(uKind,0))),0);
   vec4 land=landAt(p);
   // Blades beside or behind the frame stop here.
   vec4 seen=projectionMatrix*viewMatrix*vec4(p.x,land.x+.6,p.y,1.);
@@ -138,26 +141,31 @@ void main(){
   vec3 origin=vec3(p.x,land.x-.03,p.y);
   float dist=distance(origin,cameraPosition);
   float size=kind.g*3.;
-  float keep=step(h.z,soil.a*.62)*(1.-smoothstep(uFar*.7,uFar,dist+h.y*10.));
-  if(keep<.02||size<.05){gl_Position=vec4(2.,2.,2.,1.);return;}
   float row=floor(kind.r*255.+.5);
-  float ht=size*(.76+.42*h.x);
-  vec2 wind=windAt(p);
-  float sway=sin(uTime*(1.5+h.z)+h.x*30.)*.05;
+  // Scatter lilies among the plumes at the boundary, with a stable choice per root.
+  if(row<1.5)row=step(h.y,kind.b/max(.001,kind.b+kind.a));
+  float flower=step(.5,row);
+  float keep=step(h.z,soil.a*.62)*(1.-smoothstep(uFar*.6,uFar,dist+h.y*8.));
+  keep*=smoothstep(.72,max(1.85,3.*size*flower),dist);
+  if(keep<.02||size<.05){gl_Position=vec4(2.,2.,2.,1.);return;}
+  float ht=size*(.76+.42*h.x)*mix(.62,1.,keep);
+  // A flower head trails a passing blade, bending less than a feathery plume.
+  vec2 wind=windAt(p-uWind.xy*(.32+flower*.48+.33*h.z));
+  float sway=sin(uTime*(1.5+h.z)+h.x*30.)*(.021+.035*wind.x);
   float turn=h.y*6.2832;
-  vec2 lean=vec2(cos(turn),sin(turn))*.13+uWind.xy*(wind.x*.62+sway);
+  vec2 lean=vec2(cos(turn),sin(turn))*.13+uWind.xy*(wind.x*mix(.68,.45,flower)+sway);
   vec3 touch=parted(p);
   lean+=touch.xy*1.35;
-  float l=length(lean);
-  lean*=min(1.,.93/max(l,1e-4));
-  l=min(l,.93);
-  float rise=sqrt(1.-l*l);
-  vec3 top=vec3(lean.x,rise,lean.y)*ht,mid=vec3(lean.x*.2,.66+.1*rise,lean.y*.2)*ht;
+  lean*=inversesqrt(1.+dot(lean,lean)*1.18);
+  float rise=sqrt(1.-dot(lean,lean));
+  ht*=1.-.42*touch.z;
+  vec3 top=vec3(lean.x,rise,lean.y)*ht,mid=vec3(lean.x*.23,.49+.135*rise,lean.y*.23)*ht;
   float t=position.y;
   vec3 local=2.*(1.-t)*t*mid+t*t*top;
   vec3 along=normalize(2.*(1.-t)*mid+2.*t*(top-mid)+vec3(0.,1e-4,0.));
   vec3 eye=normalize(cameraPosition-origin-local);
-  vec3 across=normalize(cross(along,eye));
+  vec3 across=ribbonSide(along,eye);
+  across.y*=smoothstep(0.,.28,t);
   float flip=h.x>.5?1.:-1.;
   float wide=ht*.25*(1.+dist*.007);
   local+=across*position.x*wide*flip;
@@ -170,20 +178,23 @@ void main(){
   vLight=uSunColor*shade*(.2+1.15*back*smoothstep(.45,.7,t))*mix(.4,1.,t)+mix(uGroundAmb,uSkyAmb,.3+.45*t)*ao*vec3(.84,.8,.73)+lampLight(world,vec3(0.,1.,0.));
   vLight*=(.82+.36*h.y)*(1.+.25*wind.y*t)*(row>.5&&row<1.5?.62:.92);
   vHaze=airTint(-to);
-  vMisc=vec3(airDepth(world),dist,row);
+  vMisc=vec4(airDepth(world),dist,row,keep);
   gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
 }`;
 
 const stemFragment = /* glsl */`
 uniform sampler2DArray uStems;
 varying vec2 vUvA;
-varying vec3 vLight,vHaze,vMisc;
+varying vec3 vLight,vHaze;
+varying vec4 vMisc;
 void main(){
   // A sharper mip than the default keeps the strands, and soft coverage keeps them feathery.
-  vec4 t=texture(uStems,vec3(vUvA.x,clamp(vUvA.y,.002,.998),floor(vMisc.z+.5)),-.9);
-  float far=smoothstep(5.,24.,vMisc.y),a=t.a*(1.+.012*vMisc.y);
-  if(a<mix(.3,.14,far))discard;
-  gl_FragColor=vec4(mix(t.rgb*t.rgb*vLight,vHaze,vMisc.x),smoothstep(mix(.3,.1,far),mix(.62,.86,far),a));
+  float far=smoothstep(5.,24.,vMisc.y);
+  vec4 t=texture(uStems,vec3(vUvA.x,clamp(vUvA.y,.002,.998),floor(vMisc.z+.5)),mix(-.55,-.15,far));
+  float a=t.a*(1.+.012*vMisc.y)*vMisc.w;
+  if(a<mix(.24,.09,far))discard;
+  vec3 tint=t.rgb/t.a;
+  gl_FragColor=vec4(mix(tint*tint*vLight,vHaze,vMisc.x),smoothstep(mix(.24,.09,far),mix(.65,.78,far),a));
 }`;
 
 function strip(rows: number) {
@@ -223,7 +234,7 @@ export type Meadow = ReturnType<typeof meadow>;
 
 export function meadow(land: Land, stems: T.Texture) {
   const group = new T.Group();
-  const band = new T.Vector2(15, 46), far = { value: 132 }, widen = { value: 1 };
+  const band = new T.Vector2(15, 46), far = shared.uFieldReach, widen = { value: 1 };
   const levels = [7, 3, 2].map((rows, level) => ({
     geometry: sown(strip(rows), side),
     material: new T.ShaderMaterial({
@@ -232,7 +243,7 @@ export function meadow(land: Land, stems: T.Texture) {
     }),
     size: 6 * 2 ** level, pool: [] as T.Mesh[], used: 0,
   }));
-  const stemFar = { value: 95 };
+  const stemFar = shared.uStemReach;
   const flora = {
     geometry: sown(ribbon(7), 14),
     material: new T.ShaderMaterial({

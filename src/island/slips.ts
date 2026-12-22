@@ -78,15 +78,19 @@ export function slips(strips: Strip[], names: string[], size: [number, number]) 
       float seed=dot(m[3].xz,vec2(3.1,5.7)),t=-position.y,chosen=own.x<0.?0.:uChosen[int(own.x+.5)];
       vec2 blow=windAt(m[3].xz);
       float calm=1.-.85*chosen;
-      float spin=(sin(uTime*(.5+.2*fract(seed))+seed)*.5+sin(uTime*1.3+seed*2.)*.16)*(own.x<0.?1.5:.2)*calm;
-      float swing=(blow.x*.34+.05)*sin(uTime*1.15+seed*1.7)+blow.x*.2;
+      vec2 wind=vec2(dot(normalize(m[0].xz),uWind.xy),dot(normalize(m[2].xz),uWind.xy));
+      float spin=(sin(uTime*(.5+.2*fract(seed))+seed)*.5+sin(uTime*1.3+seed*2.)*.16)*(own.x<0.?1.5:.34)*calm;
+      float swing=blow.x*(.26+.09*sin(uTime*1.15+seed*1.7));
       vec3 p=vec3(position.x*uSize.x,-t*uSize.y,0.);
-      p.z+=sin(t*3.2-uTime*1.9+seed)*.055*t*uSize.y*calm+.05*uSize.x*sin(position.x*3.1);
-      float a=spin*(.35+t);
+      p.z+=sin(t*3.2-uTime*1.9+seed)*.055*t*uSize.y*calm+.05*uSize.x*sin(position.x*3.1)*t;
+      float a=spin*t;
       p.xz=mat2(cos(a),sin(a),-sin(a),cos(a))*p.xz;
-      float b=swing*(.35+.65*t)*calm;
-      p.xy=mat2(cos(b),sin(b),-sin(b),cos(b))*p.xy;
-      p*=1.+.07*chosen;
+      // The cord holds the top edge; neighbouring wishes catch the same gust.
+      vec2 bend=wind*swing*t*calm;
+      if(own.x>=0.)bend.x*=.42;
+      p.xz+=bend*t*uSize.y;
+      p.y*=sqrt(max(.1,1.-dot(bend,bend)));
+      p*=1.+.07*chosen*t;
       vec4 w=m*vec4(p,1.);
       vWorld=w.xyz;vUv=vec2(position.x+.5,1.-t);vOwn=own;vChosen=chosen;
       vN=mat3(m)*normalize(vec3(sin(a)*-1.,.12*cos(t*3.2-uTime*1.9+seed),cos(a)));

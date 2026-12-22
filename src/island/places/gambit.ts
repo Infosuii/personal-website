@@ -29,10 +29,13 @@ export const capital: Place = {
     site.put("castle", 17, -70, { yaw: -24, matter: plain, sink: .3, scale: 1.06 });
     site.scatter("wall", Array.from({ length: 11 }, (_, i) => { const a = -1.5 + i * .3; return site.matrix(17 + Math.sin(a) * 25, -70 + Math.cos(a) * 25, { yaw: a * 57.3, scale: 1.24, sink: .4 }); }), stone);
     site.scatter("brazier", [site.matrix(council[0] - 1.9, council[1] + 1, { scale: 1.05 }), site.matrix(council[0] + 2.3, council[1] + .4, { scale: 1.05, yaw: 50 })], stone);
-    site.trees("ginkgo", [{ x: -21, z: -30, scale: 1.35 }, { x: 24, z: -31, scale: 1.2 }, { x: -33, z: -46, scale: 1.5 }, { x: 40, z: -38, scale: 1.45 }, { x: -14, z: -50, scale: 1.1 }, { x: 49, z: -58, scale: 1.4 }], { seed: 81, detail: 1.1 });
+    site.trees("ginkgo", [{ x: -21, z: -30, scale: 1.35 }, { x: 30, z: -29, scale: 1.15 }, { x: -33, z: -46, scale: 1.5 }, { x: 40, z: -38, scale: 1.45 }, { x: -14, z: -50, scale: 1.1 }, { x: 49, z: -58, scale: 1.4 }], { seed: 81, detail: 1.1 });
     site.trees("pine", [{ x: 33, z: -66, scale: 1.3 }, { x: 2, z: -64, scale: 1.2 }, { x: -52, z: -60, scale: 1.8 }], { seed: 61, detail: .8, light: "#6d8a4a", dark: "#27422c" });
+    site.trees("pine", [{ x: -55, z: -5, scale: 1.24 }, { x: -62, z: -9 }, { x: -39, z: 35, scale: .82 }, { x: -28, z: 39, scale: 1.32 }], { seed: 61, detail: .8 });
+    site.rocks([[-54, -4, 1.9], [-51, -3, .9], [-48, -5, 1.1], [-36, 35, 1.4], [-29, 38, 2.2]], stone);
     site.rocks([[-9, -7, .7], [-11, -8.6, 1.2], [13, -5, .8], [15, -7, 1.5], [-3, 3, .4], [20, -18, 1.8], [6, -46, 2.4], [28, -48, 2.8]], stone);
-    const facing = seats.map(() => new Spring(-66 * Math.PI / 180));
+    const audience = seats.map(([x, z]) => Math.atan2(capital.shot.eye[0] - x, capital.shot.eye[2] - z) - site.seat.heading);
+    const facing = audience.map(yaw => new Spring(yaw));
     const cloth = banners(seats.map(([x, z], i) => ({ at: site.matrix(x, z, { sink: .15 }), dye: dyes[i], mark: i })), [1.25, 5.6]);
     site.own(cloth.group, cloth.shade);
     const own = seats.map(([x, z]) => site.point(x, site.y(x, z) - .15, z)), one = new T.Vector3(1, 1, 1), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), m = new T.Matrix4();
@@ -46,13 +49,20 @@ export const capital: Place = {
         said = time;
       }
       const age = time - said, [ox, oz] = speaker < 0 ? center : [own[speaker].x, own[speaker].z];
-      if (age < 9 && near > .3) shared.uGust.value.set(ox, oz, age * .3, 1.5 * Math.exp(-age * .55) * smooth(.3, .9, near));
+      if (age >= 0 && age < 3.2 && near > .3 && !still) {
+        const pulse = smooth(0, .45, age) * (1 - smooth(2, 3.2, age)) * Math.exp(-age * .55);
+        shared.uGust.value.set(ox, oz, age * .3, 1.1 * pulse * smooth(.3, .9, near));
+      }
       own.forEach((p, i) => {
-        const heard = age > .15 + Math.hypot(p.x - ox, p.z - oz) / 11;
-        // At rest a banner stands side-on to the wind. Addressed, it swings its crest towards whoever is talking.
-        const look = i === speaker ? site.seat.world(-3, 12) : [ox, oz], to = Math.atan2(look[0] - p.x, look[1] - p.z), idle = -site.seat.heading - .9 + i * .16;
-        const target = said > 0 && heard && age < 4.6 && !still ? to - (i === speaker ? .1 : .35) : idle + Math.PI / 2 * 0;
-        facing[i].turn(target, 3.4, Math.max(dt, 1e-4));
+        const heard = age - .15 - Math.hypot(p.x - ox, p.z - oz) / 10.2;
+        // Listeners turn towards the speaker without hiding their crests edge-on.
+        const front = audience[i], bearing = Math.atan2(ox - p.x, oz - p.z) - front;
+        const answer = i === speaker ? 0 : .82 * Math.sin(bearing);
+        const release = speaker < 0 ? 1.5 : 2.9;
+        const listen = smooth(0, .44, heard) * (1 - smooth(release, release + .84, heard));
+        const target = front + answer * listen + (-.22 + .085 * i) * (1 - listen);
+        if (still || stage === 0) facing[i].set(front);
+        else facing[i].turn(target, 3.1 + .16 * i, dt);
         cloth.set(i, m.compose(p, q.setFromAxisAngle(up, facing[i].x), one));
         site.cues[i] = still ? 1 : clamp((stage - .06 - i * .09) / .1);
       });

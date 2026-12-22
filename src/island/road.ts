@@ -45,7 +45,7 @@ export function road(site: Site, line: Way, width: number) {
         float edge=1.-smoothstep(.6,1.,abs(vUv.x)+.5*(g.r-.5)+.35*(f.r-.5));
         if(edge<.04)discard;
         vec3 to=normalize(cameraPosition-vWorld);
-        float rut=smoothstep(.16,.0,abs(abs(vUv.x)-.36));
+        float rut=1.-smoothstep(.0,.16,abs(abs(vUv.x)-.36));
         float pool=smoothstep(.53,.6,b.g*.75+g.r*.25+.13*rut+.05*(f.g-.5));
         vec2 r=(ripple(p*1.7,1.)+ripple(p*2.3+.4,7.))*.55;
         vec3 n=normalize(mix(vec3((f.r-.5)*.7,1.,(f.g-.5)*.7),vec3(r.x,1.,r.y),pool));
@@ -63,6 +63,8 @@ export function road(site: Site, line: Way, width: number) {
           float d=length(v),s=pow(sat(dot(bounce,v/d)),mix(9.,70.,pool));
           c+=uLampColor[i]*s*mix(.1,.62,pool)/(1.+d*d*.035);
         }
+        // Leave the wet track as exposed paper against the fallen cedar.
+        if(uInked>.5)c=mix(c,vec3(.39+.15*pool+.08*f.g-.13*rut),.76*edge);
         gl_FragColor=vec4(air(c,vWorld),smoothstep(.04,.45,edge));
       }`,
   }));

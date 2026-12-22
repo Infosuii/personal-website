@@ -1,5 +1,5 @@
 import * as T from "three";
-import { approach, clamp, mix, smooth } from "../globals";
+import { approach, clamp, smooth } from "../globals";
 import { lanterns } from "../lanterns";
 import type { Place } from "../places";
 import { plainKit, road, way } from "../road";
@@ -39,9 +39,14 @@ export const riders: Place = {
     for (let i = 0; i < 24; i++) { const t = .06 + i / 24 * .92, [x, z] = main.at(t), s = i % 2 ? 1 : -1; if (clear(x + s * 4.6, z, 3.3) && !(s > 0 && z > -40) && z < -12) trees.push({ x: x + s * (4.5 + site.rand()), z: z + site.rand() * 2, scale: 1.05 + site.rand() * .4 }); }
     for (let i = 0; i < 260 && trees.length < 84; i++) {
       const x = 6 + (site.rand() - .5) * 92, z = 6 - site.rand() * 96;
-      if (clear(x, z, 5.6) && Math.hypot(x + 3.6, z - 8.5) > 12 && z < (x > 0 ? -15 : -7) && !(z > -34 && z < 6 && x > -2 && x < 22) && trees.every(o => Math.hypot(o.x - x, o.z - z) > 4.2)) trees.push({ x, z, scale: .9 + site.rand() * .55 });
+      if (clear(x, z, 5.6) && Math.hypot(x + 3.6, z - 8.5) > 12 && z < -14 && !(z > -34 && x > -2 && x < 22) && trees.every(o => Math.hypot(o.x - x, o.z - z) > 4.2)) trees.push({ x, z, scale: .9 + site.rand() * .55 });
     }
     site.trees("cedar", trees, { seed: 71, detail: .8, light: "#5c7f5e", dark: "#0f201c" });
+    site.trees("cedar", [
+      { x: 60, z: -33, scale: .72 }, { x: 65, z: -36, scale: .52 }, { x: 52, z: -23, scale: .64 }, { x: 42, z: -12, scale: .52 },
+      { x: 5, z: 14, scale: .66 }, { x: 3, z: 16, scale: .45 }, { x: -10, z: 17, scale: .87 }, { x: -15, z: 18, scale: .57 },
+    ], { seed: 71, detail: .8 });
+    site.rocks([[56, -24, 1.8], [57, -26, .7], [43, -10, 1.3], [40, -8, .7], [34, 29, 2.6], [36, 30, 1.1], [5, 12, 1.5], [7, 11, .8], [-9, 14, 1.8]], wood);
     // The tree that came down in the storm.
     site.scatter("fallen", [site.matrix(blocked[0] - .6, blocked[1], { yaw: 9, scale: 1.06, sink: .12 })], wood);
     const warn = site.lamp(blocked[0] + .6, site.y(...blocked) + 2.6, blocked[1] + 3.4, "#ff4a30", 9, 0, .12);
@@ -68,12 +73,12 @@ export const riders: Place = {
       return { mesh, low, at: new T.Vector3(), yaw: 0 };
     });
     const q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), one = new T.Vector3(1.12, 1.12, 1.12);
-    const ride = (i: number, x: number, z: number, power: number) => {
+    const ride = (i: number, x: number, z: number, power: number, dt: number) => {
       const r = riders[i];
       p.copy(site.point(x, site.y(x, z), z));
       const dx = p.x - r.at.x, dz = p.z - r.at.z, step = Math.hypot(dx, dz);
       // Turn the bars towards the way it is going, unless it has just been put somewhere new.
-      if (step > .004) { const to = Math.atan2(dx, dz); r.yaw = step > 1.5 ? to : r.yaw + Math.atan2(Math.sin(to - r.yaw), Math.cos(to - r.yaw)) * .2; }
+      if (step > .0001) { const to = Math.atan2(dx, dz); r.yaw = step > 1.5 ? to : r.yaw + Math.atan2(Math.sin(to - r.yaw), Math.cos(to - r.yaw)) * approach(13, dt); }
       r.at.copy(p);
       r.mesh.visible = r.low.visible = power > .02;
       r.mesh.matrix.compose(p, q.setFromAxisAngle(up, r.yaw), one);
@@ -88,8 +93,8 @@ export const riders: Place = {
       if (stage < 1 || !started) started = time;
       const t = still ? 16 : stage * 15, loop = time - started;
       // One bike goes ahead and finds the tree.
-      const a = clamp(t / 4.6), first = stop * (1 - (1 - a) ** 1.6), [ax, az] = main.at(.03 + (first - .03) * 1);
-      ride(0, ax, az, still ? 1 : smooth(0, .3, t));
+      const a = clamp(t / 4.6), first = stop * (1 - (1 - a) ** 1.6), [ax, az] = main.at(first);
+      ride(0, ax, az, still ? 1 : smooth(0, .3, t), dt);
       // Word runs back down the road, lantern by lantern, and the way round lights up.
       along.forEach((s, i) => {
         const near = s.t > .17 && s.t < .46, told = near && t > 4.7 + Math.max(0, stop - s.t) * 9;
@@ -109,8 +114,8 @@ export const riders: Place = {
       const b = still ? 0 : t < 15 ? t - 9.4 : (loop + 5.6) % 13, onMain = b * 6.2 / main.length, fork = .19, extra = (b * 6.2 - fork * main.length) / detour.length;
       if (b > 0 && !still) {
         const [x, z] = onMain < fork ? main.at(.03 + onMain) : extra < 1 ? detour.at(Math.max(0, extra)) : main.at(.56 + (extra - 1) * detour.length / main.length);
-        ride(1, mix(x, x, 1), z, smooth(0, .4, b) * (1 - smooth(1.6, 2.1, extra)));
-      } else ride(1, 0, 20, 0);
+        ride(1, x, z, smooth(0, .4, b) * (1 - smooth(1.6, 2.1, extra)), dt);
+      } else ride(1, 0, 20, 0, dt);
     });
   },
 };

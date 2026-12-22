@@ -141,8 +141,8 @@ void main(){
   float patchy=sat(.5+.95*noised(p*.043+2.).x+.5*noised(p*.13).x);
   float fine=sat(.5+.9*noised(p*.31).x+.4*noised(p*.9).x);
   vec3 tip=vec3(0.),root=vec3(0.),soil=vec3(0.),shape=vec3(0.);
-  float sum=0.,most=0.;
-  vec2 kind=vec2(0.);
+  float sum=0.,most=0.,size=0.,kind=0.;
+  vec2 flowers=vec2(0.);
   for(int i=0;i<uCount.y;i++){
     vec4 a=data(i,3);
     float d=length(q-a.xy)/a.z;
@@ -153,7 +153,9 @@ void main(){
     soil+=w*mix(data(i,7).rgb,data(i,8).rgb,fine);
     vec4 g=data(i,9);
     shape+=w*g.xyz;
-    if(w>most){most=w;kind=vec2(g.w,data(i,3).w);}
+    size+=w*g.z*a.w;
+    flowers+=w*g.z*vec2(g.w==1.?1.:0.,g.w==0.?1.:0.);
+    if(w>most){most=w;kind=g.w;}
   }
   tip/=sum;root/=sum;soil/=sum;shape/=sum;
   float bare=1.;
@@ -170,7 +172,8 @@ void main(){
   gl_FragColor=vec4(sqrt(tip),sat(tall*grows*.5));
   oRoot=vec4(sqrt(root),shape.y*grows);
   oSoil=vec4(sqrt(soil),shape.z*grows*smoothstep(.12,.5,patchy));
-  oKind=vec4(kind.x/255.,kind.y/3.,0.,1.);
+  // Weight the mix by the number of stems, so a bare hillside adds no blooms.
+  oKind=vec4(kind/255.,size/3.,flowers)/vec4(1.,vec3(max(.000001,shape.z*sum)));
 }`;
 
 // Tileable noise: broad waves, finer waves, cells and grain.
@@ -276,8 +279,6 @@ export class Land {
     table.dispose();
     [...passes, cover].forEach(p => p.material.dispose());
     shared.uLand.value = this.land.texture;
-    const kind = this.cover.textures[3];
-    kind.minFilter = kind.magFilter = T.NearestFilter;
     [shared.uTip.value, shared.uRoot.value, shared.uSoil.value, shared.uKind.value] = this.cover.textures;
   }
 

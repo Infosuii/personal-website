@@ -70,7 +70,11 @@ void main(){
   col+=(uGlow*.5+uSkyAmb*.7)*pow(1.-sat(dot(n,to)),3.5)*.34*ao;
   // After sunset the bird carries a little of its own gold.
   col+=(c*.6+vec3(.035,.018,.006))*vec3(1.9,1.05,.5)*uDark*mix(.35,1.,ao)*(.55+.45*n.y);
-  gl_FragColor=vec4(air(col,vWorld),1.);
+  // Keep a dark shoulder in the glare and a pale feather edge over the maple.
+  float edge=smoothstep(.82,1.26,vOut);
+  col=mix(col,min(col,vec3(.24,.14,.065)),pow(toward,6.)*(1.-edge)*.82);
+  col+=vec3(.64,.43,.17)*edge*mix(.85,.28,toward);
+  gl_FragColor=vec4(mix(col,air(col,vWorld),.6),1.);
 }`;
 
 const strands = 2, links = 24;
@@ -169,8 +173,8 @@ export function bird(geometry: T.BufferGeometry, { size = 1, beats = 1, gold = 1
       mesh.updateMatrixWorld();
       // Lay the strokes: the newest link sits on the wingtip and the rest hang in the air.
       wake += dt;
-      const lay = wake > 1 / 62 || first;
-      if (lay) wake = 0;
+      const lay = wake >= 1 / 60 || first;
+      if (lay) wake %= 1 / 60;
       for (let s = 0; s < strands; s++) {
         fold(s ? 1 : -1, tip);
         if (first) for (let i = 0; i < links; i++) line[s * links + i].copy(tip);
@@ -187,6 +191,6 @@ export function bird(geometry: T.BufferGeometry, { size = 1, beats = 1, gold = 1
       ribbon.attributes.position.needsUpdate = ribbon.attributes.ahead.needsUpdate = true;
       show.value = mix(show.value, g.lead > .3 ? clamp((g.speed - 6) / 9) * .2 * trail : 0, approach(2.2, dt));
     },
-    cut() { first = true; show.value = 0; },
+    cut() { first = true; wake = wasSpeed = tuck = beat = 0; effort = .2; show.value = 0; },
   };
 }

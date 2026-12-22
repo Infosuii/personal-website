@@ -1,6 +1,6 @@
 import * as T from "three";
 import { common, lamps, shadowed } from "./glsl";
-import { approach, clamp, dice, mix, shared } from "./globals";
+import { approach, clamp, dice, mix, shared, smooth } from "./globals";
 import type { Lamp } from "./places";
 import type { Actor } from "./world";
 
@@ -145,15 +145,15 @@ export function letter(wide = 1): Actor {
   };
 }
 
-/** Drawn as if just under the surface: flattened onto the water and tinted by it. */
+/** Flat under the water. Above the bank the same markings belong to a silk carp. */
 export function fish(geometry: T.BufferGeometry, rings: { value: T.Vector4[] }): Actor {
-  const uniforms = { ...shared, uSwim: { value: 0 }, uTurn: { value: 0 }, uShow: { value: 0 } };
+  const uniforms = { ...shared, uSwim: { value: 0 }, uTurn: { value: 0 }, uShow: { value: 0 }, uAir: { value: 0 } };
   const mesh = new T.Mesh(geometry, new T.ShaderMaterial({
     uniforms, transparent: true, side: T.DoubleSide,
     vertexShader: `
       ${common}
       attribute vec4 tone;
-      uniform float uSwim,uTurn;
+      uniform float uSwim,uTurn,uAir;
       varying vec4 vTone;
       varying vec3 vN,vWorld;
       varying float vUp;
@@ -161,30 +161,31 @@ export function fish(geometry: T.BufferGeometry, rings: { value: T.Vector4[] }):
         vec3 p=position;
         float t=sat((.55-p.z)/1.5),a=t*t*.62*sin(uSwim-t*3.6)+uTurn*t*.55;
         p.x+=a*.62;
-        p.x+=(p.z+.2)*-.0;
+        p.z-=uAir*t*t*.36;
         vUp=p.y;
-        vec4 w=modelMatrix*vec4(p.x,0.,p.z,1.);
-        w.y=.035+p.y*.1;
+        vec4 w=modelMatrix*vec4(p,1.);
+        w.y=mix(.035+p.y*.1,w.y,uAir);
         vWorld=w.xyz;vN=normalize(mat3(modelMatrix)*normal);vTone=tone;
         gl_Position=projectionMatrix*viewMatrix*w;
       }`,
     fragmentShader: `
       ${common}${lamps}
-      uniform float uShow;
+      uniform float uShow,uAir;
       varying vec4 vTone;
       varying vec3 vN,vWorld;
       varying float vUp;
       void main(){
         vec3 n=normalize(vN),to=normalize(cameraPosition-vWorld);
-        vec3 c=vTone.rgb*vTone.rgb,up=vec3(0.,1.,0.);
+        vec3 dye=vTone.rgb*vTone.rgb,up=vec3(0.,1.,0.);
         vec3 light=uSunColor*(.35+.65*sat(dot(n,uSunDir)))+mix(uGroundAmb,uSkyAmb,n.y*.5+.5)*1.2+lampLight(vWorld,up);
         // Ripples overhead throw moving bands of light on its back.
         float net=texture2D(uNoise,vWorld.xz*.35+uTime*.05).b*texture2D(uNoise,vWorld.xz*.5-uTime*.04).b;
-        c*=light*(.8+1.5*net)*mix(.5,1.,vTone.a);
+        vec3 c=dye*light*(.8+1.5*net)*mix(.5,1.,vTone.a);
         float deep=sat(.12-vUp*.55);
         c=mix(c,vec3(.02,.07,.075)*light,deep);
         float mirror=pow(1.-sat(dot(to,up)),4.);
-        gl_FragColor=vec4(air(c,vWorld),uShow*(1.-.8*mirror)*mix(.94,.6,deep));
+        c=mix(c,dye*(.32+light)*(.8+.2*vTone.a),uAir);
+        gl_FragColor=vec4(air(c,vWorld),uShow*mix((1.-.56*mirror)*mix(.96,.6,deep),1.,uAir));
       }`,
   }));
   mesh.frustumCulled = false;
@@ -193,18 +194,19 @@ export function fish(geometry: T.BufferGeometry, rings: { value: T.Vector4[] }):
   return {
     meshes: [mesh], shade: [],
     update(guide, dt) {
-      uniforms.uSwim.value += dt * (3.4 + guide.speed * .62);
+      const air = uniforms.uAir.value = smooth(.02, .68, guide.at.y);
+      uniforms.uSwim.value += dt * (3.4 + guide.speed * .62) * (1 - .34 * air);
       uniforms.uTurn.value = mix(uniforms.uTurn.value, clamp(guide.yaw.v * .8, -1, 1), approach(4, dt));
-      uniforms.uShow.value = clamp(guide.lead * 2);
-      mesh.position.set(guide.at.x, 0, guide.at.z);
-      mesh.rotation.set(0, guide.yaw.x, 0);
+      uniforms.uShow.value = smooth(0, .5, guide.lead) * (guide.outward || guide.coda === -1 ? 1 : 1 - smooth(.48, 1, guide.closing));
+      mesh.position.copy(guide.at);
+      mesh.rotation.set(-guide.pitch.x * air, guide.yaw.x, guide.bank.x * air, "YXZ");
       mesh.scale.setScalar(1.7);
       mesh.updateMatrixWorld();
       due -= dt;
       for (const r of rings.value) r.z += dt;
-      if (due <= 0 && guide.lead > .1) { due = .3; slot = (slot + 1) % rings.value.length; rings.value[slot].set(guide.at.x, guide.at.z, 0, .8 * uniforms.uShow.value); }
+      if (due <= 0 && guide.lead > .1 && air < 1) { due = .3; slot = (slot + 1) % rings.value.length; rings.value[slot].set(guide.at.x, guide.at.z, 0, .8 * uniforms.uShow.value * (1 - air)); }
     },
-    cut() { uniforms.uShow.value = 0; },
+    cut() { uniforms.uShow.value = 0; due = 0; rings.value.forEach(r => { r.w = 0; }); },
   };
 }
 
@@ -216,10 +218,12 @@ export function crane(geometry: T.BufferGeometry): Actor {
     attribute vec4 tone;
     attribute vec2 part;
     uniform vec2 uFlap;
-    varying vec3 vN,vWorld;
-    varying vec4 vTone;
-    void main(){
-      vec3 p=position,n=normal;
+      varying vec3 vN,vWorld;
+      varying vec4 vTone;
+      varying float vTip;
+      void main(){
+        vec3 p=position,n=normal;
+        vTip=abs(p.x)*part.y;
       if(part.y>.5){
         // Paper creases. It does not bend.
         float s=p.x<0.?-1.:1.;
@@ -238,10 +242,12 @@ export function crane(geometry: T.BufferGeometry): Actor {
       ${common}${shadowed}${lamps}
       varying vec3 vN,vWorld;
       varying vec4 vTone;
+      varying float vTip;
       void main(){
         vec3 n=normalize(cross(dFdx(vWorld),dFdy(vWorld))),to=normalize(cameraPosition-vWorld);
         if(dot(n,to)<0.)n=-n;
-        vec3 c=vTone.rgb*vTone.rgb*(.92+.16*texture2D(uNoise,vWorld.xz*.7+vWorld.y).g);
+        vec3 c=mix(vTone.rgb*vTone.rgb,vec3(.68,.032,.012),smoothstep(.78,.81,vTip));
+        c*=.92+.16*texture2D(uNoise,vWorld.xz*.7+vWorld.y).g;
         float shade=shadowAt(vWorld+n*.08,1.),through=pow(sat(dot(-to,uSunDir)*.5+.5),3.);
         vec3 col=c*(uSunColor*shade*(sat(dot(n,uSunDir))*.85+.12+through*.45)+mix(uGroundAmb,uSkyAmb,n.y*.5+.5)*1.1+lampLight(vWorld,n));
         gl_FragColor=vec4(air(col,vWorld),1.);

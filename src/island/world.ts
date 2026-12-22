@@ -16,9 +16,9 @@ import { Site, type Lamp, type Place } from "./places";
 import { places } from "./places/index";
 import { grade, post } from "./post";
 import { shade } from "./shade";
-import { sky, skyUniforms } from "./sky";
+import { sky } from "./sky";
 import { ranges, terrain } from "./terrain";
-import type { Form, Species } from "./trees";
+import { woodland, type Form, type Species } from "./trees";
 import { water } from "./water";
 
 export type View = {
@@ -73,11 +73,12 @@ export class World {
   private readonly lens = framing();
   private readonly frustum = new T.Frustum();
   private readonly vp = new T.Matrix4();
-  private readonly flow = new T.Vector3();
   private readonly hit = new T.Vector3();
   private readonly lean = new T.Vector2();
   private time = 20;
   private gusting = 0;
+  private gustTarget = 0;
+  private windStart = true;
   private quality = 1;
   private now = { k: 0, next: 0, turn: 0, rush: 0, quiet: 1 };
   private disposed = false;
@@ -103,6 +104,8 @@ export class World {
 
   private async cast() {
     const [hawk, dart, carp, paper] = await Promise.all(["eagle", "swallow", "koi", "origami"].map(loadModel));
+    await this.sheets.leaves.need("cedar");
+    this.scene.add(woodland(this.land, this.sheets.leaves.texture));
     this.actors = {
       eagle: bird(hawk), swallow: bird(dart, { size: .8, beats: 1.9, gold: .5, trail: .35 }), ember: ember(), letter: letter(), slip: letter(.6), crane: crane(paper), koi: fish(carp, this.sea.uniforms.uRings),
     };
@@ -121,21 +124,24 @@ export class World {
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
     };
     let done = 0;
-    for (const page of spots) { draw(page); await frame(); progress(.82 + .12 * ++done / spots.length); }
+    for (const page of spots) { draw(page); await frame(); progress(.82 + .09 * ++done / spots.length); }
     if (!this.software) draw(0, true);
     times.warm = Math.round(performance.now() - t0);
     let cost = 0;
     const levels = this.modest ? [.5, .25, 0] : [1, .75, .5, .25, 0];
-    if (!this.software) for (const q of levels) {
+    const samples = spots.filter((_, i) => spots.length < 9 || i % 2 === 0);
+    if (!this.software) for (const [tier, q] of levels.entries()) {
       this.setQuality(q);
       this.resize(this.width, this.height, devicePixelRatio);
       cost = 0;
-      for (const page of spots.filter((_, i) => spots.length < 9 || i % 2 === 0)) {
+      for (const [i, page] of samples.entries()) {
         draw(page);
         const t = performance.now();
         draw(page); draw(page);
         cost = Math.max(cost, (performance.now() - t) / 2);
+        progress(.91 + .08 * (tier + (i + 1) / samples.length) / levels.length);
         await frame();
+        if (cost >= 15 && q > 0) break;
       }
       if (cost < 15) break;
     }
@@ -143,6 +149,9 @@ export class World {
     if (import.meta.env.DEV) console.info("warm", JSON.stringify({ ...times, cost, quality: this.quality }));
     progress(1);
     this.time = 20;
+    this.windStart = true;
+    this.wind.uniforms.uSurge.value = 0;
+    this.wind.uniforms.uShow.value = 0;
     this.guides.forEach(g => g.reset(0, this.time));
     Object.values(this.actors).forEach(a => a.cut());
     return cost;
@@ -176,7 +185,6 @@ export class World {
       this.washes.push(parse(inkHour(p.hour), this.plan.seats[i].heading));
     });
     this.scene.add(this.ground.group, this.far.mesh, this.field.group, this.sea.mesh, sky(), this.air.mesh, this.wind.mesh, this.birds.mesh);
-    shared.uWind.value.set(1, 0, .6, 0);
     for (let k = 0; k < stops.length - 1; k++) {
       const route = this.flight(k), rest = (i: number): Circle | undefined => {
         const at = stops[i].soar;
@@ -193,6 +201,11 @@ export class World {
 
   /** True while one look is still spreading over another. */
   get turning() { return grade.uTurn.value.z < 1; }
+  /** Text may appear once even the ragged edge of the wash has passed it. */
+  get uncovered() {
+    const { x, y, z, w } = grade.uTurn.value;
+    return z >= (w === 0 && x === .5 && y === .5 ? .65 : .96);
+  }
   has(i: number) { return this.sites.has(i); }
 
   /** Fetches, builds and compiles one stop. Safe to call as often as you like. */
@@ -253,7 +266,7 @@ export class World {
     this.air.density(mix(.45, 1, this.quality));
   }
 
-  gust(power = 1) { this.gusting = power; }
+  gust(power = 1) { this.gustTarget = power; }
 
   private flight(k: number) {
     return flights[`${this.names[k]}>${this.names[k + 1]}`] ?? anywhere;
@@ -295,7 +308,8 @@ export class World {
     const [d0, d1] = this.flight(k)?.dusk ?? [.35, .65], turn = smooth(d0, d1, t);
     const hours = ink ? this.washes : this.hours;
     grade.uInk.value = ink ? 1 : 0;
-    if (grade.uTurn.value.z < 1) grade.uTurn.value.z = view.still ? 1 : Math.min(1, grade.uTurn.value.z + view.dt / 1.5);
+    const wash = grade.uTurn.value;
+    if (wash.z < 1) wash.z = view.still ? 1 : Math.min(1, wash.z + view.dt / (wash.w ? .78 : 1.22));
     blend(this.light, hours[k], hours[next], turn);
     const breeze = apply(this.light, time * .0035), gloom = (i: number) => this.stops[i].hour.ink === "light" ? 1 : 0;
     // Away from its resting shot a dark place is seen without its sun, so open the lens a little.
@@ -330,18 +344,39 @@ export class World {
 
     // Wind blows across the frame, and harder while the camera is in flight
     const look = Math.atan2(f[3] - f[0], -(f[5] - f[2])), rush = Math.sin(Math.PI * clamp(t));
-    this.gusting *= Math.exp(-1.1 * dt);
+    // Keep the weather down in the groves without losing the ridges above them.
+    shared.uFog.value.x *= 1 - rush * .32 * smooth(.006, .019, shared.uFog.value.x);
+    this.gusting = mix(this.gusting, this.gustTarget, approach(8, dt));
+    this.gustTarget *= Math.exp(-1.1 * dt);
     const across = look - Math.PI / 2 + .35, w = shared.uWind.value, strength = breeze * (1 + .3 * rush) + this.gusting * .5;
-    const wx = mix(w.x, Math.sin(across), approach(.7, dt)), wz = mix(w.y, -Math.cos(across), approach(.7, dt)), l = Math.hypot(wx, wz) || 1;
-    w.set(wx / l, wz / l, mix(w.z, strength, approach(1.6, dt)), w.w + dt * (4.2 + 7 * strength));
+    const offset = shared.uWindOffset.value, trail = shared.uWindTrail.value;
+    if (this.windStart) {
+      w.set(Math.sin(across), -Math.cos(across), strength, 0);
+      offset.set(0, 0);
+      trail.forEach((p, i) => p.set(-w.x, -w.y).multiplyScalar(i * (3.2 + 6.2 * strength)));
+      this.windStart = false;
+    }
+    const angle = Math.atan2(w.x, -w.y), delta = across - angle;
+    const direction = angle + Math.atan2(Math.sin(delta), Math.cos(delta)) * approach(.7, dt);
+    // Integrate the gust front. Rotating all the distance travelled so far with
+    // the current direction makes a field jump, especially after a long idle.
+    const power = mix(w.z, strength, approach(1.6, dt)), step = dt * (3.2 + 6.2 * power);
+    w.set(Math.sin(direction), -Math.cos(direction), power, w.w + step);
+    offset.x += w.x * step;
+    offset.y += w.y * step;
+    // A one-second history covers the longest-lived leaf in the canopy.
+    if (Math.floor(time) !== Math.floor(time - dt)) {
+      for (let i = trail.length - 1; i > 0; i--) trail[i].copy(trail[i - 1]);
+      const excess = (time % 1) * (3.2 + 6.2 * power);
+      trail[0].set(offset.x - w.x * excess, offset.y - w.y * excess);
+    }
+    shared.uGust.value.w = 0;
     shared.uTime.value = time;
     shared.uDapple.value.set(ink ? .35 : .72, .31 + time * .0011, .08 + time * .0005, 0);
-    this.flow.x += w.x * strength * dt * 6.2;
-    this.flow.z += w.y * strength * dt * 6.2;
-    this.air.uniforms.uFlow.value.copy(this.flow);
     this.air.uniforms.uSurge.value = Math.max(rush * .8, this.gusting);
-    this.wind.uniforms.uShow.value = mix(this.wind.uniforms.uShow.value, .12 + rush * .8 + this.gusting * .5, approach(2, dt));
-    this.wind.uniforms.uRush.value = rush;
+    this.wind.uniforms.uShow.value = mix(this.wind.uniforms.uShow.value, rush * .8 + this.gusting * .7, approach(2, dt));
+    this.wind.uniforms.uSurge.value += dt * rush * .16;
+    this.wind.uniforms.uAnchor.value.lerpVectors(this.plan.seats[k].origin, this.plan.seats[next].origin, smooth(0, 1, t));
 
     // The pointer combs the grass
     const touch = shared.uTouch.value;
@@ -349,16 +384,18 @@ export class World {
       const ray = this.hit.set(view.pointer.x, view.pointer.y, .5).unproject(camera).sub(camera.position).normalize();
       let s = 1.5;
       for (let i = 0; i < 40 && s < 60; i++) { const y = camera.position.y + ray.y * s - this.land.at(camera.position.x + ray.x * s, camera.position.z + ray.z * s); if (y < .5) break; s += Math.max(.25, y * .45); }
-      const x = camera.position.x + ray.x * s, z = camera.position.z + ray.z * s, on = s < 55 ? 1 : 0;
+      const x = camera.position.x + ray.x * s, z = camera.position.z + ray.z * s, on = s < 55 ? calm : 0;
       for (let i = 0; i < 4; i++) {
-        const q = touch[i], e = approach(9 - i * 2, dt), r = clamp(s * .1, .9, 3.4);
-        q.set(mix(q.x, x, e), mix(q.y, z, e), r * (1 - i * .12), mix(q.w, on * (.8 - i * .17), approach(5, dt)));
+        const q = touch[i], e = q.w < .005 ? 1 : approach(9 - i * 2, dt), r = clamp(s * .1, .9, 3.4);
+        if (on) q.set(mix(q.x, x, e), mix(q.y, z, e), mix(q.z, r * (1 - i * .12), e), q.w);
+        q.w = mix(q.w, on * (.8 - i * .17), approach(5, dt));
       }
     } else for (let i = 0; i < 4; i++) touch[i].w *= Math.exp(-3 * dt);
     touch[5].set(camera.position.x, camera.position.z, 1.7, .55 + .35 * rush);
     // Wings press the grass flat where they pass low.
     const near = this.guides[t > 1e-5 || going > 0 ? k : k - 1];
     if (near) touch[4].set(near.at.x, near.at.z, 2.6, clamp(1.25 - (near.at.y - this.land.at(near.at.x, near.at.z) - 1.4) / 2.6) * clamp(near.lead * 2) * .9);
+    else touch[4].w = 0;
 
     // Places
     const lamps: Lamp[] = [];
@@ -388,7 +425,6 @@ export class World {
     this.sea.follow(f[0], f[2]);
     this.field.update(camera, this.frustum);
     this.sea.uniforms.uCalm.value = mix(this.stops[k].calm ?? .3, this.stops[next].calm ?? .3, turn);
-    skyUniforms.uUnproject.value.copy(this.vp).invert();
 
     camera.getWorldDirection(this.hit);
     this.hit.setY(0).normalize().multiplyScalar(mix(48, 30, rush) * .72).add(camera.position);
@@ -400,13 +436,15 @@ export class World {
     const reach = mix(48, 30, rush);
     renderer.info.reset();
     this.sun.render(this.hit, reach);
-    const mirrored = this.stops[turn < .5 ? k : next].mirror ? 1 : 0;
+    // Keep the river reflecting right up to its spring, independent of dusk.
+    const along = view.page - k;
+    const water = this.flight(k).level !== undefined ? smooth(.08, .32, along) : smooth(.22, .76, along);
+    const mirrored = mix(this.stops[k].mirror ? 1 : 0, this.stops[next].mirror ? 1 : 0, water);
     this.sea.uniforms.uMirrored.value = mirrored;
     if (mirrored) {
       this.field.group.visible = this.sea.mesh.visible = false;
-      this.sea.reflect(this.scene, camera, eye => skyUniforms.uUnproject.value.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse).invert());
+      this.sea.reflect(this.scene, camera);
       this.field.group.visible = this.sea.mesh.visible = true;
-      skyUniforms.uUnproject.value.copy(this.vp).invert();
     }
     renderer.setRenderTarget(this.effects.scene);
     renderer.clear();

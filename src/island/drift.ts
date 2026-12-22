@@ -23,7 +23,7 @@ export function drift(atlas: T.Texture, count: number) {
   const a = slot(), b = slot();
   const uniforms = {
     ...shared, uBits: { value: atlas }, uKindA: { value: a.kind }, uKindB: { value: b.kind }, uTintA: { value: a.tint }, uTintB: { value: b.tint },
-    uBlend: { value: 0 }, uFlow: { value: new T.Vector3() }, uSurge: { value: 0 },
+    uBlend: { value: 0 }, uSurge: { value: 0 },
   };
   const mesh = new T.Mesh(quad, new T.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false, side: T.DoubleSide,
@@ -33,7 +33,7 @@ export function drift(atlas: T.Texture, count: number) {
       attribute vec4 seed;
       attribute vec2 more;
       uniform vec4 uKindA,uKindB;
-      uniform vec3 uTintA,uTintB,uFlow;
+      uniform vec3 uTintA,uTintB;
       uniform float uBlend,uSurge;
       varying vec2 vUv,vQuad;
       varying vec4 vTint;
@@ -47,7 +47,7 @@ export function drift(atlas: T.Texture, count: number) {
         float wanted=min(1.,k.y*(1.+uSurge*2.));
         if(more.y>wanted||k.z<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
         vec3 size=vec3(${box.x}.,${box.y}.,${box.z}.);
-        vec3 flow=uFlow*(.7+.6*seed.w);
+        vec3 flow=vec3(uWindOffset.x,0.,uWindOffset.y)*(.36+.31*seed.w);
         float fall=kind<3.5?.75+.5*seed.z:kind<4.5?1.15+.5*seed.z:kind<5.5?-1.2-1.6*seed.z:kind<6.5?.0:kind<7.5?19.:.16;
         if(kind>5.5&&kind<6.5)flow*=.08;
         if(kind>7.5)flow*=.75;
@@ -61,7 +61,7 @@ export function drift(atlas: T.Texture, count: number) {
         vec3 edge=abs(p-center)/(size*.5);
         float fade=(1.-smoothstep(.72,1.,max(edge.x,max(edge.y,edge.z))))*smoothstep(-.15,.3,p.y-max(ground,-.05));
         float dist=distance(p,cameraPosition);
-        fade*=smoothstep(.7,2.2,dist);
+        fade*=smoothstep(1.2,3.5,dist)*smoothstep(0.,.06,wanted-more.y)*smoothstep(0.,.06,abs(more.x-uBlend));
         vec4 v=viewMatrix*vec4(p,1.);
         vec2 q=position.xy;
         vQuad=q;
@@ -152,14 +152,14 @@ export function streams(count: number) {
   for (let i = 0; i < seed.length; i++) seed[i] = rand();
   g.setAttribute("seed", new T.InstancedBufferAttribute(seed, 4));
   g.instanceCount = count;
-  const uniforms = { ...shared, uShow: { value: 0 }, uRush: { value: 0 }, uAnchor: { value: new T.Vector3() } };
+  const uniforms = { ...shared, uShow: { value: 0 }, uSurge: { value: 0 }, uAnchor: { value: new T.Vector3() } };
   const mesh = new T.Mesh(g, new T.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false, side: T.DoubleSide,
     blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor,
     vertexShader: `
       ${common}
       attribute vec4 seed;
-      uniform float uShow,uRush;
+      uniform float uShow,uSurge;
       uniform vec3 uAnchor;
       varying float vA;
       varying vec3 vWorld;
@@ -179,11 +179,10 @@ export function streams(count: number) {
         return p;
       }
       void main(){
-        float speed=.17+.1*seed.y+uRush*.16;
-        float cycle=uTime*speed+seed.x*7.;
+        float cycle=uTime*(.17+.1*seed.y)+uSurge+seed.x*7.;
         float life=fract(cycle),turn=floor(cycle);
         vec3 h=hash32(vec2(turn,seed.x*91.));
-        float on=step(h.z,.32+.68*uShow);
+        float on=smoothstep(h.z,h.z+.12,.2+.54*uShow);
         vec2 dir=uWind.xy,side=vec2(-dir.y,dir.x);
         vec3 o=vec3(uAnchor.x,0.,uAnchor.z)+vec3(side.x,0.,side.y)*(h.x-.5)*30.+vec3(dir.x,0.,dir.y)*(h.y-.5)*16.;
         float s=position.x;
@@ -197,7 +196,7 @@ export function streams(count: number) {
         float w=sin(PI*pow(s,.6))*(.011+.016*seed.z)*(1.+dist*.035);
         p+=across*position.y*w;
         vWorld=p;
-        vA=on*pow(sin(PI*s),1.3)*smoothstep(0.,.18,life)*smoothstep(1.,.75,life)*(.35+.65*uShow)*smoothstep(1.2,4.,dist)*(1.-smoothstep(34.,60.,dist));
+        vA=on*pow(sat(sin(PI*s)),1.3)*smoothstep(0.,.18,life)*(1.-smoothstep(.75,1.,life))*.15*uShow*smoothstep(4.,10.,dist)*(1.-smoothstep(34.,60.,dist));
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
     fragmentShader: `
@@ -267,23 +266,29 @@ export function shed(atlas: T.Texture, layer: number, crown: { at: T.Vector3; ra
       attribute vec4 seed;
       attribute vec2 more;
       uniform vec4 uCrown;
+      uniform vec2 uWindTrail[18];
       uniform float uTall;
       varying vec2 vUv;
       varying vec3 vWorld,vN;
       varying float vLight;
       void main(){
-        float cycle=uTime*(.062+.03*more.x)+seed.x,life=fract(cycle),turn=floor(cycle);
+        float rate=.062+.03*more.x,cycle=uTime*rate+seed.x,life=fract(cycle),turn=floor(cycle);
         vec3 h=hash32(vec2(turn*1.7,seed.y*317.));
         float a=h.x*6.2832,r=sqrt(h.y)*uCrown.w;
         vec3 p=uCrown.xyz+vec3(cos(a)*r,(h.z-.5)*uTall,sin(a)*r);
         float t=life*(15.+6.*seed.z);
-        // Rides the gusts downwind, sinking a little and lifting again.
-        p.xz+=uWind.xy*t*(1.5+1.5*seed.w)*(.5+uWind.z*.8);
-        p.xz+=vec2(-uWind.y,uWind.x)*(sin(t*.55+seed.y*9.)*1.5+(more.y-.5)*t*.34);
+        // Travel since the leaf broke free, not today's wind times its age.
+        float age=life/rate,elapsed=age-fract(uTime);
+        int i=int(max(0.,elapsed));
+        vec2 start=elapsed<0.?mix(uWindOffset,uWindTrail[0],age/max(.0001,fract(uTime)))
+                            :mix(uWindTrail[i],uWindTrail[i+1],fract(elapsed));
+        vec2 path=uWindOffset-start;
+        p.xz+=path*(.31+.3*seed.w);
+        p.xz+=vec2(-path.y,path.x)*(.14*sin(t*.55+seed.y*9.)/max(1.,age)+(more.y-.5)*.06);
         p.y-=t*(.2+.2*seed.z)-sin(t*.9+seed.x*20.)*.65-sin(t*.37+seed.y*11.)*.8;
         float ground=max(0.,textureLod(uLand,landUv(p.xz),0.).x*8.+textureLod(uLand,landUv(p.xz),0.).y);
         p.y=max(p.y,ground+.5+.4*seed.w);
-        float s=(.085+.06*seed.w)*smoothstep(0.,.03,life)*smoothstep(1.,.93,life);
+        float s=(.085+.06*seed.w)*smoothstep(0.,.03,life)*(1.-smoothstep(.93,1.,life))*smoothstep(1.8,4.,distance(p,cameraPosition));
         vec3 ax=normalize(vec3(seed.x-.5,seed.y-.2,seed.z-.5));
         float w=uTime*(1.6+2.6*seed.y)+seed.z*30.;
         vec3 u=normalize(cross(ax,vec3(.2,1.,.3))),v=cross(ax,u);

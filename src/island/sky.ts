@@ -8,7 +8,6 @@ export const skyUniforms = {
   uCloudDark: { value: new T.Color() },
   uDisc: { value: new T.Vector4(.03, .004, 6, .3) }, // angular radius, edge, strength, halo
   uDiscColor: { value: new T.Color() },
-  uUnproject: { value: new T.Matrix4() },
 };
 
 /** Drawn last among the opaque layers, only where nothing else covered the screen. */
@@ -16,11 +15,12 @@ export function sky() {
   const mesh = new T.Mesh(fullscreen, new T.ShaderMaterial({
     uniforms: { ...shared, ...skyUniforms }, depthWrite: false, depthFunc: T.LessEqualDepth,
     vertexShader: `
-      uniform mat4 uUnproject;
       varying vec3 ray;
       void main(){
-        vec4 far=uUnproject*vec4(position.xy,1.,1.);
-        ray=far.xyz/far.w-cameraPosition;
+        // The mirror has an oblique clip plane. Its far corners can cross
+        // infinity; reconstruct a direction without dividing by their w.
+        vec2 lens=vec2(projectionMatrix[0].x,projectionMatrix[1].y);
+        ray=vec3((position.xy+projectionMatrix[2].xy)/lens,-1.)*mat3(viewMatrix);
         gl_Position=vec4(position.xy,1.,1.);
       }`,
     fragmentShader: `

@@ -30,10 +30,17 @@ export const college: Place = {
     const culms: { x: number; z: number; scale: number }[] = [];
     for (let i = 0; i < 900 && culms.length < 210; i++) {
       const x = 4 + (r() - .5) * 74, z = 2 - r() * 62, gap = z > -14 ? 6.4 : 3;
+      // Leave a break in the canopy for the crane, including its bank back over the path.
+      if (x < -4 && x > -30 && z > -19 && z > x * .8 - 4) continue;
       if (near(x, z) > gap && Math.hypot(x + 3.6, z - 9.6) > (x < 0 ? 17 : 12) && Math.hypot(x - 6.2, z + 36) > 7.5 && culms.every(c => Math.hypot(c.x - x, c.z - z) > .8)) culms.push({ x, z, scale: .95 + r() * .5 });
     }
     site.trees("bamboo", culms, { forms: 5, seed: 91, detail: 1.1, light: "#9fb866", dark: "#335a38" });
-    site.trees("maple", [{ x: -13, z: -21, scale: .95 }], { seed: 31, detail: .8 });
+    site.trees("maple", [{ x: -15, z: -26, scale: .95 }], { seed: 31, detail: .8 });
+    site.trees("maple", [
+      { x: 47, z: 2, scale: .88 }, { x: 39, z: 1, scale: 1.25 }, { x: 29, z: 38, scale: .78 },
+      { x: 18, z: 34, scale: 1.1 }, { x: -10, z: 15, scale: .74 }, { x: -14, z: 21, scale: 1.2 },
+    ], { forms: 1, seed: 31, detail: .8, light: "#b6a645", dark: "#344423" });
+    site.rocks([[48, 4, 2.1], [45, 5, 1.2], [37, 2, 1.6], [30, 37, 1.1], [33, 36, 2.3], [-8, 14, 1.5], [-6.5, 14.8, .8]], stone);
     site.rocks([[-2.4, -4, .6], [-4.2, -6.4, 1], [11.6, -9, .8], [13.4, -11, 1.3], [-1, -15, .8], [12, -26, 1.1]], stone);
 
     // A line strung between two poles, bowed towards the visitor.
@@ -47,7 +54,7 @@ export const college: Place = {
     site.scatter("pole", [0, 1].map(t => { const p = line(t); return site.matrix(p.x, p.z, { sink: .3 }); }), stone, pole);
     const strips: Strip[] = site.slips.map((_, i) => {
       const p = line((i + .5) / n);
-      return { at: site.matrix(p.x, p.z, { y: base + p.y - .1, yaw: -30 - 14 * (i / Math.max(1, n - 1) - .5) }), name: i };
+      return { at: site.matrix(p.x, p.z, { y: base + p.y, yaw: -30 - 14 * (i / Math.max(1, n - 1) - .5) }), name: i };
     });
     const width = Math.min(.6, (to - from) / Math.max(1, n) * .56), titled = slips(strips, site.slips, [width, width * 5.2]);
     site.keep(titled.map);

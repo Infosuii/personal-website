@@ -30,7 +30,7 @@ export const scaffold: Place = {
   shot: { eye: [-6.4, 1.45, 19.5], look: [6.6, 10.4, -20], fov: 41, shift: [.15, -.05] },
   veil: .06,
   perform: 12,
-  labels: ["Claude Code", "Codex", "Devin"].map((text, i) => ({ at: [0, 0, 0], text, from: .1 + i * .06 })),
+  labels: ["Claude Code", "Codex", "Devin"].map((text, i) => ({ at: [0, 0, 0], text, lane: [-1, 1, 0][i] })),
   drift: { kind: "firefly", amount: .4 },
   build(site) {
     const { geometry, middle } = inPieces(site.kit.pagoda), n = middle.length;
@@ -63,13 +63,12 @@ export const scaffold: Place = {
     });
     const spots = Array.from({ length: agents }, (_, i) => site.point(yard[0] + Math.cos(i * 2.4) * (1.2 + i * .22), site.y(...yard) + 1.1 + (i % 3) * .35, yard[1] + Math.sin(i * 2.4) * (1 + i * .16)));
     const at = spots.map(p => p.clone()), task = Array.from({ length: agents }, () => -1), heat = new Float32Array(agents), aim = new T.Vector3();
-    let handed = 0, held = 0;
+    let handed = 0;
     site.tick(({ stage, time, dt, still, guide }) => {
       const built = still ? 1 : smooth(.05, .9, stage) * .35 + clamp((stage - .05) / .85) * .65, front = built * (1 + span);
       if (stage === 0) { handed = 0; task.fill(-1); if (!guide) { at.forEach((p, i) => p.copy(spots[i])); heat.fill(0); } }
       work.uniforms.uBuilt.value = built;
       work.uniforms.uLitUpTo.value = still ? 1 : smooth(.8, 1, stage) * 1.05;
-      held = built >= 1 ? held + dt : 0;
       for (let i = 0; i < agents; i++) {
         let t = task[i] < 0 ? 2 : (front - task[i] / (n - 1)) / span;
         if (t > 1.04 && built > 0 && built < 1) {

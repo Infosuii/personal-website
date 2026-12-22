@@ -11,8 +11,8 @@ import { grow, plant, type Form, type Grove, type Species } from "./trees";
 
 export type Shot = Key;
 
-/** Words pinned to something in the scene, shown once `stage` passes `from` or when the site says so. */
-export type Label = { at: [x: number, y: number, z: number]; text: string; note?: string; from?: number; strong?: boolean };
+/** Moving tags can take separate lanes so the names stay legible when their anchors cross. */
+export type Label = { at: [x: number, y: number, z: number]; text: string; note?: string; from?: number; strong?: boolean; lane?: number };
 
 export type Place = {
   view: "mountain" | "sea"; turn?: number;

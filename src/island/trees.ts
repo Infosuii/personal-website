@@ -2,6 +2,7 @@ import * as T from "three";
 import { common, lamps, shadowed, shadowedVertex } from "./glsl";
 import { leafKinds } from "./foliage";
 import { dice, mix, shared } from "./globals";
+import type { Land } from "./land";
 
 export type Species = typeof leafKinds[number];
 
@@ -133,12 +134,14 @@ export function grow(species: Species, seed: number, detail = 1): Form {
   if (species === "cedar") {
     const height = 15 + rand() * 7, r = .3 + rand() * .1;
     const path = [0, .35, .7, 1].map(t => V(Math.sin(t * 3 + seed) * .18, height * t - .3, Math.cos(t * 2.3 + seed) * .18));
-    const curve = wood.tube(path, r * 1.2, .03, 9, 12, rand, .8, .06);
+    const distant = detail < .4;
+    const curve = wood.tube(path, r * 1.2, .03, distant ? 5 : 9, distant ? 5 : 12, rand, .8, .06);
     const n = 200 * detail;
     for (let i = 0; i < n; i++) {
       const k = i / n, t = .24 + .76 * k, a = i * 2.39996 + rand(), spread = mix(2.7, .12, k ** .82) * (.45 + .55 * rand());
       const p = V(Math.cos(a) * spread, -.28 * spread + rand() * .2, Math.sin(a) * spread).add(curve.getPoint(t));
-      leaves.card(p, V(Math.cos(a) * .75, .55, Math.sin(a) * .75).normalize(), mix(.95, .46, k) * (.8 + .4 * rand()), mix(.4, 1, spread / mix(2.7, .3, k)) * (.8 + .3 * rand()), rand);
+      const size = mix(.95, .46, k) * (.8 + .4 * rand()) * (distant ? 1.82 : 1);
+      leaves.card(p, V(Math.cos(a) * .75, .55, Math.sin(a) * .75).normalize(), size, mix(.4, 1, spread / mix(2.7, .3, k)) * (.8 + .3 * rand()), rand);
     }
     return { wood: wood.build(), leaves: leaves.build() };
   }
@@ -182,8 +185,17 @@ export function grow(species: Species, seed: number, detail = 1): Form {
   return { wood: wood.build(), leaves: leaves.build() };
 }
 
+const branchWind = /* glsl */`
+float bendBranch(inout vec4 c,vec2 root){
+  float high=smoothstep(0.,12.,position.y);
+  float wind=windAt(mix(root,c.xz,.62)).x;
+  float scale=min(1.25,length(instanceMatrix[1].xyz));
+  c.xz+=uWind.xy*wind*scale*(.18*sat(position.y*.16)+.36*high);
+  return wind;
+}`;
+
 const leafVertex = (depth: boolean) => /* glsl */`
-${common}${depth ? "" : shadowedVertex + lamps}
+${common}${branchWind}${depth ? "" : shadowedVertex + lamps}
 attribute vec2 corner;
 attribute vec4 trait;
 uniform float uPuff;
@@ -193,19 +205,24 @@ void main(){
   mat4 m=modelMatrix*instanceMatrix;
   vec4 c=m*vec4(position,1.);
   float grown=length(m[1].xyz);
-  vec2 w=windAt(m[3].xz);
+  float wind=bendBranch(c,m[3].xz);
   float phase=trait.y+c.x*.7+c.z*.5;
-  float high=sat(position.y*.09);
-  c.xz+=uWind.xy*(w.x*.34*high+(.035+.05*w.x)*sin(uTime*1.7+phase));
-  c.y+=.05*w.x*sin(uTime*2.3+phase*1.3);
+  c.xz+=uWind.xy*(.022+.055*wind)*sin(uTime*1.7+phase);
+  c.y+=.05*wind*sin(uTime*2.3+phase*1.3);
   vec4 v=viewMatrix*c;
-  float a=trait.y+.16*w.x*sin(uTime*(2.4+fract(trait.y))+phase);
-  v.xy+=mat2(cos(a),sin(a),-sin(a),cos(a))*corner*trait.x*grown*uPuff;
+  float a=trait.y+.16*wind*sin(uTime*(2.4+fract(trait.y))+phase);
+  vec3 n=normalize(mat3(m)*normal);
+  vec2 card=mat2(cos(a),sin(a),-sin(a),cos(a))*corner;
+  // Near sprays follow the branch plane; distant tufts keep their full silhouette.
+  float dist=length(v.xyz),near=1.-smoothstep(9.,36.,dist);
+  vec2 slope=(mat3(viewMatrix)*n).xy;
+  float fold=dot(card,slope)*near;
+  v.xyz+=vec3(card-.36*fold*slope,-.76*fold)*trait.x*grown*uPuff*smoothstep(1.8,4.8,dist);
   vTex=vec2((floor(trait.z)+corner.x*.5+.5)*.25,corner.y*.5+.5);
   ${depth ? "" : `
   // A card is one tuft, so it takes one light. The painting on it carries the detail.
   float own=hash12(floor(m[3].xz*3.)+3.),light=trait.w,shade=shadowVertex(c.xyz+uSunDir*.55*grown);
-  vec3 n=normalize(mat3(m)*normal),to=normalize(cameraPosition-c.xyz);
+  vec3 to=normalize(cameraPosition-c.xyz);
   float pick=fract(trait.z)-.5;
   vec3 albedo=mix(uDark,uLight,sat(light*.72+.4*pick+.22*(own-.5)))*1.25;
   // Sunlit tips turn to orange, the hollows between the pads stay deep.
@@ -215,7 +232,7 @@ void main(){
   float d=sat(dot(n,uSunDir)*.62+.38),back=pow(sat(dot(-to,uSunDir)*.5+.5),4.);
   vec3 sun=uSunColor*(shade*d*d*.95+mix(.2,1.,shade)*back*uThrough*(.45+.75*light));
   vec3 amb=mix(uGroundAmb,uSkyAmb,n.y*.5+.5)*mix(.22,1.05,light);
-  vLit=albedo*(sun+amb+lampLight(c.xyz,n)*1.3);
+  vLit=albedo*(sun+amb+lampLight(c.xyz,n)*1.3)*(1.+.16*fold);
   vHaze=vec4(airTint(-to),airDepth(c.xyz));`}
   gl_Position=projectionMatrix*v;
 }`;
@@ -228,19 +245,21 @@ varying vec3 vLit;
 varying vec4 vHaze;
 void main(){
   vec4 t=texture(uLeaves,vec3(vTex,uRow));
-  if(t.a<.32)discard;
-  gl_FragColor=vec4(mix(vLit*t.rgb*t.rgb,vHaze.rgb,vHaze.a),smoothstep(.32,.6,t.a));
+  // Fine needles occupy a smaller fraction of a pixel on a distant ridge.
+  float far=smoothstep(45.,145.,1./gl_FragCoord.w),cut=mix(.32,.13,far);
+  if(t.a<cut)discard;
+  vec3 tint=t.rgb/t.a;
+  gl_FragColor=vec4(mix(vLit*tint*tint,vHaze.rgb,vHaze.a),smoothstep(cut,cut+.28,t.a));
 }`;
 
 const woodVertex = /* glsl */`
-${common}
+${common}${branchWind}
 varying vec3 vN,vWorld;
 varying vec2 vUv;
 void main(){
   mat4 m=modelMatrix*instanceMatrix;
   vec4 c=m*vec4(position,1.);
-  vec2 w=windAt(m[3].xz);
-  c.xz+=uWind.xy*w.x*.34*sat(position.y*.09);
+  bendBranch(c,m[3].xz);
   vWorld=c.xyz;
   vN=normalize(mat3(m)*normal);
   vUv=uv;
@@ -271,6 +290,30 @@ const hollow = "void main(){gl_FragColor=vec4(1.);}";
 const depthLeaf = `uniform sampler2DArray uLeaves;uniform float uRow;varying vec2 vTex;void main(){if(texture(uLeaves,vec3(vTex,uRow)).a<.45)discard;gl_FragColor=vec4(1.);}`;
 
 export type Grove = { group: T.Group; shade: T.Mesh[]; thin(share: number): void };
+
+/** Stands above the meadows and along the outer rim. They belong to the
+ * island, not a stop, so the skyline survives handing over to another site. */
+export function woodland(land: Land, leaves: T.Texture) {
+  const group = new T.Group(), rand = dice(375), form = grow("cedar", 88, .22);
+  const sectors = Array.from({ length: 16 }, (): T.Matrix4[] => []);
+  for (let i = 0; i < 180; i++) {
+    const a = rand() * Math.PI * 2, inner = i % 3 === 0;
+    const radius = inner ? 130 + rand() * 46 : 348 + rand() * 76;
+    const trees = 6 + Math.floor(rand() * 11), size = .28 + rand() * .37;
+    const sector = sectors[Math.floor(a * 8 / (Math.PI * 2)) + (inner ? 0 : 8)];
+    for (let j = 0; j < trees; j++) {
+      const angle = a + (rand() - .5) * 42 / radius, r = radius + (rand() - .5) * 14;
+      const x = r * Math.cos(angle), z = r * Math.sin(angle), y = land.at(x, z);
+      if (y < 2 || y > 42 || Math.abs(land.at(x + 3, z) - y) + Math.abs(land.at(x, z + 3) - y) > 2.8) continue;
+      const height = size * (.58 + .64 * rand()), width = height * (1.2 + .67 * rand());
+      sector.push(new T.Matrix4().makeRotationY(rand() * 6.28).scale(V(width, height, width)).setPosition(x, y - .85, z));
+    }
+  }
+  for (const at of sectors) {
+    if (at.length) group.add(plant("cedar", form, at, leaves, { light: "#557355", dark: "#152b26" }).group);
+  }
+  return group;
+}
 
 /** Every tree of one form in a single pair of draw calls. */
 export function plant(species: Species, form: Form, at: T.Matrix4[], leaves: T.Texture, colours?: { light?: string; dark?: string }): Grove {

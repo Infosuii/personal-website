@@ -78,8 +78,7 @@ export function Site() {
 
   const start = useCallback(() => {
     const j = driver.current;
-    if (j instanceof Journey) j.begin(.5, .5);
-    if (spot(location.hash).read) j?.read(true);
+    if (j instanceof Journey) j.begin(.5, .5, spot(location.hash).read);
   }, []);
 
   useEffect(() => {

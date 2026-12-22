@@ -6,13 +6,25 @@ export class Sheets<K extends string> {
   readonly texture: T.Texture;
   private readonly target: T.WebGLArrayRenderTarget;
   private readonly asked = new Map<K, Promise<void>>();
-  private readonly pass = new Pass({ uniforms: { uMap: { value: null } }, fragmentShader: "varying vec2 vUv;uniform sampler2D uMap;void main(){gl_FragColor=texture2D(uMap,vUv);}" });
+  private readonly pass = new Pass({
+    uniforms: { uMap: { value: null }, uCutout: { value: false } },
+    // Filter cutouts in premultiplied space so transparent black can't darken the finer mips.
+    fragmentShader: `
+      varying vec2 vUv;
+      uniform sampler2D uMap;
+      uniform bool uCutout;
+      void main(){
+        vec4 t=texture2D(uMap,vUv);
+        gl_FragColor=uCutout?vec4(t.rgb*t.a,t.a):t;
+      }`,
+  });
 
   constructor(private readonly renderer: T.WebGLRenderer, private readonly folder: "stems" | "leaves" | "bits", private readonly kinds: readonly K[], width: number, height: number) {
     this.target = new T.WebGLArrayRenderTarget(width, height, kinds.length, {
       depthBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, anisotropy: 4, wrapS: T.ClampToEdgeWrapping, wrapT: T.ClampToEdgeWrapping,
     });
     this.texture = this.target.texture;
+    this.pass.uniforms.uCutout.value = folder !== "bits";
   }
   private url(kind: K) {
     if (this.folder === "stems") return new URL(`./files/stems/${kind}.webp`, import.meta.url).href;

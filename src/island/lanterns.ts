@@ -69,10 +69,9 @@ export function lanterns(count: number, round = true, size = 1) {
         float a=at.w,s=uSize*step(.001,length(light.rgb));
         vec2 w=windAt(at.xz);
         vec3 p=position*s;
-        float swing=.12*w.x*sin(uTime*2.1+at.x*3.+at.z)+.1*w.x;
-        p.xy+=vec2(swing,0.)*(p.y-.44*s);
+        float swing=w.x*(.11+.075*sin(uTime*2.1+at.x*3.+at.z));
         mat2 r=mat2(cos(a),sin(a),-sin(a),cos(a));
-        p.xz=r*p.xz;
+        p.xz=r*p.xz+uWind.xy*swing*(.44*s-p.y);
         vec3 n=normal;n.xz=r*n.xz;
         vWorld=at.xyz+p;vN=n;vUv=uv;vLight=light;
         gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.);

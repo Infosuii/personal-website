@@ -46,7 +46,7 @@ export function water(renderer: T.WebGLRenderer) {
         float bed=inside.x*inside.y>.5?landAt(p).x:-11.;
         if(bed>.55)discard;
         float depth=max(0.,-bed);
-        vec2 drift=uWind.xy*uTime;
+        vec2 drift=uWindOffset*.14;
         vec4 a=texture2D(uNoise,p*.021+drift*.006),b=texture2D(uNoise,p*.093-drift*.013+.3),c=texture2D(uNoise,p*.31+drift*.05);
         vec2 slope=(a.rg-.5)*.5+(b.rg-.5)*.7+(c.rg-.5)*.5*exp(-dist*.02);
         slope*=mix(.42,.09,uCalm)*(.6+.7*uWind.z)*mix(.35,1.,smoothstep(0.,.8,depth));
@@ -63,10 +63,10 @@ export function water(renderer: T.WebGLRenderer) {
         bounce.y=abs(bounce.y);
         vec3 sky=mix(skyBase(bounce),airTint(bounce),.3*exp(-bounce.y*6.));
         vec3 mirror=sky;
-        if(uMirrored>.01){
+        if(uMirrored>0.){
           vec4 q=uMirrorMatrix*vec4(p.x,0.,p.y,1.);
           vec2 uv=q.xy/q.w+slope*vec2(.32,.9)*min(1.,dist*.05);
-          vec2 edge=smoothstep(vec2(0.),vec2(.03),uv)*smoothstep(vec2(1.),vec2(.97),uv);
+          vec2 edge=smoothstep(vec2(0.),vec2(.045),min(uv,1.-uv));
           mirror=mix(sky,min(texture2D(uMirror,clamp(uv,.001,.999)).rgb,vec3(12.)),edge.x*edge.y*uMirrored);
         }
         float facing=sat(dot(eye,n));
@@ -78,7 +78,7 @@ export function water(renderer: T.WebGLRenderer) {
         vec3 color=mix(body+lampLight(vWorld,n)*.1,mirror,sat(fresnel));
         vec3 h=normalize(uSunDir+eye);
         float glint=pow(sat(dot(n,h)),mix(220.,420.,uCalm))*mix(1.,.5,uCalm)*smoothstep(.3,.62,b.r*.5+c.g*.5)*smoothstep(-.02,.06,uSunDir.y);
-        color+=uSunColor*glint*(2.4+9.*step(.985,c.a))*shadowAt(vWorld,1.);
+        color+=uSunColor*glint*(2.4+3.*smoothstep(.8,1.,c.a))*shadowAt(vWorld,1.);
         float foam=smoothstep(.34,.02,depth+.16*(b.r-.5)+.1*sin(uTime*.9+a.r*22.))*smoothstep(.36,.62,c.g+.16*sin(uTime*.7+p.x*.3))*(1.-uCalm*.82);
         color=mix(color,vec3(.82,.86,.86)*light,foam*.7);
         gl_FragColor=vec4(air(color,vWorld),1.);
@@ -95,7 +95,7 @@ export function water(renderer: T.WebGLRenderer) {
     resize(w: number, h: number) { target.setSize(Math.max(4, w), Math.max(4, h)); },
     follow(x: number, z: number) { mesh.position.set(Math.round(x), 0, Math.round(z)); mesh.updateMatrixWorld(); },
     /** Look up through the surface from underneath, and keep only what is above it. */
-    reflect(scene: T.Scene, camera: T.PerspectiveCamera, before?: (eye: T.PerspectiveCamera) => void) {
+    reflect(scene: T.Scene, camera: T.PerspectiveCamera) {
       at.setFromMatrixPosition(camera.matrixWorld);
       camera.getWorldDirection(forward);
       up.setFromMatrixColumn(camera.matrixWorld, 1);
@@ -113,7 +113,6 @@ export function water(renderer: T.WebGLRenderer) {
       clip.multiplyScalar(2 / clip.dot(q));
       m[2] = clip.x; m[6] = clip.y; m[10] = clip.z + 1; m[14] = clip.w;
       eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
-      before?.(eye);
       renderer.setRenderTarget(target);
       renderer.clear();
       renderer.render(scene, eye);

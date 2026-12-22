@@ -3,10 +3,11 @@ import { common, lamps, shadowed } from "./glsl";
 import { Pass, shared } from "./globals";
 import { noise } from "./glsl";
 
-const cells = 64, levels = 5;
+const cells = 112, levels = 5;
 
 const surface = /* glsl */`
-uniform sampler2D uTip,uRoot,uSoil;
+uniform sampler2D uTip,uRoot,uSoil,uKind;
+uniform float uFieldReach,uStemReach;
 vec3 lit(vec3 albedo,vec3 n,vec3 world,float shade,float ao){
   float d=sat(dot(n,uSunDir)*.86+.14);
   vec3 amb=mix(uGroundAmb,uSkyAmb,n.y*.5+.5)*ao;
@@ -33,11 +34,13 @@ export function terrain() {
           vec2 local=position.xz;
           vec2 p=local*uCell+vec2(modelMatrix[3].x,modelMatrix[3].z);
           float h=landAt(p).x;
-          // Settle onto the coarser grid towards the rim, so levels meet without a crack.
-          float rim=smoothstep(.72,.96,max(abs(local.x),abs(local.y))/${cells / 2}.);
-          vec2 odd=mod(abs(local),2.)*uCell;
+          // Morph in world space so snapping the grid origin can't move the
+          // hillside. The coarse plane's diagonal runs from +x to +z.
+          vec2 edge=abs(p-cameraPosition.xz)/uCell;
+          float rim=smoothstep(.7,.96,max(edge.x,edge.y)/${cells / 2}.);
+          vec2 odd=mod(abs(local),2.)*uCell*vec2(1.,-1.);
           if(rim>0.&&dot(odd,odd)>0.){
-            float a=landAt(p+vec2(odd.x,odd.y)).x,b=landAt(p-vec2(odd.x,odd.y)).x;
+            float a=landAt(p+odd).x,b=landAt(p-odd).x;
             h=mix(h,(a+b)*.5,rim);
           }
           vec2 e=abs(p-uHole.xy);
@@ -55,15 +58,13 @@ export function terrain() {
           float dist=distance(vWorld,cameraPosition);
           vec4 grain=texture2D(uNoise,vWorld.xz*.23),fine=texture2D(uNoise,vWorld.xz*1.31+.4);
           vec4 broad=texture2D(uNoise,vWorld.xz*.019);
-          float grass=sat(tip.a*2.4)*sat(root.a*1.5);
+          vec2 flowers=texture2D(uKind,uv).ba;
+          float grass=sat(tip.a*3.4)*sat(root.a*1.4);
           float steep=1.-smoothstep(.62,.84,n.y+.16*(grain.r-.5));
-          float alpine=smoothstep(26.,52.,vWorld.y+18.*(broad.r-.5));
-          // Bumps come from noise derivatives; the far slopes keep only the broad ones.
-          vec2 bump=vec2(dFdx(grain.r),dFdy(grain.r));
-          float near=1.-smoothstep(18.,60.,dist);
+          float near=1.-smoothstep(.18,.58,dist/uFieldReach);
           n=normalize(n+vec3(grain.r-.5,0.,grain.g-.5)*(.34+.5*steep)+near*.5*vec3(fine.r-.5,0.,fine.g-.5));
           vec3 rock=mix(vec3(.055,.058,.056),vec3(.21,.205,.19),sat(grain.g*.7+broad.g*.5-.1))*(.7+.6*fine.b);
-          vec3 earth=sq(1.)*soil.rgb*soil.rgb*(.62+.75*fine.g);
+          vec3 earth=soil.rgb*soil.rgb*(.62+.75*fine.g);
           vec3 moss=mix(root.rgb*root.rgb,tip.rgb*tip.rgb,.32);
           vec3 c=mix(earth,moss,sat(grass*1.3)*.8);
           c=mix(c,rock,steep*(1.-.55*grass));
@@ -76,16 +77,22 @@ export function terrain() {
           float shade=shadowAt(vWorld,2.);
           float ao=mix(1.,.42,grass*near);
           vec3 color=lit(c,n,vWorld,shade,ao);
-          // Beyond the last blade, the ground carries the colour and shimmer of the field.
-          float far=smoothstep(38.,120.,dist)*grass*(1.-steep);
+          // Take over before the last strip of geometry, even at laptop density.
+          float far=smoothstep(.32,.82,dist/uFieldReach)*grass*(1.-steep);
           if(far>0.){
             vec2 w=windAt(vWorld.xz);
             vec3 v=normalize(cameraPosition-vWorld);
             float back=pow(sat(dot(-v,uSunDir)),3.);
-            vec3 t=tip.rgb*tip.rgb;
-            vec3 blade=mix(root.rgb*root.rgb,t,.66+.22*w.y+.25*(grain.r-.5));
+            float tuft=(grain.b-.38)*.38+(broad.g-.5)*.52+(grain.r-.5)*.46;
+            vec3 blade=mix(root.rgb*root.rgb,tip.rgb*tip.rgb,sat(.54+.26*w.y+tuft));
+            // Lilies, silver plumes and smaller wildflowers leave different
+            // flecks of colour when their heads are too small to draw.
+            vec3 petal=mix(vec3(.58,.57,.55),vec3(.86,.68,.43),flowers.y);
+            petal=mix(petal,vec3(.71,.018,.009),flowers.x);
+            float heads=smoothstep(.3,.9,dist/uStemReach)*soil.a;
+            blade=mix(blade,petal,heads*sat(.23+.23*flowers.x+.95*tuft));
             float d=sat(dot(n,uSunDir)*.6+.4);
-            vec3 field=blade*(uSunColor*(d*.85+back*1.25)*mix(.4,1.,shade)+mix(uGroundAmb,uSkyAmb,.8))*(.78+.42*w.y);
+            vec3 field=blade*(uSunColor*(d*.79+back*1.1)*mix(.4,1.,shade)+mix(uGroundAmb,uSkyAmb,.8))*(.78+.36*w.y+.24*tuft);
             color=mix(color,field,far);
           }
           gl_FragColor=vec4(air(color,vWorld),1.);
@@ -101,7 +108,8 @@ export function terrain() {
   function follow(x: number, z: number) {
     meshes.forEach((mesh, level) => {
       const step = 2 ** (level + 1);
-      const cx = Math.round(x / step) * step, cz = Math.round(z / step) * step;
+      // Vertices at half metres fall on the centres of the height texels.
+      const cx = Math.round((x - .5) / step) * step + .5, cz = Math.round((z - .5) / step) * step + .5;
       mesh.matrix.setPosition(cx, 0, cz);
       mesh.matrixWorldNeedsUpdate = true;
       if (level + 1 < levels) inner[level + 1].set(cx, cz, cells / 2 * 2 ** level, 0);
@@ -134,7 +142,7 @@ export function ranges(renderer: T.WebGLRenderer) {
         float r=length(p),a=atan(p.y,p.x);
         vec2 d=p/r;
         // Leave the sea open to the north, where the journey ends.
-        float gap=smoothstep(.5,-.35,dot(d,vec2(0.,-1.))+.25*noised(d*3.).x);
+        float gap=1.-smoothstep(-.35,.5,dot(d,vec2(0.,-1.))+.25*noised(d*3.).x);
         float s=0.,k=1.,f=.00125;
         vec2 q=p;
         for(int i=0;i<5;i++){float n=1.-abs(noised(q*f).x)*2.1;s+=n*n*k*.5;f*=2.03;k*=.47;q+=31.7;}
@@ -165,9 +173,9 @@ export function ranges(renderer: T.WebGLRenderer) {
   renderer.setRenderTarget(null);
   pass.material.dispose();
 
-  const around = 420, out = 46, position: number[] = [], index: number[] = [];
+  const around = 832, out = 104, position: number[] = [], index: number[] = [];
   for (let j = 0; j <= out; j++) {
-    const r = 640 + 2350 * (j / out) ** 1.55;
+    const r = 685 + 2370 * (j / out) ** 1.22;
     for (let i = 0; i <= around; i++) {
       const a = i / around * Math.PI * 2;
       position.push(Math.cos(a) * r, 0, Math.sin(a) * r);
@@ -200,11 +208,11 @@ export function ranges(renderer: T.WebGLRenderer) {
         vec4 t=texture2D(uRange,vWorld.xz/${rangeSize}.+.5);
         vec3 n=normalize(vec3(t.z,sqrt(max(.05,1.-dot(t.zw,t.zw))),t.w));
         vec4 g=texture2D(uNoise,vWorld.xz*.0061),f=texture2D(uNoise,vWorld.xz*.031+vec2(vWorld.y*.01));
-        n=normalize(n+vec3(f.r-.5,0.,f.g-.5)*.8);
+        n=normalize(n+vec3(f.r-.5,0.,f.g-.5)*.65);
         vec3 forest=mix(vec3(.028,.042,.036),vec3(.072,.088,.058),g.r);
         vec3 rock=mix(vec3(.075,.078,.082),vec3(.2,.2,.205),f.g);
-        vec3 c=mix(forest,rock,smoothstep(.86,.62,n.y+.2*(g.g-.5))*smoothstep(20.,120.,vWorld.y));
-        float snow=smoothstep(uSnow-40.,uSnow+60.,vWorld.y+70.*(g.r-.5))*smoothstep(.4,.72,n.y);
+        vec3 c=mix(forest,rock,(1.-smoothstep(.62,.86,n.y+.2*(g.g-.5)))*smoothstep(20.,120.,vWorld.y));
+        float snow=smoothstep(uSnow-48.,uSnow+42.,vWorld.y+95.*(g.r-.5)+36.*(f.b-.45))*smoothstep(.4,.75,n.y);
         c=mix(c,vec3(.8,.84,.9),snow);
         float d=sat(dot(n,uSunDir)*.9+.1);
         c=c*(uSunColor*d+mix(uGroundAmb,uSkyAmb,n.y*.5+.5));
@@ -216,7 +224,9 @@ export function ranges(renderer: T.WebGLRenderer) {
           gl_FragColor=vec4(c,1.);
           return;
         }
-        gl_FragColor=vec4(air(c,vWorld),1.);
+        float mist=airDepth(vWorld);
+        mist*=1.-.13*smoothstep(40.,230.,vWorld.y)*exp(-length(vWorld-cameraPosition)*.00032);
+        gl_FragColor=vec4(mix(c,airTint(normalize(vWorld-cameraPosition)),mist),1.);
       }`,
   }));
   mesh.frustumCulled = false;

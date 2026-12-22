@@ -17,6 +17,8 @@ export type Leg = {
   gaze?: { at: Waypoint; from: number; to: number; pull: number }[];
   /** The guide's way in, and what it does after landing. */
   enter: Timed[]; coda: Timed[];
+  /** On the way upstream the carp catches the wind and joins the banners. */
+  rise?: number;
   /** In between it flies the camera's own line, metres right of it, above it and ahead. It takes the lead at `out` and settles to `at`. */
   lead: { from: number; to: number; at: [right: number, up: number, ahead: number]; out: [right: number, up: number, ahead: number] };
 };
@@ -210,10 +212,21 @@ class Lane {
   readonly total: number;
   private readonly path: Track;
   constructor(leg: Leg, crane: Crane, { seconds, level, clearance = 1.5 }: Route, point: (...p: Waypoint) => T.Vector3, low: (x: number, z: number) => number) {
-    const flat = (p: T.Vector3) => { if (level !== undefined) p.y = level; return p; }, { from: a, to: b, at, out } = leg.lead;
+    const flat = (p: T.Vector3, t = 0) => {
+      if (level !== undefined) {
+        const rise = leg.rise === undefined ? 0 : smoother(leg.rise, leg.rise + .15, t);
+        p.y = mix(level, Math.max(p.y, low(p.x, p.z) + clearance), rise);
+      }
+      return p;
+    };
+    const { from: a, to: b, at, out } = leg.lead;
     const keys: [number, T.Vector3][] = leg.enter.map(([t, ...p]) => [t * seconds, flat(point(...p))]), m = Math.max(2, Math.round((b - a) * seconds / .8));
-    for (let i = 0; i <= m; i++) { const t = a + (b - a) * i / m, k = smoother(a, a + .27, t); keys.push([t * seconds, flat(crane.ahead(t, [mix(out[0], at[0], k), mix(out[1], at[1], k), mix(out[2], at[2], k)]))]); }
-    keys.push(...leg.coda.map(([t, ...p]): [number, T.Vector3] => [seconds + t, flat(point(...p))]));
+    for (let i = 0; i <= m; i++) {
+      const t = a + (b - a) * i / m, k = smoother(a, a + .27, t);
+      const p = crane.ahead(t, [mix(out[0], at[0], k), mix(out[1], at[1], k), mix(out[2], at[2], k)]);
+      keys.push([t * seconds, flat(p, t)]);
+    }
+    keys.push(...leg.coda.map(([t, ...p]): [number, T.Vector3] => [seconds + t, flat(point(...p), 1 + t / seconds)]));
     this.total = keys.at(-1)![0];
     const n = Math.round(this.total * 40) + 1, rows = new Float64Array(n * 3), last = keys.length - 1;
     const slope = keys.map(([t, p], i) => {
@@ -254,6 +267,7 @@ export class Guide {
   /** The camera now, and what is left of the pose it was in when it changed lines. */
   private readonly pose = new Float64Array(10);
   private readonly prior = new Float64Array(10);
+  private readonly bend = new Float64Array(10);
   private readonly shift = new Float64Array(10);
   private readonly drift = new Float64Array(10);
   private shifting = 9;
@@ -296,7 +310,9 @@ export class Guide {
 
   reset(end: number, time: number) {
     this.lead = 0;
-    this.leg = end;
+    this.leg = this.was = end;
+    this.velocity.set(0, 0, 0);
+    this.speed = 0;
     this.coda = -1;
     this.slipping = this.shifting = 9;
     this.wait(end, time, this.at);
@@ -315,7 +331,7 @@ export class Guide {
     const moving = direction !== 0, { seconds } = this.route;
     const leg = direction > 0 ? 0 : direction < 0 ? 1 : this.leg, switched = leg !== this.leg || moving && this.coda !== -1;
     if (leg !== this.leg) {
-      const midway = t > 0 && t < 1;
+      const midway = this.settling || (this.was > 0 && this.was < 1 && t > 0 && t < 1);
       this.leg = leg;
       if (midway) {
         // Carry on from where the camera would have been, at the speed it was going.
@@ -346,6 +362,17 @@ export class Guide {
     this.was = t;
     this.beat = dt;
     if (this.slipping < 2.6) { const [k, v] = fade(this.slipping, 2.6); this.goal.addScaledVector(this.slip, k).addScaledVector(this.glide, v); }
+    if (this.settling) {
+      // In the middle of a reversal neither lane is in front of us. Lead the
+      // actual bank, then rejoin the return lane as the camera straightens.
+      const [x, y, z, yaw, pitch, , , roll] = this.view(t, this.bend);
+      const reach = this.route.guide === "eagle" ? 10 : 8;
+      const side = 4 * roll, f = this.shifting;
+      const weight = smoother(0, .85, f) * (1 - smoother(swap - 1.5, swap, f)) * smoother(0, .6, this.lead);
+      this.spot.set(x + Math.sin(yaw) * reach - Math.cos(yaw) * side, y + Math.tan(pitch) * reach, z + Math.cos(yaw) * reach + Math.sin(yaw) * side);
+      this.spot.y = Math.max(this.spot.y, Math.max(0, this.land.at(this.spot.x, this.spot.z)) + (this.route.clearance ?? 1.5));
+      this.goal.lerp(this.spot, weight);
+    }
     if (this.fresh) { this.at.copy(this.goal); this.swift.set(0, 0, 0); } else this.swift.subVectors(this.goal, this.at).divideScalar(dt);
     this.at.copy(this.goal);
     this.velocity.lerp(this.swift, this.fresh ? 1 : 1 - Math.exp(-14 * dt));
@@ -355,10 +382,8 @@ export class Guide {
     this.bank.step(clamp(-Math.atan(this.yaw.v * speed / 9.8) * .66, -.78, .78), 3, dt);
   }
 
-  /** The camera, for a share of the way from seat 0 to seat 1. */
-  frame(t: number, out: Framing) {
-    this.prior.set(this.pose);
-    const p = this.legs[this.leg].crane.pose(this.leg ? 1 - t : t, this.pose), [k, v] = fade(this.shifting, swap);
+  private view(t: number, pose: Framing) {
+    const p = this.legs[this.leg].crane.pose(this.leg ? 1 - t : t, pose), [k, v] = fade(this.shifting, swap);
     if (this.settling) {
       for (let i = 0; i < 10; i++) p[i] += this.shift[i] * k + this.drift[i] * v;
       // Up and over, leaning into it.
@@ -369,7 +394,13 @@ export class Guide {
       const floor = Math.max(0, this.land.at(p[0], p[2])) + 1.7, over = p[1] - floor, soft = 1.4 * Math.log1p(Math.exp(over / 1.4));
       p[1] += (soft - over) * smoother(0, .7, this.shifting) * (1 - smoother(swap - 1.5, swap, this.shifting));
     }
-    const [x, y, z, yaw, pitch, l] = p;
+    return p;
+  }
+
+  /** The camera, for a share of the way from seat 0 to seat 1. */
+  frame(t: number, out: Framing) {
+    this.prior.set(this.pose);
+    const p = this.view(t, this.pose), [x, y, z, yaw, pitch, l] = p;
     out.set(p);
     out[3] = x + Math.sin(yaw) * Math.cos(pitch) * l;
     out[4] = y + Math.sin(pitch) * l;

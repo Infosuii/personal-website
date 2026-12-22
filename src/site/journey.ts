@@ -2,8 +2,8 @@ import { launch, Spring } from "../island/guide";
 import type { World } from "../island/world";
 import type { Driver } from "./slides";
 
-export type State = { stop: number; moving: boolean; ink: boolean; read: boolean; ready: boolean };
-export type Cue = { label: number; x: number; y: number; show: number };
+export type State = { stop: number; moving: boolean; ink: boolean; read: boolean; ready: boolean; revealing?: boolean };
+export type Cue = { label: number; x: number; y: number; show: number; lane?: number };
 
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 
@@ -40,10 +40,10 @@ export class Journey implements Driver {
   }
 
   /** The first picture soaks through the paper from the seal. */
-  begin(x: number, y: number) {
+  begin(x: number, y: number, read: boolean) {
     this.world.cut(this.page);
     this.world.effects.paper(x, y);
-    this.set({ ready: true });
+    this.set({ ready: true, revealing: !this.still, read });
     this.wake();
   }
 
@@ -51,14 +51,21 @@ export class Journey implements Driver {
     this.world.resize(Math.max(1, innerWidth), Math.max(1, innerHeight), devicePixelRatio);
     this.wake();
   }
-  wake() { if (!this.frame) { this.last = 0; this.frame = requestAnimationFrame(t => this.tick(t)); } }
-  setStill(still: boolean) { this.still = still; this.wake(); }
+  wake() {
+    // The warm-up owns the renderer until the seal comes down.
+    if (this.state.ready && !this.frame) { this.last = 0; this.frame = requestAnimationFrame(t => this.tick(t)); }
+  }
+  setStill(still: boolean) {
+    this.still = still;
+    if (still && this.page !== this.goal) this.go(this.goal, true);
+    this.wake();
+  }
   setBusy(busy: boolean) { this.busy = busy; this.wake(); }
 
   setInk(ink: boolean, x = .9, y = .94) {
     if (ink === this.state.ink) return;
     this.world.effects.hold(x, y);
-    this.set({ ink });
+    this.set({ ink, revealing: !this.still && !this.state.read && this.world.tone(this.state.stop) === "light" });
     this.wake();
   }
 
@@ -66,21 +73,21 @@ export class Journey implements Driver {
   read(open: boolean, x = .3, y = .4) {
     if (open === this.state.read || this.goal !== this.page) return;
     this.world.effects.hold(x, y);
-    this.set({ read: open });
+    this.set({ read: open, revealing: !this.still });
     this.wake();
   }
 
   /** One stop along flies there. Anything further turns the page through ink. */
   go(to: number, cut = false) {
     to = clamp(Math.round(to), 0, this.count - 1);
-    if (to === this.goal) return;
+    if (to === this.goal && (!cut || this.goal === this.page)) return;
     const read = this.state.read;
     if (cut || read || this.still || Math.abs(to - this.page) > 1.001) {
       this.world.effects.hold(to > this.page ? 1 : 0, .5, 1);
       this.page = this.goal = to;
-      this.stage[to] = 0;
+      this.stage.fill(0);
       this.world.cut(to);
-      this.set({ read: false });
+      this.set({ read: false, revealing: !this.still });
       this.arrive();
     } else {
       if (this.goal === this.page) this.flown = 0;
@@ -97,13 +104,7 @@ export class Journey implements Driver {
     const going = Math.sign(this.goal - this.page);
     if (!going) this.go(this.goal + dir);
     else if (dir !== going) this.go(this.goal - going);
-    else if (this.flown > 1.2) {
-      this.world.effects.hold(going > 0 ? 1 : 0, .5, 1);
-      this.page = this.goal;
-      this.stage[this.goal] = 0;
-      this.world.cut(this.goal);
-      this.arrive();
-    }
+    else if (this.flown > 1.2) this.go(this.goal, true);
   }
 
   private arrive() {
@@ -146,22 +147,22 @@ export class Journey implements Driver {
       this.pace.step(dir, launch, dt);
       this.page = clamp(this.page + this.pace.x * dt / this.world.seconds(k), k, k + 1);
       if (this.pace.x * dir > 0 && (this.goal - before) * (this.goal - this.page) <= 0) { this.page = this.goal; this.arrive(); }
-      // Let the words in while the camera is still settling.
-      else if (Math.abs(this.goal - this.page) < .045 && this.pace.x * dir > 0) this.set({ stop: this.goal, moving: false });
     }
     for (let i = 0; i < this.count; i++) {
       const away = Math.abs(this.page - i), act = this.world.act(i);
       if (this.still) this.stage[i] = away < .5 ? 1 : 0;
       else if (away > .75) this.stage[i] = 0;
+      else if (this.state.revealing && this.stage[i] === 0) continue;
       // Nothing starts until the guide gets there.
       else if (act !== undefined && (act === 0 || this.world.guided(i))) this.stage[i] = act;
       else if (away < .3) this.stage[i] = Math.min(1, this.stage[i] + dt / this.world.perform(i));
     }
     const rest = Math.round(this.page), { ink, read, moving } = this.state;
     this.world.render({ dt, page: this.page, goal: this.goal, stage: this.stage, pointer: this.pointer, still: this.still, veil: .68, ink, read, focus: this.strip });
-    this.onCues(this.world.labels(rest).map((_, label) => {
+    if (this.state.revealing && this.world.uncovered) this.set({ revealing: false });
+    this.onCues(this.world.labels(rest).map(({ lane }, label) => {
       const at = this.world.project(rest, label);
-      return { label, x: at?.x ?? -1, y: at?.y ?? -1, show: at && !read && !moving ? this.world.cue(rest, label, this.stage[rest]) : 0 };
+      return { label, lane, x: at?.x ?? -1, y: at?.y ?? -1, show: at && !read && !moving && !this.state.revealing ? this.world.cue(rest, label, this.stage[rest]) : 0 };
     }));
     if (this.goal !== this.page || this.world.turning || (!this.still && !this.busy)) this.frame = requestAnimationFrame(t => this.tick(t));
   }

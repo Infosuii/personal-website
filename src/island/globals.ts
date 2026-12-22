@@ -5,7 +5,8 @@ const u = <V>(value: V) => ({ value });
 /** One uniform bag shared by every material, so a palette change reaches the whole island at once. */
 export const shared = {
   uTime: u(0),
-  uFocus: u(new T.Vector3()),
+  uWindOffset: u(new T.Vector2()),
+  uWindTrail: u(Array.from({ length: 18 }, () => new T.Vector2())),
   uNoise: u<T.Texture | null>(null),
   uClump: u<T.Texture | null>(null),
   uSunDir: u(new T.Vector3(0, .3, -1).normalize()),
@@ -24,6 +25,8 @@ export const shared = {
   uGust: u(new T.Vector4(0, 0, 99, 0)),
   uTouch: u(Array.from({ length: 6 }, () => new T.Vector4(0, 0, 1, 0))),
   uWorld: u(1024),
+  uFieldReach: u(132),
+  uStemReach: u(95),
   uLand: u<T.Texture | null>(null),
   uTip: u<T.Texture | null>(null),
   uRoot: u<T.Texture | null>(null),
