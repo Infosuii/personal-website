@@ -178,7 +178,7 @@ void main(){
 }`;
 
 // Tileable noise: broad waves, finer waves, cells and grain.
-const noisePass = `
+export const noisePass = `
 precision highp float;
 varying vec2 vUv;
 #define PI 3.14159265359

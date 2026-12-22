@@ -1,0 +1,3 @@
+#!/bin/bash
+# Several pictures on one sheet, for judging a flight or a family at a glance: sheet.sh OUT.jpg COLUMNS WIDTH picture…
+o="$1"; c="$2"; w="$3"; shift 3; montage "$@" -resize "${w}x" -tile "${c}x" -geometry +4+4 -background '#111' -quality 88 "$o" && echo "$o"

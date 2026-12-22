@@ -8,6 +8,7 @@ import { Journey, type Cue, type State } from "./journey";
 import { Loader } from "./Loader";
 import { Crest, cvPath, email, linkedIn } from "./Mobile";
 import { memory, visit as session } from "./memory";
+import { film } from "../film/on";
 import { AboutNotes, Notes } from "./Notes";
 import { Seal } from "./Seal";
 import { Slides, type Driver } from "./slides";
@@ -46,10 +47,21 @@ function tags(cues: Cue[], box: HTMLElement) {
   return list;
 }
 
+/** Words made for this stop are drawn hidden first. Shown from the start, they would have nothing to soak in from. */
+function useSoaked(shown: boolean) {
+  const [on, set] = useState(false);
+  useEffect(() => {
+    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => set(shown)); });
+    return () => cancelAnimationFrame(frame);
+  }, [shown]);
+  return on && shown;
+}
+
 /** A main project: a title, a sentence and one result. */
 function Lead({ project, shown, open, look }: { project: Project; shown: boolean; open: () => void; look: (e: MouseEvent) => void }) {
+  const soaked = useSoaked(shown);
   return (
-    <section className="page" data-scroll data-shown={shown} inert={!shown} aria-labelledby={`${project.id}-title`}>
+    <section className="page" data-scroll data-shown={soaked} inert={!shown} aria-labelledby={`${project.id}-title`}>
       <div className="story">
         <h2 id={`${project.id}-title`} tabIndex={-1}>{project.title}</h2>
         <p className="line">{project.line ?? project.summary}</p>
@@ -65,8 +77,9 @@ function Lead({ project, shown, open, look }: { project: Project; shown: boolean
 
 /** One of the others, read among the bamboo. */
 function Other({ project, shown, open, back }: { project: Project; shown: boolean; open: () => void; back: (e: MouseEvent) => void }) {
+  const soaked = useSoaked(shown);
   return (
-    <section className="page other" data-scroll data-shown={shown} inert={!shown} aria-labelledby={`${project.id}-title`}>
+    <section className="page other" data-scroll data-shown={soaked} inert={!shown} aria-labelledby={`${project.id}-title`}>
       <div className="story">
         <p className="kind"><a className="plain" href="#more" onClick={back}><ArrowLeft size={16} aria-hidden="true"/> All of them</a><span>{project.category}{project.status && `, ${project.status.toLowerCase()}`}</span></p>
         <h2 id={`${project.id}-title`} tabIndex={-1} data-long={project.title.length > 12}>{project.title}</h2>
@@ -130,7 +143,7 @@ export function Site() {
     };
     (async () => {
       progress.current = .04;
-      const { World } = await import("../island/world");
+      const { World } = await (import.meta.env.MODE === "film" ? import("../film/world") : import("../island/world"));
       await document.fonts.load('600 60px "Cormorant Garamond Variable"').catch(() => {});
       if (signal.aborted) return;
       const world = await World.create(canvas.current!, stops.map(s => s.shore), strips, n => { progress.current = Math.max(progress.current, n); });
@@ -216,7 +229,7 @@ export function Site() {
   }, [gallery, index, read, ready, chosen, visit, last]);
 
   return (
-    <main className="site" data-tone={ready && !ink && !read && here.light ? "light" : "dark"} data-ready={ready} data-opened={opened} data-moving={moving} data-read={read} data-look={ink || read ? "ink" : "colour"} data-failed={failed} data-shore={here.shore}>
+    <main className="site" data-tone={ready && !ink && !read && (state.dusk ?? here.light) ? "light" : "dark"} data-ready={ready} data-opened={opened} data-moving={moving} data-read={read} data-look={ink || read ? "ink" : "colour"} data-failed={failed} data-shore={here.shore}>
       <canvas ref={canvas} aria-hidden="true" onClick={() => driver.current?.gust()}/>
       {failed && <img key={here.shore + (ink || read)} className="still" src={`/stills/${here.shore}${ink || read ? "-ink" : ""}.webp`} alt=""/>}
       <div className="pins" ref={pins} aria-hidden="true">
@@ -240,7 +253,7 @@ export function Site() {
       <section className="page opening" data-scroll data-shown={shown && stop === 0} inert={!shown || stop !== 0} aria-labelledby="home-title">
         <div className="story">
           <h1 id="home-title" tabIndex={-1}>Om Dhande<Seal/></h1>
-          <p className="line">I’m a UCL computer science student and a researcher at Nexus Labs. I build competitive game AI and systems that coordinate teams of coding agents.</p>
+          <p className="line" data-tight={film}>I’m a UCL computer science student and a researcher at Nexus Labs. I build competitive game AI and systems that coordinate teams of coding agents.</p>
           <div className="acts">
             <button type="button" className="primary" onClick={() => { focus.current = true; driver.current?.next(); }}>See my work <ArrowDown size={18} strokeWidth={1.7} aria-hidden="true"/></button>
             <a className="plain" href={`mailto:${email}`}>Get in touch <Mail size={16} strokeWidth={1.7} aria-hidden="true"/></a>

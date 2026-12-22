@@ -67,6 +67,10 @@ has 30 GB of memory, so: one picture at a time, 700 to 1000 px wide, 16 to 32 sa
 `blender` directly. `draw.sh` waits its turn and stops anything that grows past its memory limit.
 Look at every picture you draw before you decide what to do next.
 
+`path` instead of (or before) `still` prints the camera's speed, turn and clearance along its `flight`. Between 25 and
+60 degrees a second at the fastest feels right; under 3 m to the closest thing is a near miss.
+`"$FORGE/sheet.sh" out/sheet.jpg 4 480 out/x/a-*.jpg` puts several pictures on one sheet, to judge a flight at a glance.
+
 ### Keeping it light
 
 A finished stop must fit in 12 GB of graphics memory. Detail comes from **instances**: model a thing

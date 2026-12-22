@@ -1,0 +1,47 @@
+import flight from "./clips/home-beacons.mp4?url";
+import timing from "./clips/home-beacons.json" with { type: "json" };
+import home from "./clips/home.mp4?url";
+import homeStill from "./clips/home.webp?url";
+import beacons from "./clips/beacons.mp4?url";
+import beaconsStill from "./clips/beacons.webp?url";
+
+export type Clip = {
+  src: string;
+  /** Seconds the end of a loop dissolves into its start. The picture is filmed to match over that stretch. */
+  loop?: number;
+  /** Where a loop starts over, if not at the beginning. */
+  from?: number;
+};
+export type Rest = {
+  /** Shown until the clip has loaded. It is the clip's first picture. */
+  still?: string;
+  clip: Clip; words: "light" | "dark"; mist: [r: number, g: number, b: number];
+  /** Which part of the picture to keep when the window is a different shape. */
+  keep: [x: number, y: number];
+  /** Seconds the scene takes to come to life when it is cut to. */
+  perform: number;
+  /** `from` is how far through that a tag appears, and `at` where it points in the picture. */
+  labels: { text: string; note?: string; strong?: boolean; from: number; at: [x: number, y: number] }[];
+};
+export type Flight = {
+  clip: Clip;
+  /** Seconds into the clip when the camera lands, and when the scene it lands in has come to life. */
+  land: number; done: number;
+  /** Seconds into the clip when the resting loop of the stop it reaches shows the very same moment, so one can become the other. */
+  meets?: number;
+  /** Every `step` seconds: the page's place until landing, and the camera (position, turn, lens) to the end. */
+  step: number; page: number[]; view: number[][];
+  /** Where along the way the light goes, as places on the page: still day, and gone. */
+  dusk: [day: number, night: number];
+};
+
+const done = timing.lit[4] + 1, ladder = [["87th", "v48–v50"], ["54th", "v61"], ["68th", "v92"], ["63rd", "v106"], ["41st", "v112"]];
+export const rests: Record<string, Rest> = {
+  home: { still: homeStill, clip: { src: home, loop: 1 }, words: "dark", mist: [.94, .885, .86], keep: [.56, .5], perform: 4, labels: [] },
+  beacons: {
+    still: beaconsStill, clip: { src: beacons, from: .3, loop: .7 }, words: "light", mist: [.17, .05, .065], keep: [.6, .5], perform: 3,
+    labels: ladder.map(([text, note], i) => ({ text, note, strong: i === 4, from: (timing.lit[i] - timing.land) / (done - timing.land), at: timing.pins[i] as [number, number] })),
+  },
+};
+/** Keyed by where they leave from. */
+export const flights: Record<string, Flight> = { home: { clip: { src: flight }, land: timing.land, done, meets: 15.267, step: timing.step, page: timing.page, view: timing.view, dusk: [.44, .58] } };

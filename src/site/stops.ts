@@ -1,3 +1,4 @@
+import { film, filmed } from "../film/on";
 import { projects, type Project } from "../projects";
 import data from "../shores.json" with { type: "json" };
 
@@ -5,15 +6,15 @@ import data from "../shores.json" with { type: "json" };
 const shores = data as Record<string, { name: string; scene?: boolean; dark?: boolean }>;
 
 const taken = new Set<string>();
-export const main: Project[] = projects.slice(0, 6).filter(p => !!p.shore && !!shores[p.shore]?.scene && !taken.has(p.shore) && taken.add(p.shore));
+export const main: Project[] = projects.slice(0, 6).filter(p => !!p.shore && (!film || filmed.includes(p.shore)) && !!shores[p.shore]?.scene && !taken.has(p.shore) && taken.add(p.shore));
 export const others: Project[] = projects.filter(p => !main.includes(p));
 
 export type Stop = { id: string; name: string; shore: string; light: boolean; project?: Project };
 export const stops: Stop[] = [
   { id: "home", name: "Start", shore: "home", light: false },
   ...main.map(p => ({ id: p.id, name: p.title, shore: p.shore!, light: !!shores[p.shore!].dark, project: p })),
-  ...(projects.length ? [{ id: "more", name: "More", shore: "college", light: false }] : []),
-  { id: "about", name: "About", shore: "about", light: false },
+  ...(!film && projects.length ? [{ id: "more", name: "More", shore: "college", light: false }] : []),
+  ...(film ? [] : [{ id: "about", name: "About", shore: "about", light: false }]),
 ];
 export const grove = stops.findIndex(s => s.id === "more");
 /** One strip of paper each. The first is blank, kept for a project that isn't ready yet. */
@@ -23,7 +24,7 @@ export type Spot = { stop: number; pick: Project | null; read: boolean };
 
 /** Every address the site answers to. */
 export function spot(hash: string): Spot {
-  const [id, page] = hash.replace(/^#/, "").split("/"), pick = others.find(p => p.id === id) ?? null;
+  const [id, page] = hash.replace(/^#/, "").split("/"), pick = grove < 0 ? null : others.find(p => p.id === id) ?? null;
   const stop = pick ? grove : id === "work" ? Math.min(1, stops.length - 1) : Math.max(0, stops.findIndex(s => s.id === id));
   return { stop, pick, read: page === "notes" && (stops[stop].id === "about" || !!stops[stop].project?.technical) };
 }
