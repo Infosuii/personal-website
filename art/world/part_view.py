@@ -72,5 +72,14 @@ def finish(region):
                 at, q = cam.matrix_world.translation, Euler((-math.pi / 2, 0, 0)).to_quaternion() @ cam.matrix_world.to_quaternion(); e = 2 * cam.data.lens / cam.data.sensor_width
                 marks["camera"] = [[round(float(v), 5) for v in (at.x, at.z, -at.y, q.x, q.y, q.z, q.w, e, e * 16 / 9, 0, 0, reach)]]
             if marks: json.dump(marks, open(f"{SHOP}/out/{region}/{tag}-{F}.json", "w"))
+    if "--views" in args:                                                      # several looks from one build: "tag|x,y,z|x,y,z|lens|frame;…" (an empty place means the flight's own camera)
+        eye = cam.copy(); eye.data = cam.data.copy(); eye.animation_data_clear(); eye.data.animation_data_clear(); S.collection.objects.link(eye); os.makedirs(f"{SHOP}/out/{region}", exist_ok=True)
+        for v in opt("--views", "").split(";"):
+            tag, a, b, lens, F = (v.split("|") + ["", "", "", ""])[:5]; S.frame_set(int(F or 240)); S.camera = cam
+            if b: a = Vector([float(c) for c in a.split(",")]) if a else cam.matrix_world.translation.copy(); d = Vector([float(c) for c in b.split(",")]) - a; eye.matrix_world = Matrix.Translation(a) @ d.to_track_quat("-Z", "Y").to_matrix().to_4x4(); eye.data.lens = float(lens or 28); S.camera = eye
+            S.render.image_settings.file_format = "JPEG"; S.render.image_settings.quality = 93; S.render.filepath = f"{SHOP}/out/{region}/{tag}.jpg"; door = open(os.environ["GPU_LOCK"]) if "GPU_LOCK" in os.environ else None
+            if door: fcntl.flock(door, fcntl.LOCK_EX)
+            k = time.time(); bpy.ops.render.render(write_still=True); said("drawn", tag, f"{time.time() - k:.0f}s"); door and door.close()
+        S.camera = cam
     if "save" in args:
         os.makedirs(f"{SHOP}/shores", exist_ok=True); S.frame_set(240); json.dump(corners, open(f"{SHOP}/shores/{region}.json", "w"), default=float); bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=f"{SHOP}/shores/{region}.blend", compress=True); said("saved", region)

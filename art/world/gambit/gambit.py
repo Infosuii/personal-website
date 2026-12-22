@@ -11,12 +11,12 @@ INK, VERM, GOLD = "#171923", "#bf2617", "#dfa54b"
 REALMS = ("Ostrava", "Nordhaven", "Valdoria", "Kessaria", "Zarnia")
 DYES = ("#c78a1e", "#e4dcc8", "#a8201a", "#1e2c4c", "#23402f")
 SEATS = np.array([(-3.98, 2.62, 0), (-2.1, 4.22, 0), (.32, 4.75, 0), (2.85, 3.8, 0), (4.45, 1.56, 0)]) + UP * H
-MOUTHS = np.array([(-9.1, 2.4, 8.25), (-5.2, 5.7, 7.55), (-2.12, 6.2, 8.3),
+MOUTHS = np.array([(-7.2, 2.6, 8.25), (-4.6, 5.8, 7.75), (-2.12, 6.2, 8.3),
                    (5.9, 5.4, 8.3), (9.45, 1.7, 7.72)]) + UP * H
 CROWNS = np.array([(-338, 1340, 239), (-40, 895, 253), (81, 240, 286),
                    (253, 314, 272), (1730, 1710, 415)], float)
-SCREENS = (("gambit-0", -6.33, -3.72, 2.08, 5.04), ("gambit-trade", 1.9, 8.1, 3.07, 5.52),
-           ("gambit-wiretap", 6.2, -.55, 2.4, 4.2))
+SCREENS = (("gambit-0", -4.45, -4.9, 2.55, 4.05), ("gambit-trade", 1.9, 8.1, 3.07, 5.52),
+           ("gambit-wiretap", 6.9, -1.2, 2.5, 4.4))
 YAW = (.16, -.32, .09, -.31, -.47)
 DROP = (84., 63., 25., 36., 132.)
 
@@ -47,18 +47,17 @@ build("heights")
 build("silk")
 build("forts")
 build("court")
+old_ = set(S.collection.all_objects)
 build("map")
+for o_ in set(S.collection.all_objects) - old_:
+    if not o_.parent: o_.location += Vector((1.2, 1.2, 0))
 
-# Chairs and banner poles.
-k = Works()
-for c0 in [*SEATS, (0, -4.7, H)]:
-    k.box(np.add(c0, (0, 0, .56)), (1.5, 1.1, .72), INK)
-    k.box(np.add(c0, (0, .45 * np.sign(c0[1]), 1.3)), (1.52, .18, 1.38), VERM)
-for i, p in enumerate(MOUTHS):
-    k.pole((*p[:2], H), p, .1, OLD)
-    k.box(p - 2 * UP, (1.45, .1, 4), DYES[i], kind="cloth")
-    k.path(sag(p, TARGETS[i], DROP[i], 96), .028, GOLD, glow=1.3, r1=.1)
-k.done("Congress")
+build("council")
+
+# Three of the five nations, named where their castles stand.
+TOPS = {2: 98., 3: 74., 1: 70.}
+for i, z in TOPS.items():
+    p = court(i, (-25 if i == 2 else 0, 0, 62 if i == 2 else z)); corners["tag " + REALMS[i]] = [Vector(p)] * 4
 
 build("elders")
 
