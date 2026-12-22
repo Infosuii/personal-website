@@ -20,7 +20,9 @@ from one project to the next, and each place acts out what the project does.
   If a prop doesn't say anything about the project, it goes.
 - **Words come first.** Mist gathers behind the text in every scene. Text meets 4.5:1
   contrast against the picture actually behind it, or 3:1 when large.
-- **Two looks.** Colour, and ink on paper where only red keeps its pigment.
+- **Two looks.** Colour, and ink on paper where only red keeps its pigment. Near things
+  take black ink, far things fade into the paper.
+- **Everything answers the wind.** A gust bends it, then it swings back. Nothing just loops.
 - **Nothing waits.** Load it all up front, then never stutter.
 
 ## Pieces
@@ -41,7 +43,7 @@ from one project to the next, and each place acts out what the project does.
 | DOOMSDAY | Red dusk | An eagle | Five fires for five ladder snapshots, higher ground for a better rank |
 | Claudhino | Blue hour | An ember | A pagoda built by lantern-carrying agents |
 | GAMBIT | Autumn morning | A letter | Five banners, one per leader, that turn to whoever is speaking |
-| Jane Avenue | Starlight | A koi | 2,000 lanterns that set off together and drift apart |
+| Jane Avenue | Sunset into starlight | A koi and its shoal | 2,000 lanterns that set off together and drift apart |
 | Cysense | Rain | A swallow | One rider finds the road blocked and the lanterns send the next one round |
 | More | Green shade | A strip of paper | Every other project, written on paper in a bamboo grove |
 | About | Pink dawn | A paper crane | The far shore |

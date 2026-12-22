@@ -171,7 +171,7 @@ export function streams(count: number) {
         p.xz+=side*(sin(w)*1.3+sin(w*.43+2.)*2.1);
         p.y+=sin(w*.8+1.)*.5+.4*sin(w*1.7);
         // A few strokes turn a loop on the way.
-        if(seed.w>.62){
+        if(seed.w>.93){
           float m=(d-(seed.x*12.-3.))*.42,k=exp(-m*m*.32),a=m*2.35;
           p.y+=k*(1.-cos(a))*1.05;
           p.xz-=dir*k*sin(a)*1.5;
@@ -193,10 +193,10 @@ export function streams(count: number) {
         vec3 along=normalize(q-p),eye=normalize(cameraPosition-p);
         vec3 across=normalize(cross(along,eye));
         float dist=distance(p,cameraPosition);
-        float w=sin(PI*pow(s,.6))*(.011+.016*seed.z)*(1.+dist*.035);
+        float w=sin(PI*pow(s,.6))*(.008+.012*seed.z)*(1.+dist*.03);
         p+=across*position.y*w;
         vWorld=p;
-        vA=on*pow(sat(sin(PI*s)),1.3)*smoothstep(0.,.18,life)*(1.-smoothstep(.75,1.,life))*.15*uShow*smoothstep(4.,10.,dist)*(1.-smoothstep(34.,60.,dist));
+        vA=on*pow(sat(sin(PI*s)),1.3)*smoothstep(0.,.18,life)*(1.-smoothstep(.75,1.,life))*.1*uShow*smoothstep(5.,14.,dist)*(1.-smoothstep(34.,60.,dist));
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
     fragmentShader: `

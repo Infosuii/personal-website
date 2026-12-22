@@ -8,6 +8,7 @@ import type { Guide } from "./guide";
 const rig = /* glsl */`
 uniform vec4 uWing; // shoulder beat, wrist beat, sweep, flex of the long feathers
 uniform vec4 uTail; // pitch, twist, spread, neck
+uniform float uBroad; // how far a small wing opens and tips its back towards whoever follows
 mat2 turn(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
 void pose(inout vec3 p,inout vec3 n){
   float s=p.x<0.?-1.:1.,x=abs(p.x);
@@ -20,6 +21,9 @@ void pose(inout vec3 p,inout vec3 n){
   p.x=x;n.x*=s;
   float arm=smoothstep(.06,.24,x),hand=smoothstep(.48,.76,x),tip=smoothstep(.78,1.4,x);
   p.y+=uWing.w*tip*tip*.34;
+  p.z=.12+(p.z-.12)*(1.+.5*uBroad*arm);
+  p.y+=(p.z-.1)*.42*uBroad*arm;
+  n.z-=.42*uBroad*arm*n.y;
   vec3 w=vec3(.62,.1,.27);
   mat2 fold=turn(uWing.z*hand);
   p-=w;p.xz=fold*p.xz;n.xz=fold*n.xz;
@@ -50,7 +54,7 @@ void main(){
 
 const fragment = /* glsl */`
 ${common}${shadowed}${lamps}
-uniform float uDark;
+uniform float uDark,uGild;
 varying vec3 vN,vWorld;
 varying vec4 vTone;
 varying float vOut;
@@ -73,15 +77,15 @@ void main(){
   // Keep a dark shoulder in the glare and a pale feather edge over the maple.
   float edge=smoothstep(.82,1.26,vOut);
   col=mix(col,min(col,vec3(.24,.14,.065)),pow(toward,6.)*(1.-edge)*.82);
-  col+=vec3(.64,.43,.17)*edge*mix(.85,.28,toward);
+  col+=vec3(.64,.43,.17)*edge*uGild*mix(.85,.28,toward);
   gl_FragColor=vec4(mix(col,air(col,vWorld),.6),1.);
 }`;
 
 const strands = 2, links = 24;
 
 /** Any bird built on the same hinges. */
-export function bird(geometry: T.BufferGeometry, { size = 1, beats = 1, gold = 1, trail = 1 } = {}) {
-  const uniforms = { ...shared, uWing: { value: new T.Vector4() }, uTail: { value: new T.Vector4() }, uDark: { value: 0 } };
+export function bird(geometry: T.BufferGeometry, { size = 1, beats = 1, gold = 1, trail = 1, broad = 0 } = {}) {
+  const uniforms = { ...shared, uWing: { value: new T.Vector4() }, uTail: { value: new T.Vector4() }, uDark: { value: 0 }, uBroad: { value: broad }, uGild: { value: broad ? .16 : 1 } };
   const lamp: Lamp = { at: new T.Vector3(), color: new T.Color("#ffac5e"), reach: 8, power: 0, flicker: 0 };
   const mesh = new T.Mesh(geometry, new T.ShaderMaterial({ uniforms, vertexShader: vertex, fragmentShader: fragment, side: T.DoubleSide }));
   const low = new T.Mesh(geometry, new T.ShaderMaterial({ uniforms, vertexShader: vertex, fragmentShader: "void main(){gl_FragColor=vec4(1.);}", side: T.DoubleSide }));

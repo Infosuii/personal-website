@@ -13,6 +13,7 @@ export class Journey implements Driver {
   private goal: number;
   private readonly pace = new Spring();
   private flown = 0;
+  private readonly beat = { time: 0, frames: 0 };
   private readonly stage: number[];
   private frame = 0;
   private last = 0;
@@ -109,6 +110,7 @@ export class Journey implements Driver {
 
   private arrive() {
     this.pace.set(0);
+    this.beat.time = this.beat.frames = 0;
     this.wheel.lock = performance.now() + 420;
     this.set({ stop: this.goal, moving: false });
   }
@@ -144,9 +146,15 @@ export class Journey implements Driver {
     if (this.goal !== this.page) {
       const k = Math.floor(Math.min(this.page, this.goal) + 1e-6), dir = Math.sign(this.goal - this.page), before = this.page;
       this.flown += dt;
+      this.beat.time += dt; this.beat.frames++;
       this.pace.step(dir, launch, dt);
       this.page = clamp(this.page + this.pace.x * dt / this.world.seconds(k), k, k + 1);
-      if (this.pace.x * dir > 0 && (this.goal - before) * (this.goal - this.page) <= 0) { this.page = this.goal; this.arrive(); }
+      if (this.pace.x * dir > 0 && (this.goal - before) * (this.goal - this.page) <= 0) {
+        this.page = this.goal;
+        // Only judged over a whole flight, and only changed once it has landed.
+        if (this.beat.frames > 90 && this.beat.time / this.beat.frames > .0215) this.world.ease();
+        this.arrive();
+      }
     }
     for (let i = 0; i < this.count; i++) {
       const away = Math.abs(this.page - i), act = this.world.act(i);

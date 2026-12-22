@@ -1,47 +1,46 @@
 import * as T from "three";
 import { common, lamps, shadowed } from "./glsl";
+import { weave } from "./cloth";
 import { shared } from "./globals";
+import { Spring } from "./guide";
 
 export type Banner = { at: T.Matrix4; dye: string; mark: number };
 
 /** Nobori: tall cloth on a pole, held along the top. Each one catches the gusts as they cross the field. */
-export function banners(list: Banner[], size: [width: number, height: number], torn = 0) {
+export function banners(list: Banner[], size: [width: number, height: number], { torn = 0, swings = false } = {}) {
   const [w, h] = size, n = list.length;
-  const sheet = new T.PlaneGeometry(1, 1, 12, 28).translate(.5, -.5, 0);
+  const net = weave(list.map(b => b.at), w, h);
+  const sheet = new T.PlaneGeometry(1, 1, (net.across - 1) * 2, (net.down - 1) * 2).translate(.5, -.5, 0);
   const pole = new T.CylinderGeometry(.026, .036, h * 1.13, 7).translate(0, h * .565, 0);
   const arm = new T.CylinderGeometry(.019, .019, w + .12, 6).rotateZ(Math.PI / 2).translate(w * .5, h * 1.08, 0);
-  const uniforms = { ...shared, uSize: { value: new T.Vector3(w, h, torn) } };
+  const uniforms = { ...shared, uSize: { value: new T.Vector3(w, h, torn) }, uNet: { value: net.texture } };
   const vertex = `
     ${common}
     uniform vec3 uSize;
+    uniform sampler2D uNet;
     attribute vec4 dye;
     varying vec2 vUv;
     varying vec3 vN,vWorld;
     varying vec4 vDye;
-    vec3 clothPoint(vec2 q,float phase,vec2 wind,float pressure){
-      // Sewn to the pole and crossbar. The free corner catches up last.
-      float x=q.x,y=q.y,slack=x*(2.-x)*smoothstep(0.,.24,y)*(.47+.53*y);
-      float fold=x*4.5*wind.x+y*5.4-phase;
-      float ripple=.115*sin(fold)+.044*sin(x*8.1*wind.x+y*9.6-1.52*phase);
-      float bow=slack*(wind.y*pressure*.34+ripple*(.38+pressure));
-      float takeup=slack*(.032+.061*pressure*(1.-wind.x))+.24*bow*bow;
-      return vec3((x-takeup)*uSize.x,-y*uSize.y+uSize.x*(.095*bow*bow+.026*slack*sin(fold)),bow*uSize.x);
-    }
+    vec3 knot(int x,int y){return texelFetch(uNet,ivec2(clamp(x,0,${net.across - 1}),clamp(y,0,${net.down - 1})+gl_InstanceID*${net.down}),0).xyz;}
+    // A smooth sheet through the knots of the net, with its slope each way.
+    vec4 weigh(float t){float s=t*t,c=s*t;return vec4(-c+2.*s-t,3.*c-5.*s+2.,-3.*c+4.*s+t,c-s)*.5;}
+    vec4 slope(float t){float s=t*t;return vec4(-3.*s+4.*t-1.,9.*s-10.*t,-9.*s+8.*t+1.,3.*s-2.*t)*.5;}
     void main(){
-      mat4 m=modelMatrix*instanceMatrix;
-      vec2 wind=vec2(dot(normalize(m[0].xz),uWind.xy),dot(normalize(m[2].xz),uWind.xy));
-      float pressure=min(1.3,windAt(m[3].xz).x);
-      // uWind.w is accumulated travel, not elapsed time times the latest gust.
-      float phase=uTime*2.15+uWind.w*.37-dot(m[3].xz,vec2(.7,.9));
-      vec2 q=vec2(position.x,-position.y);
-      vec3 p=clothPoint(q,phase,wind,pressure);
-      vec3 a=clothPoint(q+vec2(.01,0.),phase,wind,pressure)-p,b=clothPoint(q+vec2(0.,.01),phase,wind,pressure)-p;
-      p.y+=uSize.y*1.08;
-      vec4 world=m*vec4(p,1.);
-      vWorld=world.xyz;vN=normalize(mat3(m)*cross(b,a));vUv=q;vDye=dye;
-      gl_Position=projectionMatrix*viewMatrix*world;
+      vec2 q=vec2(position.x,-position.y),g=q*vec2(${net.across - 1}.,${net.down - 1}.);
+      ivec2 k=ivec2(min(floor(g),vec2(${net.across - 2}.,${net.down - 2}.)));
+      vec2 f=g-vec2(k);
+      vec4 wx=weigh(f.x),wy=weigh(f.y),sx=slope(f.x),sy=slope(f.y);
+      vec3 p=vec3(0.),a=vec3(0.),b=vec3(0.);
+      for(int j=0;j<4;j++){
+        vec3 r=vec3(0.),d=vec3(0.);
+        for(int i=0;i<4;i++){vec3 c=knot(k.x+i-1,k.y+j-1);r+=c*wx[i];d+=c*sx[i];}
+        p+=r*wy[j];a+=d*wy[j];b+=r*sy[j];
+      }
+      vWorld=p;vN=normalize(cross(b,a));vUv=q;vDye=dye;
+      gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
     }`;
-  const weave = `
+  const ragged = `
       uniform vec3 uSize;
       varying vec2 vUv;
       varying vec4 vDye;
@@ -55,7 +54,7 @@ export function banners(list: Banner[], size: [width: number, height: number], t
       }`;
   const cloth = new T.ShaderMaterial({
     uniforms, side: T.DoubleSide, vertexShader: vertex, fragmentShader: `
-      ${common}${shadowed}${lamps}${weave}
+      ${common}${shadowed}${lamps}${ragged}
       varying vec3 vN,vWorld;
       float printEdge(float d){
         float aa=max(.004,.55*fwidth(d));
@@ -85,7 +84,7 @@ export function banners(list: Banner[], size: [width: number, height: number], t
         vec3 c=dye*(sun+fill+lampLight(vWorld,n));
         gl_FragColor=vec4(air(c,vWorld),1.);
       }` });
-  const flat = `${common}${weave}void main(){weave();gl_FragColor=vec4(1.);}`;
+  const flat = `${common}${ragged}void main(){weave();gl_FragColor=vec4(1.);}`;
   const stick = new T.ShaderMaterial({
     uniforms, vertexShader: `${common}varying vec3 vWorld,vN;void main(){vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vWorld=w.xyz;vN=normalize(mat3(instanceMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*w;}`,
     fragmentShader: `${common}${lamps}varying vec3 vWorld,vN;void main(){vec3 c=vec3(.05,.036,.026)*(uSunColor*sat(dot(vN,uSunDir)*.8+.2)+uSkyAmb*.8+lampLight(vWorld,vN));gl_FragColor=vec4(air(c,vWorld),1.);}` });
@@ -102,5 +101,23 @@ export function banners(list: Banner[], size: [width: number, height: number], t
   group.add(make(sheet, cloth), make(pole, stick), make(arm, stick));
   shade.add(make(sheet, new T.ShaderMaterial({ uniforms, side: T.DoubleSide, vertexShader: vertex, fragmentShader: flat })));
   const all = [...group.children, ...shade.children] as T.InstancedMesh[];
-  return { group, shade, uniforms, set(i: number, at: T.Matrix4) { for (const m of all) { m.setMatrixAt(i, at); m.instanceMatrix.needsUpdate = true; } } };
+  const swivel = list.map(b => new Spring(trail(b.at))), turned = new T.Matrix4(), spun = new T.Matrix4();
+  const set = (i: number, at: T.Matrix4) => { net.move(i, at); for (const m of all) { m.setMatrixAt(i, at); m.instanceMatrix.needsUpdate = true; } };
+  return {
+    group, shade, uniforms, dispose: net.dispose, set,
+    update(dt: number, time: number) {
+      // Left alone, each arm swings round its pole until the cloth streams downwind.
+      if (swings) list.forEach((b, i) => {
+        const a = swivel[i].turn(trail(b.at) + .16 * Math.sin(time * .7 + i * 2.1), .9 + .5 * shared.uWind.value.z, dt);
+        set(i, turned.copy(b.at).multiply(spun.makeRotationY(a)));
+      });
+      net.update(dt, time);
+    },
+  };
+}
+
+/** How far to turn a pole's arm for its cloth to trail downwind. */
+export function trail(at: T.Matrix4) {
+  const e = at.elements, w = shared.uWind.value;
+  return Math.atan2(-(e[8] * w.x + e[10] * w.y), e[0] * w.x + e[2] * w.y);
 }

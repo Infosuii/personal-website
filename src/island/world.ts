@@ -1,4 +1,5 @@
 import * as T from "three";
+import { breeze } from "./breeze";
 import { airborne, drift, geese, streams } from "./drift";
 import { crane, ember, fish, letter } from "./actors";
 import { bird } from "./eagle";
@@ -11,7 +12,8 @@ import { Land } from "./land";
 import { layout } from "./layout";
 import { Guide, type Circle } from "./guide";
 import { aim, framing, place } from "./lens";
-import { apply, blank, blend, inkHour, parse } from "./palette";
+import { apply, blank, blend, inkHour, nightfall, parse } from "./palette";
+import { hours as named } from "./places/hours";
 import { Site, type Lamp, type Place } from "./places";
 import { places } from "./places/index";
 import { grade, post } from "./post";
@@ -59,6 +61,7 @@ export class World {
   private readonly sun: ReturnType<typeof shade>;
   private readonly air: ReturnType<typeof drift>;
   private readonly wind = streams(26);
+  private readonly sway: ReturnType<typeof breeze>;
   private readonly birds = geese();
   private readonly plan: ReturnType<typeof layout>;
   private readonly sheets: Assets;
@@ -69,6 +72,8 @@ export class World {
   private actors: Record<string, Actor> = {};
   private readonly hours: ReturnType<typeof parse>[] = [];
   private readonly washes: ReturnType<typeof parse>[] = [];
+  /** The hour some flights pass through on their way to the next. */
+  private readonly between: (ReturnType<typeof parse> | undefined)[] = [];
   private readonly light = blank();
   private readonly lens = framing();
   private readonly frustum = new T.Frustum();
@@ -104,10 +109,10 @@ export class World {
 
   private async cast() {
     const [hawk, dart, carp, paper] = await Promise.all(["eagle", "swallow", "koi", "origami"].map(loadModel));
-    await this.sheets.leaves.need("cedar");
-    this.scene.add(woodland(this.land, this.sheets.leaves.texture));
+    await Promise.all((["cedar", "maple"] as const).map(kind => this.sheets.leaves.need(kind)));
+    this.scene.add(woodland(this.land, this.sheets.leaves.texture, this.guides.flatMap(g => [...g.trace(4), ...g.trace(4, 1)]), this.plan.seats.map(s => s.world(0, -10))));
     this.actors = {
-      eagle: bird(hawk), swallow: bird(dart, { size: .8, beats: 1.9, gold: .5, trail: .35 }), ember: ember(), letter: letter(), slip: letter(.6), crane: crane(paper), koi: fish(carp, this.sea.uniforms.uRings),
+      eagle: bird(hawk), swallow: bird(dart, { size: .8, beats: 1.9, gold: .5, trail: .35, broad: 1 }), ember: ember(), letter: letter(), slip: letter(.6), crane: crane(paper), koi: fish(carp, this.sea.uniforms.uRings),
     };
     for (const a of Object.values(this.actors)) { this.scene.add(...a.meshes); if (a.shade.length) this.sun.casters.add(...a.shade); }
   }
@@ -118,7 +123,7 @@ export class World {
     const gl = this.renderer.getContext(), pixel = new Uint8Array(4), frame = () => new Promise(requestAnimationFrame);
     const last = this.stops.length - 1, spots: number[] = [];
     // Software rendering shows stills, so there is nothing to rehearse beyond the first picture.
-    for (let k = 0; k <= (this.software ? 0 : last); k++) { spots.push(k); if (k < last && !this.software) spots.push(k + .3, k + .55, k + .8); }
+    for (let k = 0; k <= (this.software ? 0 : last); k++) { spots.push(k); if (k < last && !this.software) spots.push(k + .3, k + .5, k + .65, k + .82); }
     const draw = (page: number, ink = false) => {
       this.render({ dt: 1 / 60, page, goal: page % 1 ? Math.ceil(page) : page, stage: this.stops.map(() => .9), still: false, veil: .5, ink, read: false });
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
@@ -172,6 +177,7 @@ export class World {
       bits: new Sheets(this.renderer, "bits", bitKinds, 256, 64),
     };
     this.land = new Land(this.renderer);
+    this.sway = breeze(this.renderer);
     this.plan = layout(stops, this.names);
     this.land.bake(this.plan.stamps, this.plan.biomes, this.plan.bare);
     this.far = ranges(this.renderer);
@@ -183,6 +189,8 @@ export class World {
     stops.forEach((p, i) => {
       this.hours.push(parse(p.hour, this.plan.seats[i].heading));
       this.washes.push(parse(inkHour(p.hour), this.plan.seats[i].heading));
+      const mid = i < stops.length - 1 ? this.flight(i).through : undefined;
+      this.between.push(mid && parse(named[mid.hour as keyof typeof named], this.plan.seats[i + 1].heading + mid.turn * Math.PI / 180));
     });
     this.scene.add(this.ground.group, this.far.mesh, this.field.group, this.sea.mesh, sky(), this.air.mesh, this.wind.mesh, this.birds.mesh);
     for (let k = 0; k < stops.length - 1; k++) {
@@ -197,6 +205,13 @@ export class World {
       this.guides.push(new Guide(route, [this.plan.seats[k], this.plan.seats[k + 1]], this.land, wings ? [rest(k), rest(k + 1)] : [], this.rest(k), this.rest(k + 1)));
       this.guides[k].reset(0, this.time);
     }
+  }
+
+  /** One step less detail, for a machine that turned out busier than it was behind the loading screen. */
+  ease() {
+    if (this.software || this.quality <= 0) return;
+    this.setQuality(Math.max(0, this.quality - .25));
+    this.resize(this.width, this.height, devicePixelRatio);
   }
 
   /** True while one look is still spreading over another. */
@@ -220,6 +235,7 @@ export class World {
     const jobs: Promise<unknown>[] = place.models.map(async name => { kit[name] = await loadModel(name); });
     if (place.stems) jobs.push(this.sheets.stems.need(place.stems));
     jobs.push(...place.species.map(s => this.sheets.leaves.need(s)));
+    jobs.push(...(place.litter ?? []).map(kind => this.sheets.bits.need(kind)));
     const { kind } = place.drift;
     if (kind in airborne && airborne[kind] < bitKinds.length) jobs.push(this.sheets.bits.need(kind as typeof bitKinds[number]));
     let done = 0;
@@ -291,6 +307,7 @@ export class World {
   }
   /** Jump straight to a stop: guides go back to circling. */
   cut(k: number) {
+    this.sway.settle();
     this.guides.forEach((g, i) => g.reset(i < k ? 1 : 0, this.time));
     Object.values(this.actors).forEach(a => a.cut());
   }
@@ -310,7 +327,10 @@ export class World {
     grade.uInk.value = ink ? 1 : 0;
     const wash = grade.uTurn.value;
     if (wash.z < 1) wash.z = view.still ? 1 : Math.min(1, wash.z + view.dt / (wash.w ? .78 : 1.22));
-    blend(this.light, hours[k], hours[next], turn);
+    const mid = this.between[k], span = this.flight(k)?.through?.span;
+    if (!mid || !span || ink) blend(this.light, hours[k], hours[next], turn);
+    else if (t < span[2]) blend(this.light, hours[k], mid, smooth(span[0], span[1], t));
+    else nightfall(this.light, mid, hours[next], clamp((t - span[2]) / (span[3] - span[2])));
     const breeze = apply(this.light, time * .0035), gloom = (i: number) => this.stops[i].hour.ink === "light" ? 1 : 0;
     // Away from its resting shot a dark place is seen without its sun, so open the lens a little.
     const dark = ink ? 0 : mix(gloom(k), gloom(next), turn);
@@ -394,8 +414,10 @@ export class World {
     touch[5].set(camera.position.x, camera.position.z, 1.7, .55 + .35 * rush);
     // Wings press the grass flat where they pass low.
     const near = this.guides[t > 1e-5 || going > 0 ? k : k - 1];
-    if (near) touch[4].set(near.at.x, near.at.z, 2.6, clamp(1.25 - (near.at.y - this.land.at(near.at.x, near.at.z) - 1.4) / 2.6) * clamp(near.lead * 2) * .9);
-    else touch[4].w = 0;
+    const press = near ? clamp(1.25 - (near.at.y - this.land.at(near.at.x, near.at.z) - 1.4) / 2.6) * clamp(near.lead * 2) * .9 : 0, far = !near || Math.hypot(touch[4].x - near.at.x, touch[4].y - near.at.z) > 4;
+    // Another guide taking over lets the old patch stand up before a new one goes down.
+    touch[4].w = mix(touch[4].w, far && touch[4].w > .02 ? 0 : press, approach(far ? 9 : 6, dt));
+    if (near && (!far || touch[4].w <= .02)) { touch[4].x = near.at.x; touch[4].y = near.at.z; touch[4].z = 2.6; }
 
     // Places
     const lamps: Lamp[] = [];
@@ -408,6 +430,7 @@ export class World {
       site.ticks.forEach(fn => fn(beat));
       lamps.push(...site.lamps);
     });
+    this.sway.update(f[0], f[2], dt);
     for (const a of Object.values(this.actors)) if (a.lamp && a.meshes[0].visible && a.lamp.power > .01) lamps.push(a.lamp);
     const score = (x: Lamp) => x.power * x.reach / (8 + x.at.distanceTo(camera.position));
     lamps.sort((a, b) => score(b) - score(a));
@@ -471,7 +494,7 @@ export class World {
     this.sites.forEach(s => s.dispose());
     Object.values(this.sheets).forEach(s => s.dispose());
     this.scene.traverse(o => { const m = o as T.Mesh; if (m.isMesh) { m.geometry.dispose(); ([] as T.Material[]).concat(m.material).forEach(x => x.dispose()); } });
-    this.land.dispose(); this.far.dispose(); this.sea.dispose(); this.sun.dispose(); this.effects.dispose();
+    this.sway.dispose(); this.land.dispose(); this.far.dispose(); this.sea.dispose(); this.sun.dispose(); this.effects.dispose();
     this.renderer.dispose();
   }
 }

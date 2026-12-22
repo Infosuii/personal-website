@@ -74,9 +74,12 @@ void main(){
   // Neighbours share a lean. That is what makes a field read as tufts.
   float turn=mix(h.y,clump.w,.55)*6.2832+(h.x-.5)*1.7;
   vec2 face=vec2(cos(turn),sin(turn));
-  vec2 wind=windAt(p);
-  float bob=sin(uTime*(2.1+h.z*1.6)+h.y*40.+dot(p,vec2(.6,.4)))*(.035+.05*wind.x);
-  vec2 lean=face*(.13+.3*h.y)+uWind.xy*(wind.x*.56+bob)+face.yx*vec2(-1.,1.)*bob*.6;
+  // The field remembers: blades overshoot as a gust lets go, and stiff ones follow less far.
+  vec4 sway=textureLod(uSway,p/uSwayBox.w,0.);
+  float blown=length(sway.xy);
+  vec2 wind=vec2(blown,smoothstep(.3,1.25,blown)*1.1+.05*length(sway.zw));
+  float quiver=sin(uTime*(7.+h.z*5.)+h.y*40.)*(.012+.03*blown*blown);
+  vec2 lean=face*(.13+.3*h.y)+sway.xy*(.5+.2*h.x)+face.yx*vec2(-1.,1.)*quiver;
   vec3 touch=parted(p);
   lean+=touch.xy*1.5;
   lean*=inversesqrt(1.+dot(lean,lean)*1.08);
@@ -150,10 +153,12 @@ void main(){
   if(keep<.02||size<.05){gl_Position=vec4(2.,2.,2.,1.);return;}
   float ht=size*(.76+.42*h.x)*mix(.62,1.,keep);
   // A flower head trails a passing blade, bending less than a feathery plume.
-  vec2 wind=windAt(p-uWind.xy*(.32+flower*.48+.33*h.z));
-  float sway=sin(uTime*(1.5+h.z)+h.x*30.)*(.021+.035*wind.x);
-  float turn=h.y*6.2832;
-  vec2 lean=vec2(cos(turn),sin(turn))*.13+uWind.xy*(wind.x*mix(.68,.45,flower)+sway);
+  // A heavy head swings slower than the grass under it, so mix in the slower spring.
+  vec4 sway=mix(textureLod(uSway,p/uSwayBox.w,0.),textureLod(uSwayHeavy,p/uSwayBox.w,0.),.3+.5*h.z);
+  float blown=length(sway.xy);
+  vec2 wind=vec2(blown,smoothstep(.3,1.25,blown));
+  float turn=h.y*6.2832,nod=sin(uTime*(2.6+1.7*h.z)+h.x*30.)*(.012+.03*blown);
+  vec2 lean=vec2(cos(turn),sin(turn))*.13+sway.xy*mix(.68,.47,flower)+vec2(-sway.y,sway.x)*nod;
   vec3 touch=parted(p);
   lean+=touch.xy*1.35;
   lean*=inversesqrt(1.+dot(lean,lean)*1.18);

@@ -47,6 +47,10 @@ npm run projects -- help
 - `src/site/` is the page: the words, search, keyboard and scrolling.
 - `src/island/` is the world. `land.ts` raises the island on the graphics card,
   `grass.ts` grows it, `places/` dresses each stop and `guide.ts` plans the flights.
+- `breeze.ts` turns gusts into springs on the graphics card. Grass, flowers, branches and
+  lanterns lean from it and swing back, and `cloth.ts` hangs the banners as real cloth.
+- `ink.ts` paints the Ink look in a few passes: it finds which way each form runs, lays
+  strokes along it, then adds washes, brush line and paper.
 - Each flight is worked out in advance as one smooth line, with a different one for the
   way back. A test measures them and fails if the camera jolts, loses its guide or
   barely moves.

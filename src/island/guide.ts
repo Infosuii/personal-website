@@ -28,6 +28,8 @@ export type Route = {
   seconds: number;
   /** When the light and the air change over, as a share of the flight. */
   dusk: [from: number, to: number];
+  /** Another hour on the way: it comes in over the first two shares and gives way over the last two. `turn` is where its sun looks from, in degrees off the next place. */
+  through?: { hour: string; turn: number; span: [number, number, number, number] };
   /** Lowest the camera may skim over whatever is growing. */
   floor?: number;
   /** How far the view turns with the line: 1 looks straight down it, less keeps an eye on where it's going. */
@@ -290,8 +292,8 @@ export class Guide {
   }
 
   /** Where the guide goes on the way there, for a stream to follow. */
-  trace(step: number) {
-    const { lane } = this.legs[0], p = new T.Vector3();
+  trace(step: number, way = 0) {
+    const { lane } = this.legs[way], p = new T.Vector3();
     return Array.from({ length: Math.ceil(lane.total / step) + 1 }, (_, i): [number, number] => { lane.at(Math.min(lane.total, i * step), p); return [p.x, p.z]; });
   }
   get outward() { return !this.leg; }

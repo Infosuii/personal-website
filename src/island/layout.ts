@@ -44,7 +44,7 @@ export function layout(places: Place[], names: string[]) {
         if (run - laid < 4.5) return;
         laid = run;
         const w = Math.min(1, run / 46);
-        stamps.push({ kind: "level", x, z, radius: 7.5 + 17 * w * w * (3 - 2 * w) + 1.5 * Math.sin(run * .3), height: -1.5, soft: .62 + .16 * w, rough: 1.4 });
+        stamps.push({ kind: "level", x, z, radius: 10.5 + 14 * w * w * (3 - 2 * w) + 1.5 * Math.sin(run * .3), height: -1.6, soft: .86 - .06 * w, rough: 1.4 });
       });
     }
     for (const s of place.stamps ?? []) {

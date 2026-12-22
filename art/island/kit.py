@@ -754,8 +754,8 @@ def swallow(k):
             x0, z0 = .07 + .7 * t, .14 + .1 * math.sin(t * 2.6)
             l, a = .3 + .52 * t ** 1.5, .25 + 1.12 * t
             path = [(s * (x0 + math.sin(a) * l * q), z0 - .02 - math.cos(a) * l * q - .06 * q * q) for q in np.linspace(0, 1, 7)]
-            blade(path, [.062 * (1 - q ** 3 * .92) for q in np.linspace(0, 1, 7)], sheen * .8, blue * .55, .03 - .003 * i)
-        blade([(s * x, z) for x, z in ((.05, .15), (.3, .2), (.55, .24), (.8, .2), (1.0, .08))], [.05, .045, .038, .03, .012], sheen, blue, .045)
+            blade(path, [(.1 - .03 * t) * (1 - q ** 3 * .9) for q in np.linspace(0, 1, 7)], sheen * .8, blue * .55, .03 - .003 * i)
+        blade([(s * x, z) for x, z in ((.05, .15), (.3, .2), (.55, .24), (.8, .2), (1.0, .08))], [.075, .068, .056, .042, .014], sheen, blue, .045)
         # Streamers.
         blade([(s * .03, -.28), (s * .07, -.5), (s * .12, -.75), (s * .17, -1.02)], [.045, .04, .018, .004], blue, blue * .6, .01)
     for q in (-.5, .5):

@@ -1,5 +1,5 @@
 import * as T from "three";
-import { mix, shared } from "./globals";
+import { mix, shared, smooth } from "./globals";
 import { skyUniforms } from "./sky";
 import { grade } from "./post";
 
@@ -66,6 +66,18 @@ export function blend(out: Light, a: Light, b: Light, t: number) {
   turn -= Math.round(turn / (Math.PI * 2)) * Math.PI * 2;
   const e = mix(ea, eb, t), az = aa + turn * t;
   out.sun.set(Math.sin(az) * Math.cos(e), Math.sin(e), Math.cos(az) * Math.cos(e));
+}
+
+/** Sunset into moonlight. One sinks and fades before the other brightens, so the sun never climbs back up as a moon. */
+export function nightfall(out: Light, a: Light, b: Light, t: number) {
+  const ea = Math.asin(a.sun.y), eb = Math.asin(b.sun.y), low = 2.2 * Math.PI / 180, down = smooth(0, .42, t), up = smooth(.5, .92, t);
+  blend(out, a, b, smooth(.06, .82, t));
+  const aa = Math.atan2(a.sun.x, a.sun.z), turn = Math.atan2(b.sun.x, b.sun.z) - aa, az = aa + Math.atan2(Math.sin(turn), Math.cos(turn)) * smooth(.3, .66, t);
+  const e = t < .5 ? mix(ea, low, down) : mix(low, eb, up);
+  out.sun.set(Math.sin(az) * Math.cos(e), Math.sin(e), Math.cos(az) * Math.cos(e));
+  const light = 1 - .86 * smooth(.16, .44, t) * (1 - smooth(.58, .95, t)), disc = 1 - smooth(.24, .42, t) * (1 - smooth(.86, 1, t));
+  for (let i = 0; i < 3; i++) out.v[i] *= light;
+  out.v[41] *= disc; out.v[42] *= disc;
 }
 
 export function apply({ v, sun }: Light, drift: number) {

@@ -1,8 +1,9 @@
 import * as T from "three";
 import { approach, clamp, smooth } from "../globals";
-import { lanterns } from "../lanterns";
+import { halos, lanterns } from "../lanterns";
 import type { Place } from "../places";
 import { plainKit, road, way } from "../road";
+import { tufts } from "../tufts";
 import { hours } from "./hours";
 
 const main = way([[-3.4, 14], [-.6, 4], [2.4, -7], [5, -19], [7.6, -34], [8.6, -50], [7, -70], [3, -92]]);
@@ -16,9 +17,9 @@ const spots = (w: typeof main, n: number, from: number, to: number, side: number
 const along = spots(main, 11, .165, .7, 2.7), round = spots(detour, 7, .16, .92, 2.4);
 
 export const riders: Place = {
-  models: ["cyclist", "fallen", "lantern", "torii", "rock0", "rock1", "rock2", "rock3", "rock4"], species: ["cedar"],
+  models: ["cyclist", "fallen", "lantern", "jizo", "torii", "rock0", "rock1", "rock2", "rock3", "rock4"], species: ["cedar", "fern"],
   view: "sea", hour: hours.rain, reach: 62, biomeAt: [4, -20],
-  biome: { tip: ["#5f8a5a", "#3f6a4c"], root: "#122018", soil: ["#1c1b17", "#322d25"], height: .56, density: .9, flora: { kind: 0, size: 0, density: 0 } },
+  biome: { tip: ["#5d8f4c", "#33603f"], root: "#0f1e14", soil: ["#141a10", "#28301a"], height: .3, density: .95, flora: { kind: 0, size: 0, density: 0 } },
   stamps: [
     { kind: "level", x: 0, z: 2, radius: 30, height: 6, soft: .8 }, { kind: "level", x: 9, z: -32, radius: 40, height: 6.6, soft: .7, rough: 2 },
     { kind: "add", x: -26, z: -40, radius: 28, height: 7, rough: 6 }, { kind: "add", x: 42, z: -44, radius: 28, height: 8, rough: 6 },
@@ -41,19 +42,35 @@ export const riders: Place = {
       const x = 6 + (site.rand() - .5) * 92, z = 6 - site.rand() * 96;
       if (clear(x, z, 5.6) && Math.hypot(x + 3.6, z - 8.5) > 12 && z < -14 && !(z > -34 && x > -2 && x < 22) && trees.every(o => Math.hypot(o.x - x, o.z - z) > 4.2)) trees.push({ x, z, scale: .9 + site.rand() * .55 });
     }
+    // The old ones, close enough to lose their tops.
+    trees.push({ x: -12.4, z: -15.8, scale: 1.75 }, { x: -18.5, z: -13.5, scale: 1.6 }, { x: -5.4, z: -15.5, scale: 1.5 }, { x: 15.2, z: -8.4, scale: 1.7 }, { x: 22, z: -14, scale: 1.45 }, { x: -22, z: -19, scale: 1.6 });
     site.trees("cedar", trees, { seed: 71, detail: .8, light: "#5c7f5e", dark: "#0f201c" });
     site.trees("cedar", [
       { x: 60, z: -33, scale: .72 }, { x: 65, z: -36, scale: .52 }, { x: 52, z: -23, scale: .64 }, { x: 42, z: -12, scale: .52 },
-      { x: 5, z: 14, scale: .66 }, { x: 3, z: 16, scale: .45 }, { x: -10, z: 17, scale: .87 }, { x: -15, z: 18, scale: .57 },
+      { x: -10, z: 17, scale: .87 }, { x: -15, z: 18, scale: .57 },
     ], { seed: 71, detail: .8 });
     site.rocks([[56, -24, 1.8], [57, -26, .7], [43, -10, 1.3], [40, -8, .7], [34, 29, 2.6], [36, 30, 1.1], [5, 12, 1.5], [7, 11, .8], [-9, 14, 1.8]], wood);
     // The tree that came down in the storm.
     site.scatter("fallen", [site.matrix(blocked[0] - .6, blocked[1], { yaw: 9, scale: 1.06, sink: .12 })], wood);
     const warn = site.lamp(blocked[0] + .6, site.y(...blocked) + 2.6, blocked[1] + 3.4, "#ff4a30", 9, 0, .12);
     const crown = (dx: number, dz: number, roll: number, scale: number) => new T.Matrix4().makeRotationFromEuler(new T.Euler(roll, -site.seat.heading - .22, -Math.PI / 2 + .1, "YXZ")).scale(new T.Vector3(scale, scale * .7, scale)).setPosition(site.point(blocked[0] + dx, site.y(...blocked) + .55, blocked[1] + dz));
-    site.trees("cedar", [{ x: 0, z: 0 }], { seed: 77, detail: .55, light: "#6b8a5c", dark: "#14261e", at: [crown(.8, -.4, 0, .58), crown(3, -.9, 1.9, .5)] });
+    site.trees("cedar", [{ x: 0, z: 0 }], { seed: 77, detail: .55, light: "#43603f", dark: "#0f1d17", at: [crown(.8, -.4, 0, .58), crown(3, -.9, 1.9, .5)] });
     site.rocks([[-6.5, 7, .9], [-8, 5.4, 1.5], [-3, -12, 1.1], [12.4, -30, 1.4], [0, -22, 1.8]], wood);
     site.put("torii", ...main.at(.62), { yaw: 6, scale: 1.25, matter: plain });
+    // Ferns crowd the edge of the paving, thickest at the foot of the trees.
+    const ferns: [number, number, number][] = [];
+    for (let i = 0; i < 4200 && ferns.length < 430; i++) {
+      const wild = i % 3 === 0, w = i % 4 ? main : detour, t = site.rand(), [a, b] = w.at(t), s = (site.rand() < .5 ? -1 : 1) * (2.25 + 5 * site.rand() ** 2);
+      const x = wild ? -18 + 42 * site.rand() : a + s, z = wild ? 5 - 52 * site.rand() : b + (site.rand() - .5) * 2, size = .55 + .75 * site.rand() ** 1.5;
+      if (!clear(x, z, 2) || Math.hypot(x + 3.2, z - 5.5) < 2.6 || Math.hypot(x - blocked[0], z - blocked[1]) < 1.6 || ferns.some(f => Math.hypot(f[0] - x, f[1] - z) < .42 * (f[2] + size))) continue;
+      ferns.push([x, z, size]);
+    }
+    tufts(site, "fern", ferns, "#5d8a48", "#14260f");
+    // Six small guardians of travellers, in a row where the road bends.
+    const guards = [[-1.35, -3.1], [-1.05, -3.75], [-.76, -4.4], [-.5, -5.05], [-.24, -5.7]] as const;
+    guards.forEach(([x, z], i) => site.put("jizo", x - .55, z, { yaw: 72 + i * 3, scale: .4 - .05 * (i % 2), matter: plain }));
+    const vigil = site.lamp(0, 0, 0, "#ffb060", 3.6, 1, .25);
+    vigil.at.copy(site.point(-.35, site.y(-.35, -4.3) + .5, -4.3));
     const posts = [...along, ...round], pole = plainKit(new T.CylinderGeometry(.05, .065, 2.5, 7).translate(0, 1.25, 0), "#3a2a20");
     const arm = plainKit(new T.BoxGeometry(.62, .06, .06).translate(.24, 2.42, 0), "#3a2a20");
     site.keep(pole); site.keep(arm);
@@ -62,7 +79,10 @@ export const riders: Place = {
     site.scatter("arm", stand, wood, arm);
     const crew = lanterns(posts.length + 2, true, .95);
     site.own(crew.mesh);
+    const glow = new T.Color();
     const hang = stand.map(m => new T.Vector3(.5, 1.88, 0).applyMatrix4(m)), lights = posts.map((p, i) => { const l = site.lamp(p.x, 0, p.z, "#ffae58", 8.5, 0, .1); l.at.copy(hang[i]); return l; });
+    const mist = halos(hang, 2.6, .8);
+    site.own(mist.mesh);
     const bikes = [0, 1].map(() => site.lamp(0, -50, 0, "#fff0d0", 8, 0, .04)), hue = posts.map(() => amber.clone()), c = new T.Color(), p = new T.Vector3();
     const stop = .222;
     let started = 0;
@@ -102,12 +122,14 @@ export const riders: Place = {
         lights[i].color.copy(hue[i]);
         lights[i].power = smooth(0, .5, t + 1) * (told ? 2.5 + .7 * Math.sin(time * 3) : near || s.t < .2 ? 1.7 : 1.1);
         crew.set(i, hang[i], i, hue[i], told ? 2.7 : 1.9);
+        mist.set(i, glow.copy(hue[i]), .38 * lights[i].power);
       });
       round.forEach((_, j) => {
         const i = along.length + j, on = still ? 1 : smooth(7.6 + j * .32, 8.2 + j * .32, t);
         lights[i].color.copy(go);
         lights[i].power = on * 2.3;
         crew.set(i, hang[i], i, go, .02 + on * 2.5);
+        mist.set(i, go, on * .9);
       });
       warn.power = still ? 2.4 : 2.4 * smooth(4.7, 6, t);
       // The next bike never meets it.

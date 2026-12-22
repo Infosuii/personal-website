@@ -183,20 +183,48 @@ def cluster(kind, rng):
             for _ in range(rng.randint(3, 6)):
                 leaf(shape, rng, at, rng.uniform(.3, .5), math.pi + rng.uniform(-1.05, 1.05), tint(rng, (.75, .82, .7), .2), s, .16)
     elif kind == "cedar":
-        def spray(at, a, l, depth):
-            d = np.array([math.sin(a), 0, math.cos(a)])
-            steps = 9 if depth else 13
-            end = at + d * l + np.array([0, 0, -.12 * l])
-            s.strand([at, (at + end) / 2 + [0, 0, .03 * l], end], (.03, .026, .008), tint(rng, (.4, .48, .4), .16), tint(rng, (.62, .72, .52), .14))
-            if depth == 0:
-                return
-            for i in range(1, steps):
-                k = i / steps
+        # Sugi carries its needles on hanging cords, so a bough reads as a bunch of soft ropes, never as a flat leaf.
+        def cord(at, a, l, dark):
+            d, sag = np.array([math.sin(a), 0, math.cos(a)]), rng.uniform(.2, .5)
+            path = [at + d * l * t + np.array([0, 0, -sag * l * t * t]) for t in np.linspace(0, 1, 15)]
+            low, tip = tint(rng, (.36 * dark, .43 * dark, .34 * dark), .14), tint(rng, (.68 * dark, .77 * dark, .53 * dark), .12)
+            s.strand(path, np.linspace(.02, .006, 15), low, tip)
+            for j in range(1, 15):
+                run = path[j] - path[j - 1]
+                along, size = math.atan2(run[0], run[2]), .052 * (1 - .55 * j / 15)
                 for side in (-1, 1):
-                    spray(at * (1 - k) + end * k + [0, rng.uniform(-.04, .04), 0], a + side * rng.uniform(.55, .85), l * (1 - k * .72) * .4, depth - 1)
-        for _ in range(9):
+                    q = along + side * rng.uniform(.4, .75)
+                    end = path[j] + np.array([math.sin(q), rng.uniform(-.4, .4), math.cos(q)]) * size
+                    s.strand([path[j], end], (.0085, .002), low, tip)
+        for _ in range(6):
             a = rng.uniform(0, math.tau)
-            spray(np.array([rng.uniform(-.2, .2), rng.uniform(-.2, .2), rng.uniform(-.2, .2)]), a, rng.uniform(.5, .82), 2)
+            s.strand([np.array([0, .32, .2]), np.array([math.cos(a) * .5, .32, math.sin(a) * .34 + .1])], (.02, .006), (.1, .07, .05))
+        for i in range(120):
+            r, a = .6 * ((i + .5) / 120) ** .62, i * 2.39996 + rng.uniform(-.3, .3)
+            at = np.array([math.cos(a) * r, .3 - .6 * rng.random(), math.sin(a) * r * .74 + .16])
+            out = math.atan2(at[0], at[2] + .1) if r > .16 else rng.uniform(0, math.tau)
+            for _ in range(4):
+                cord(at, out + rng.gauss(0, .5), rng.uniform(.13, .24) + .22 * r * rng.random(), rng.uniform(.62, 1.1))
+    elif kind == "fern":
+        # One frond, standing. The site arches it.
+        lean = rng.uniform(-.05, .05)
+        spine = lambda t: np.array([lean * math.sin(t * 3), 0, -.97 + 1.92 * t])
+        s.strand([spine(t) for t in np.linspace(0, 1, 16)], np.linspace(.03, .006, 16), (.3, .27, .14), (.5, .62, .3))
+        for i in range(23):
+            t = .12 + .86 * i / 22
+            l = .44 * math.sin(math.pi * min(1, t * .92 + .1)) ** .8 * (1 - .25 * t) + .015
+            for side in (-1, 1):
+                a, at = side * rng.uniform(1.12, 1.3) * (1 - .22 * t), spine(t)
+                d = np.array([math.sin(a), rng.uniform(-.12, .12), math.cos(a)])
+                path = [at + d * l * u + np.array([0, 0, -.12 * l * u * u]) for u in np.linspace(0, 1, 12)]
+                tone, tip = tint(rng, (.4, .55, .27), .13), tint(rng, (.68, .82, .42), .1)
+                s.strand(path, np.linspace(.011, .004, 12), tone, tip)
+                for j in range(1, 12):
+                    w = .05 * (1 - (j / 12.5) ** 2) * min(1, l / .26)
+                    for up in (-1, 1):
+                        q = a + up * 1.05
+                        end = path[j] + np.array([math.sin(q), 0, math.cos(q)]) * w
+                        s.strand([path[j], (path[j] + end) / 2, end], (.024, .026, .004), tone, tip)
     return s
 
 
@@ -408,7 +436,7 @@ def sheet(folder, kind, make, w, h, span, center):
     print("sheet", folder, kind, page.size, out.stat().st_size)
 
 
-STEMS, LEAVES, BITS = ["susuki", "lily", "iris", "daisy"], ["maple", "ginkgo", "sakura", "pine", "bamboo", "cedar"], ["maple", "ginkgo", "petal", "paper"]
+STEMS, LEAVES, BITS = ["susuki", "lily", "iris", "daisy"], ["maple", "ginkgo", "sakura", "pine", "bamboo", "cedar", "fern"], ["maple", "ginkgo", "petal", "paper"]
 
 if __name__ == "__main__":
     which = sys.argv[1:] or ["stems", "leaves", "bits"]

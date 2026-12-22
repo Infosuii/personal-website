@@ -67,11 +67,12 @@ export function lanterns(count: number, round = true, size = 1) {
       varying vec4 vLight;
       void main(){
         float a=at.w,s=uSize*step(.001,length(light.rgb));
-        vec2 w=windAt(at.xz);
         vec3 p=position*s;
-        float swing=w.x*(.11+.075*sin(uTime*2.1+at.x*3.+at.z));
+        // A lantern is a pendulum: it goes with the gust and swings back through the middle.
+        vec4 sway=swung(uSwayHeavy,at.xz);
+        vec2 swing=sway.xy*.17+sway.zw*.05+.03*uWind.xy*sin(uTime*2.1+at.x*3.+at.z);
         mat2 r=mat2(cos(a),sin(a),-sin(a),cos(a));
-        p.xz=r*p.xz+uWind.xy*swing*(.44*s-p.y);
+        p.xz=r*p.xz+swing*(.44*s-p.y);
         vec3 n=normal;n.xz=r*n.xz;
         vWorld=at.xyz+p;vN=n;vUv=uv;vLight=light;
         gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.);
@@ -89,6 +90,39 @@ export function lanterns(count: number, round = true, size = 1) {
       at.needsUpdate = light.needsUpdate = true;
     },
   };
+}
+
+/** The bloom a light makes in mist or rain. It thins with clear air and gives way to whatever stands in it. */
+export function halos(at: T.Vector3[], reach: number, share = 1) {
+  const g = new T.InstancedBufferGeometry(), light = new T.InstancedBufferAttribute(new Float32Array(at.length * 3), 3).setUsage(T.DynamicDrawUsage);
+  g.setAttribute("position", new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  g.setAttribute("at", new T.InstancedBufferAttribute(new Float32Array(at.flatMap(p => p.toArray())), 3));
+  g.setAttribute("light", light);
+  g.instanceCount = at.length;
+  const mesh = new T.Mesh(g, new T.ShaderMaterial({
+    uniforms: { ...shared, uReach: { value: reach }, uShare: { value: share } }, transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor,
+    vertexShader: `
+      ${common}
+      attribute vec3 at,light;
+      uniform float uReach;
+      varying vec2 vQ;
+      varying vec3 vC;
+      void main(){
+        vec4 v=viewMatrix*vec4(at,1.);
+        float dist=length(v.xyz);
+        vQ=position.xy;
+        // Pulled towards the eye, so the post it hangs from doesn't slice it in half.
+        v.xyz*=1.-min(.4,uReach*.3/dist);
+        v.xy+=position.xy*uReach*(1.-min(.4,uReach*.3/dist));
+        vC=light*exp(-dist*.012)*smoothstep(1.,4.,dist)*(.92+.08*sin(uTime*7.+at.x*9.));
+        gl_Position=projectionMatrix*v;
+      }`,
+    fragmentShader: `${common}uniform float uShare;varying vec2 vQ;varying vec3 vC;void main(){float d=length(vQ);if(d>1.||uInked>.5)discard;float a=sq(1.-d)*(.16+.5*exp(-d*7.));gl_FragColor=vec4(vC*a*uShare,0.);}`,
+  }));
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 940;
+  return { mesh, set(i: number, c: T.Color, power: number) { light.setXYZ(i, c.r * power, c.g * power, c.b * power); light.needsUpdate = true; } };
 }
 
 /** A river's worth of square lanterns, moved entirely on the graphics card. Each one is a possible future. */
@@ -124,6 +158,8 @@ export function river(count: number, frame: T.Matrix4, seed: () => number) {
         at.y=.03*sin(uTime*1.7+walk.w*40.)-.02;
         float a=walk.y*6.28+uTime*.12*(walk.z-.5),k=(.8+.5*walk.w)*smoothstep(0.,.012,s)*smoothstep(1.,.96,s);
         k*=1.+.9*s;
+        // A handful go first. The rest crowd in behind them as the night fills up.
+        k*=smoothstep(0.,.08,mix(.05,1.1,smoothstep(.02,.95,uSpread))-fract(walk.z*7.31+walk.y));
         mat2 r=mat2(cos(a),sin(a),-sin(a),cos(a));
         vec3 p=position*k,n=normal;
         p.xz=r*p.xz;n.xz=r*n.xz;

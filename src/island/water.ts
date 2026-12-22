@@ -48,8 +48,17 @@ export function water(renderer: T.WebGLRenderer) {
         float depth=max(0.,-bed);
         vec2 drift=uWindOffset*.14;
         vec4 a=texture2D(uNoise,p*.021+drift*.006),b=texture2D(uNoise,p*.093-drift*.013+.3),c=texture2D(uNoise,p*.31+drift*.05);
-        vec2 slope=(a.rg-.5)*.5+(b.rg-.5)*.7+(c.rg-.5)*.5*exp(-dist*.02);
-        slope*=mix(.42,.09,uCalm)*(.6+.7*uWind.z)*mix(.35,1.,smoothstep(0.,.8,depth));
+        // Long swells first, then ripples that only stand up where a gust is touching down.
+        float ruffle=windAt(p).x;
+        vec2 slope=(a.rg-.5)*.34,warp=(a.rg-.5)*5.;
+        for(int i=0;i<6;i++){
+          float k=float(i),q=.55*pow(1.62,k),turn=1.9*sin(k*2.4+.6);
+          vec2 dir=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*uWind.xy;
+          float phase=dot(p+warp,dir)*q-uTime*sqrt(9.8*q)*.52+k*1.7,thin=exp(-dist*q*.011);
+          slope+=dir*cos(phase)*exp(sin(phase)-1.)*(.17+.05*k)*thin*mix(.55,1.6,sat(ruffle*(.35+.18*k)));
+        }
+        slope+=(b.rg-.5)*.32+(c.rg-.5)*.55*exp(-dist*.03)*(.3+ruffle);
+        slope*=mix(.42,.1,uCalm)*(.5+.75*ruffle)*mix(.35,1.,smoothstep(0.,.8,depth));
         for(int i=0;i<6;i++){
           vec4 r=uRings[i];
           if(r.w<=0.)continue;

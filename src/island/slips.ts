@@ -76,7 +76,7 @@ export function slips(strips: Strip[], names: string[], size: [number, number]) 
     void main(){
       mat4 m=modelMatrix*instanceMatrix;
       float seed=dot(m[3].xz,vec2(3.1,5.7)),t=-position.y,chosen=own.x<0.?0.:uChosen[int(own.x+.5)];
-      vec2 blow=windAt(m[3].xz);
+      vec4 give=swung(uSway,m[3].xz);vec2 blow=vec2(length(give.xy)+.35*dot(give.zw,uWind.xy),0.);
       float calm=1.-.85*chosen;
       vec2 wind=vec2(dot(normalize(m[0].xz),uWind.xy),dot(normalize(m[2].xz),uWind.xy));
       float spin=(sin(uTime*(.5+.2*fract(seed))+seed)*.5+sin(uTime*1.3+seed*2.)*.16)*(own.x<0.?1.5:.34)*calm;

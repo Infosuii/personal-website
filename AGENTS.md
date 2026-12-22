@@ -7,9 +7,10 @@ order. To change a project, edit that file and nothing else.
   `shore` has a finished 3D scene (`npm run projects -- shores` shows which).
 - **Everything else** appears by itself in the bamboo grove ("More") and in search.
   A main project without a scene waits there too, so new projects are never lost.
-- The top row of the grove is a placeholder for a new quant project. It lives in
-  `src/site/Site.tsx` (`.kept`) and `strips` in `src/site/stops.ts`. Remove both when
-  the project arrives.
+- The top row of the grove is a placeholder for a new quant project: the `.kept` row in
+  `src/site/Site.tsx` and the blank first entry of `strips` in `src/site/stops.ts`. When
+  the project arrives, remove that row and that entry, keep the rest of `strips`, and
+  drop the `+ 1` from the `focus` calls in `Site.tsx` that skip the blank.
 
 ## The project tool
 
@@ -58,7 +59,9 @@ which guide to follow. Then:
 2. `npm run test:site` fails if a flight jolts, loses its guide, turns faster than 60
    degrees a second or barely moves. Om has turned down both extremes: nearly 200
    degrees a second felt violent and 25 felt lifeless.
-3. `npm run stills` photographs every stop for browsers without WebGL.
+3. Add the shore to `shores` in `scripts/stills.mjs`. Then, with the dev server running
+   and `CHROME_PATH` set, `npm run stills` photographs every listed stop for browsers
+   without WebGL.
 
 Models and leaves come from Python scripts in `art/island/` that run in headless
 Blender. See the README.

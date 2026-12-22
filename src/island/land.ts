@@ -1,4 +1,5 @@
 import * as T from "three";
+import { listen } from "./breeze";
 import { noise } from "./glsl";
 import { clamp, Pass, shared } from "./globals";
 
@@ -163,8 +164,8 @@ void main(){
   vec4 land=texture2D(uHeights,vUv);
   float h=land.x*8.+land.y;
   float flatness=sqrt(max(0.,1.-dot(land.zw,land.zw)));
-  float shore=smoothstep(.55,2.1,h+.5*noised(p*.2).x);
-  float grows=bare*shore*smoothstep(.6,.78,flatness+.06*noised(p*.2).x);
+  float shore=smoothstep(.3,1.25,h+.5*noised(p*.2).x);
+  float grows=bare*shore*smoothstep(.5,.7,flatness+.06*noised(p*.2).x);
   // Alpine ground above the tree line.
   float high=smoothstep(34.,58.,h+9.*noised(p*.05).x);
   grows*=1.-high;
@@ -235,6 +236,7 @@ export class Land {
   constructor(private readonly renderer: T.WebGLRenderer) {
     new Pass({ fragmentShader: noisePass }).render(renderer, this.noise);
     new Pass({ fragmentShader: clumpPass }).render(renderer, this.clumps);
+    listen(renderer, this.noise.texture);
     shared.uNoise.value = this.noise.texture;
     shared.uClump.value = this.clumps.texture;
     shared.uWorld.value = worldSize;

@@ -59,8 +59,9 @@ export const beacons: Place = {
       ...camps.flatMap((c, i) => ring(c, 3, 2.9, i * 1.7 + .4).map(([x, z]): [number, number, number] => [x, z, 1 + i])),
       [28, -31, 1], [-16, -42, 2], [31, -42, 3], [-4, -34, 1], [23, -8, 2],
     ];
-    const flags = banners(spots.map(([x, z, side]) => ({ at: site.matrix(x, z, { yaw: -58 + r() * 26, tilt: (r() - .5) * .18, scale: .8 + r() * .3, sink: .1 }), dye: ["#8d1410", "#17151a", "#c9bda6", "#17151a"][side], mark: side ? 1 : 0 })), [.78, 3.5], 1);
+    const flags = banners(spots.map(([x, z, side]) => ({ at: site.matrix(x, z, { yaw: -58 + r() * 26, tilt: (r() - .5) * .18, scale: .8 + r() * .3, sink: .1 }), dye: ["#8d1410", "#17151a", "#c9bda6", "#17151a"][side], mark: side ? 1 : 0 })), [.78, 3.5], { torn: 1, swings: true });
     site.own(flags.group, flags.shade);
+    site.keep(flags);
     site.scatter("arrow", Array.from({ length: 150 }, () => {
       const x = -10 + r() * 46, z = -4 - r() * 44;
       return site.matrix(x, z, { yaw: 60 + r() * 60, tilt: .35 + r() * .5, scale: 1.15 });
@@ -86,6 +87,7 @@ export const beacons: Place = {
       const want = guide || stage > .1 ? .75 : 0, at = towers.length;
       fire.lit[at] += (want - fire.lit[at]) * (still ? 1 : approach(2.2, dt));
       pool.power = fire.lit[at] * 3.4;
+      flags.update(still ? 0 : dt, time);
     });
   },
 };

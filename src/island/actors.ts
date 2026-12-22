@@ -1,6 +1,7 @@
 import * as T from "three";
 import { common, lamps, shadowed } from "./glsl";
 import { approach, clamp, dice, mix, shared, smooth } from "./globals";
+import { Spring } from "./guide";
 import type { Lamp } from "./places";
 import type { Actor } from "./world";
 
@@ -145,68 +146,159 @@ export function letter(wide = 1): Actor {
   };
 }
 
-/** Flat under the water. Above the bank the same markings belong to a silk carp. */
+/** Koi and its shoal. The red and white one leads; the rest follow the water it has just been through. */
 export function fish(geometry: T.BufferGeometry, rings: { value: T.Vector4[] }): Actor {
-  const uniforms = { ...shared, uSwim: { value: 0 }, uTurn: { value: 0 }, uShow: { value: 0 }, uAir: { value: 0 } };
-  const mesh = new T.Mesh(geometry, new T.ShaderMaterial({
-    uniforms, transparent: true, side: T.DoubleSide,
-    vertexShader: `
-      ${common}
-      attribute vec4 tone;
-      uniform float uSwim,uTurn,uAir;
-      varying vec4 vTone;
-      varying vec3 vN,vWorld;
-      varying float vUp;
-      void main(){
-        vec3 p=position;
-        float t=sat((.55-p.z)/1.5),a=t*t*.62*sin(uSwim-t*3.6)+uTurn*t*.55;
-        p.x+=a*.62;
-        p.z-=uAir*t*t*.36;
-        vUp=p.y;
-        vec4 w=modelMatrix*vec4(p,1.);
-        w.y=mix(.035+p.y*.1,w.y,uAir);
-        vWorld=w.xyz;vN=normalize(mat3(modelMatrix)*normal);vTone=tone;
-        gl_Position=projectionMatrix*viewMatrix*w;
-      }`,
-    fragmentShader: `
-      ${common}${lamps}
-      uniform float uShow,uAir;
-      varying vec4 vTone;
-      varying vec3 vN,vWorld;
-      varying float vUp;
-      void main(){
-        vec3 n=normalize(vN),to=normalize(cameraPosition-vWorld);
-        vec3 dye=vTone.rgb*vTone.rgb,up=vec3(0.,1.,0.);
-        vec3 light=uSunColor*(.35+.65*sat(dot(n,uSunDir)))+mix(uGroundAmb,uSkyAmb,n.y*.5+.5)*1.2+lampLight(vWorld,up);
-        // Ripples overhead throw moving bands of light on its back.
-        float net=texture2D(uNoise,vWorld.xz*.35+uTime*.05).b*texture2D(uNoise,vWorld.xz*.5-uTime*.04).b;
-        vec3 c=dye*light*(.8+1.5*net)*mix(.5,1.,vTone.a);
-        float deep=sat(.12-vUp*.55);
-        c=mix(c,vec3(.02,.07,.075)*light,deep);
-        float mirror=pow(1.-sat(dot(to,up)),4.);
-        c=mix(c,dye*(.32+light)*(.8+.2*vTone.a),uAir);
-        gl_FragColor=vec4(air(c,vWorld),uShow*mix((1.-.56*mirror)*mix(.96,.6,deep),1.,uAir));
-      }`,
-  }));
-  mesh.frustumCulled = false;
-  mesh.renderOrder = 21;
-  let due = 0, slot = 0;
+  // How far behind, how far to the side, how big, and what it wears.
+  const shoal = [
+    { late: 0, side: 0, size: 2.15, dye: "#ffffff", ink: 0 }, { late: .42, side: 1.25, size: 1.5, dye: "#ffb03a", ink: .85 }, { late: .66, side: -1.5, size: 1.65, dye: "#f6efe2", ink: .55 },
+    { late: 1.02, side: .5, size: 1.25, dye: "#2c2a30", ink: .8 }, { late: 1.3, side: -.75, size: 1.4, dye: "#ff7a2c", ink: .7 }, { late: 1.62, side: 1.7, size: 1.15, dye: "#ffd9a8", ink: .75 },
+  ].map(one => {
+    const uniforms = { ...shared, uSwim: { value: one.late * 7 }, uTurn: { value: 0 }, uShow: { value: 0 }, uAir: { value: 0 }, uDye: { value: new T.Color(one.dye) }, uPlain: { value: one.ink } };
+    const mesh = new T.Mesh(geometry, new T.ShaderMaterial({
+      uniforms, transparent: true, side: T.DoubleSide,
+      vertexShader: `
+        ${common}
+        attribute vec4 tone;
+        uniform float uSwim,uTurn,uAir;
+        varying vec4 vTone;
+        varying vec3 vN,vWorld;
+        varying float vUp;
+        void main(){
+          vec3 p=position;
+          // The wave starts behind the gills and grows towards the tail.
+          float t=sat((.55-p.z)/1.5),a=t*t*.62*sin(uSwim-t*3.6)+uTurn*t*.55;
+          p.x+=a*.62;
+          p.z-=uAir*t*t*.36;
+          // Seen from above, the tail lies over on its side instead of standing up as a line.
+          float lay=smoothstep(.5,.85,t)*(1.-uAir)*(1.15+.25*sin(uSwim-3.));
+          p.xy=mat2(cos(lay),sin(lay),-sin(lay),cos(lay))*p.xy;
+          vUp=p.y;
+          vec4 w=modelMatrix*vec4(p,1.);
+          w.y=mix(.035+p.y*.1,w.y,uAir);
+          vWorld=w.xyz;vN=normalize(mat3(modelMatrix)*normal);vTone=tone;
+          gl_Position=projectionMatrix*viewMatrix*w;
+        }`,
+      fragmentShader: `
+        ${common}${lamps}
+        uniform float uShow,uAir,uPlain;
+        uniform vec3 uDye;
+        varying vec4 vTone;
+        varying vec3 vN,vWorld;
+        varying float vUp;
+        void main(){
+          vec3 n=normalize(vN),to=normalize(cameraPosition-vWorld);
+          vec3 dye=mix(vTone.rgb*vTone.rgb,uDye*(.7+.3*vTone.a),uPlain),up=vec3(0.,1.,0.);
+          vec3 light=uSunColor*(.35+.65*sat(dot(n,uSunDir)))+mix(uGroundAmb,uSkyAmb,n.y*.5+.5)*1.2+lampLight(vWorld,up);
+          // Ripples overhead throw moving bands of light on its back.
+          float net=texture2D(uNoise,vWorld.xz*.35+uTime*.05).b*texture2D(uNoise,vWorld.xz*.5-uTime*.04).b;
+          vec3 c=dye*light*(.8+1.5*net)*mix(.5,1.,vTone.a);
+          float deep=sat(.12-vUp*.55);
+          c=mix(c,vec3(.02,.07,.075)*light,deep);
+          float mirror=pow(1.-sat(dot(to,up)),4.);
+          c=mix(c,dye*(.1+light*.52)*(.7+.3*vTone.a),uAir);
+          c+=uSunColor*uAir*pow(sat(dot(reflect(-to,n),uSunDir)),18.)*.3;
+          gl_FragColor=vec4(air(c,vWorld),uShow*mix((1.-.56*mirror)*mix(.96,.6,deep),1.,uAir));
+        }`,
+    }));
+    mesh.frustumCulled = false;
+    mesh.renderOrder = one.late ? 21 : 21.5;
+    return { ...one, mesh, uniforms, yaw: new Spring() };
+  });
+  const lead = shoal[0], span = 1.25, drops = splash();
+  // Where the leader has been, a sample every thirtieth of a second.
+  const trail: { x: number; z: number; yaw: number }[] = [];
+  let due = 0, slot = 0, sampled = 0, led = 0, leap = -1;
+  const ring = (rings: T.Vector4[], x: number, z: number, power: number) => { slot = (slot + 1) % rings.length; rings[slot].set(x, z, 0, power); };
   return {
-    meshes: [mesh], shade: [],
-    update(guide, dt) {
-      const air = uniforms.uAir.value = smooth(.02, .68, guide.at.y);
-      uniforms.uSwim.value += dt * (3.4 + guide.speed * .62) * (1 - .34 * air);
-      uniforms.uTurn.value = mix(uniforms.uTurn.value, clamp(guide.yaw.v * .8, -1, 1), approach(4, dt));
-      uniforms.uShow.value = smooth(0, .5, guide.lead) * (guide.outward || guide.coda === -1 ? 1 : 1 - smooth(.48, 1, guide.closing));
-      mesh.position.copy(guide.at);
-      mesh.rotation.set(-guide.pitch.x * air, guide.yaw.x, guide.bank.x * air, "YXZ");
-      mesh.scale.setScalar(1.7);
-      mesh.updateMatrixWorld();
+    meshes: [...shoal.map(f => f.mesh), drops.mesh], shade: [],
+    update(guide, dt, time) {
+      const flying = smooth(.02, .68, guide.at.y);
+      led = guide.lead === 1 && guide.coda === -1 && guide.outward ? led + dt : guide.coda === -1 && guide.outward && guide.lead > .1 ? led : 0;
+      // Once on the way down the river it can't help itself.
+      if (leap < 0 && led > 2.3 && led - dt <= 2.3) { leap = 0; drops.burst(guide.at, guide.velocity, time, 1); ring(rings.value, guide.at.x, guide.at.z, 1.9); }
+      let up = 0, tilt = 0;
+      if (leap >= 0) {
+        leap += dt / span;
+        if (leap >= 1) { leap = -1; drops.burst(guide.at, guide.velocity, time, 1.5); ring(rings.value, guide.at.x, guide.at.z, 2.4); due = .4; }
+        else { up = 1.9 * 4 * leap * (1 - leap); tilt = Math.atan2(1.9 * 4 * (1 - 2 * leap) / span, Math.max(3, guide.speed)); }
+      }
+      const air = Math.max(flying, smooth(.05, .5, up)), show = smooth(0, .5, guide.lead) * (guide.outward || guide.coda === -1 ? 1 : 1 - smooth(.48, 1, guide.closing));
+      if ((sampled += dt) > 1 / 30) { sampled = 0; trail.unshift({ x: guide.at.x, z: guide.at.z, yaw: guide.yaw.x }); if (trail.length > 70) trail.pop(); }
+      for (const f of shoal) {
+        const u = f.uniforms;
+        u.uAir.value = f.late ? 0 : air;
+        u.uSwim.value += dt * (3.4 + guide.speed * .62) * (1 - .34 * u.uAir.value) * (1 + f.late * .16);
+        if (!f.late) {
+          u.uTurn.value = mix(u.uTurn.value, clamp(guide.yaw.v * .8, -1, 1), approach(4, dt));
+          u.uShow.value = show;
+          f.mesh.position.copy(guide.at);
+          f.mesh.position.y += up;
+          f.mesh.rotation.set(-guide.pitch.x * flying - tilt, guide.yaw.x, guide.bank.x * flying + .5 * Math.sin(Math.PI * Math.max(0, leap)), "YXZ");
+        } else {
+          const p = trail[Math.min(trail.length - 1, Math.round(f.late * 30))];
+          if (!p) { u.uShow.value = 0; continue; }
+          const wide = f.side * (1 + .28 * Math.sin(time * .7 + f.late * 9)), x = p.x + Math.cos(p.yaw) * wide, z = p.z - Math.sin(p.yaw) * wide;
+          f.yaw.turn(p.yaw + .16 * Math.cos(time * .7 + f.late * 9), 5, dt);
+          u.uTurn.value = mix(u.uTurn.value, clamp(f.yaw.v * .8, -1, 1), approach(4, dt));
+          // They stay in the river. When the leader takes to the air they fall away.
+          u.uShow.value = mix(u.uShow.value, .88 * show * smooth(f.late, f.late + .8, trail.length / 30) * (1 - flying), approach(3, dt));
+          f.mesh.position.set(x, -.02 * f.late, z);
+          f.mesh.rotation.set(0, f.yaw.x, 0, "YXZ");
+        }
+        f.mesh.scale.setScalar(f.size);
+        f.mesh.updateMatrixWorld();
+      }
       due -= dt;
       for (const r of rings.value) r.z += dt;
-      if (due <= 0 && guide.lead > .1 && air < 1) { due = .3; slot = (slot + 1) % rings.value.length; rings.value[slot].set(guide.at.x, guide.at.z, 0, .8 * uniforms.uShow.value * (1 - air)); }
+      if (due <= 0 && guide.lead > .1 && air < .1) { due = .3; ring(rings.value, guide.at.x, guide.at.z, .8 * lead.uniforms.uShow.value); }
     },
-    cut() { uniforms.uShow.value = 0; due = 0; rings.value.forEach(r => { r.w = 0; }); },
+    cut() { shoal.forEach(f => { f.uniforms.uShow.value = 0; }); trail.length = 0; led = 0; leap = -1; due = 0; drops.clear(); rings.value.forEach(r => { r.w = 0; }); },
+  };
+}
+
+/** Two crowns of water: one thrown up as it leaves, one as it lands. */
+function splash() {
+  const n = 90, g = new T.InstancedBufferGeometry(), seed = new Float32Array(n * 4), rand = dice(91);
+  g.setAttribute("position", new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  for (let i = 0; i < seed.length; i++) seed[i] = rand();
+  g.setAttribute("seed", new T.InstancedBufferAttribute(seed, 4));
+  g.instanceCount = n;
+  const uniforms = { ...shared, uFrom: { value: [new T.Vector4(0, -99, 0, 0), new T.Vector4(0, -99, 0, 0)] }, uCarry: { value: [new T.Vector4(), new T.Vector4()] } };
+  const mesh = new T.Mesh(g, new T.ShaderMaterial({
+    uniforms, transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor,
+    vertexShader: `
+      ${common}
+      attribute vec4 seed;
+      uniform vec4 uFrom[2],uCarry[2]; // xz, started, power; carried velocity
+      varying vec2 vQ;
+      varying float vA;
+      varying vec3 vWorld;
+      void main(){
+        int k=seed.w<.5?0:1;
+        vec4 f=uFrom[k];
+        float t=uTime-f.y-seed.z*.07,a=seed.x*6.2832,r=.2+.8*seed.y,vy=(2.2+3.4*fract(seed.w*2.))*sqrt(f.w);
+        vec3 p=vec3(f.x,.03,f.z)+vec3(cos(a),0.,sin(a))*(.12+r*1.5*t*sqrt(f.w+.001))+vec3(uCarry[k].x,0.,uCarry[k].z)*.22*t;
+        p.y+=vy*t-4.9*t*t;
+        vWorld=p;vQ=position.xy;
+        float on=step(0.,t)*step(-.02,p.y)*step(t,1.4);
+        vA=on*.8;
+        vec4 v=viewMatrix*vec4(p,1.);
+        vec2 run=(viewMatrix*vec4(cos(a)*r,vy-9.8*t,sin(a)*r,0.)).xy;
+        float l=length(run);
+        run=l>.01?run/l:vec2(0.,1.);
+        float s=(.018+.03*seed.z)*on;
+        v.xy+=(vec2(-run.y,run.x)*position.x+run*position.y*(1.+l*.22))*s;
+        gl_Position=projectionMatrix*v;
+      }`,
+    fragmentShader: `${common}varying vec2 vQ;varying float vA;varying vec3 vWorld;void main(){float d=dot(vQ,vQ);if(d>1.||vA<=0.)discard;vec3 to=normalize(vWorld-cameraPosition);vec3 c=uSkyAmb*1.3+uSunColor*(.25+1.4*pow(sat(dot(to,uSunDir)),6.));float a=(1.-d)*vA;gl_FragColor=vec4(air(c,vWorld)*a,a);}`,
+  }));
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 951;
+  return {
+    mesh,
+    burst(at: T.Vector3, going: T.Vector3, time: number, power: number) { const k = power > 1 ? 1 : 0; uniforms.uFrom.value[k].set(at.x, time, at.z, power); uniforms.uCarry.value[k].set(going.x, 0, going.z, 0); },
+    clear() { uniforms.uFrom.value.forEach(v => v.set(0, -99, 0, 0)); },
   };
 }
 

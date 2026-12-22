@@ -5,6 +5,7 @@ import { dice, mix, shared } from "./globals";
 import type { Land } from "./land";
 
 export type Species = typeof leafKinds[number];
+type Tree = Exclude<Species, "fern">;
 
 type Habit = {
   trunk: [height: number, radius: number]; lean: number; twist: number;
@@ -13,7 +14,7 @@ type Habit = {
   bark: string; light: string; dark: string;
 };
 
-const habits: Record<Exclude<Species, "bamboo" | "cedar">, Habit> = {
+const habits: Record<Exclude<Tree, "bamboo" | "cedar">, Habit> = {
   maple: {
     trunk: [3, .44], lean: .7, twist: .8, limbs: 12, from: .4, reach: [3.4, 6], rise: [.2, 1.2], droop: .46,
     forks: 4, pad: [1.62, .5], cards: 84, card: [.3, .56], bark: "#33262a", light: "#ff3f1c", dark: "#5c0a12",
@@ -34,10 +35,13 @@ const habits: Record<Exclude<Species, "bamboo" | "cedar">, Habit> = {
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 
+/** Where a branch leaves the trunk, and its own beat. Everything on it swings about that point. */
+type Limb = [root: T.Vector3, beat: number];
+
 class Wood {
-  position: number[] = []; normal: number[] = []; uv: number[] = []; index: number[] = [];
+  limb: number[] = []; position: number[] = []; normal: number[] = []; uv: number[] = []; index: number[] = [];
   /** A tapering tube with a little grain in its cross-section. */
-  tube(path: T.Vector3[], r0: number, r1: number, sides: number, steps: number, rand: () => number, power = 1, gnarl = .1) {
+  tube(path: T.Vector3[], r0: number, r1: number, sides: number, steps: number, rand: () => number, power = 1, gnarl = .1, own?: Limb) {
     const curve = new T.CatmullRomCurve3(path), first = this.position.length / 3;
     let axis = V(1, 0, .13).normalize(), length = 0, previous = path[0];
     const phase = rand() * 6;
@@ -53,6 +57,7 @@ class Wood {
         const n = axis.clone().multiplyScalar(Math.cos(a)).addScaledVector(across, Math.sin(a));
         this.position.push(at.x + n.x * w, at.y + n.y * w, at.z + n.z * w);
         this.normal.push(n.x, n.y, n.z);
+        this.limb.push(...own ? [own[0].x, own[0].y, own[0].z, own[1]] : [0, 0, 0, -1]);
         this.uv.push(j / sides * Math.max(1, Math.round(r0 * 7)), length * .5);
         if (i && j) {
           const b = first + i * (sides + 1) + j, c = b - sides - 1;
@@ -67,27 +72,29 @@ class Wood {
     g.setAttribute("position", new T.Float32BufferAttribute(this.position, 3));
     g.setAttribute("normal", new T.Float32BufferAttribute(this.normal, 3));
     g.setAttribute("uv", new T.Float32BufferAttribute(this.uv, 2));
+    g.setAttribute("limb", new T.Float32BufferAttribute(this.limb, 4));
     g.setIndex(this.index);
     return g;
   }
 }
 
 class Leaves {
-  position: number[] = []; corner: number[] = []; normal: number[] = []; trait: number[] = []; index: number[] = [];
-  card(p: T.Vector3, n: T.Vector3, size: number, light: number, rand: () => number) {
+  limb: number[] = []; position: number[] = []; corner: number[] = []; normal: number[] = []; trait: number[] = []; index: number[] = [];
+  card(p: T.Vector3, n: T.Vector3, size: number, light: number, rand: () => number, own: Limb) {
     const k = this.position.length / 3, turn = rand() * 6.2832, pick = Math.floor(rand() * 4) + rand() * .99;
     for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
       this.position.push(p.x, p.y, p.z);
       this.corner.push(x, y);
       this.normal.push(n.x, n.y, n.z);
       this.trait.push(size, turn, pick, light);
+      this.limb.push(own[0].x, own[0].y, own[0].z, own[1]);
     }
     this.index.push(k, k + 1, k + 2, k, k + 2, k + 3);
   }
   /** The span of the crown, so light falls across the whole tree. */
   low = 0; high = 1;
   private lift(y: number) { return Math.min(1, Math.max(0, (y - this.low) / (this.high - this.low))); }
-  pad(center: T.Vector3, w: number, h: number, count: number, size: [number, number], rand: () => number) {
+  pad(center: T.Vector3, w: number, h: number, count: number, size: [number, number], rand: () => number, own: Limb) {
     const sprays = Math.max(5, Math.round(count / 9));
     for (let i = 0; i < sprays; i++) {
       const a = i * 2.39996 + rand() * .8, r = Math.sqrt((i + .5) / sprays) * (.86 + .3 * rand());
@@ -98,7 +105,7 @@ class Leaves {
         const p = V(Math.cos(a) * r * w + Math.cos(b) * q, y, Math.sin(a) * r * w + Math.sin(b) * q);
         const n = V(p.x / w * .75, .55 + y / h * .5, p.z / w * .75).normalize();
         const high = Math.min(1, Math.max(0, (y / h + .55) / 1.5)) * .6 + this.lift(p.y + center.y) * .4;
-        this.card(p.add(center), n, mix(size[0], size[1], rand()) * (q > spread * .75 ? .82 : 1), mix(.26, 1, high) * mix(.72, 1.1, rand()), rand);
+        this.card(p.add(center), n, mix(size[0], size[1], rand()) * (q > spread * .75 ? .82 : 1), mix(.26, 1, high) * mix(.72, 1.1, rand()), rand, own);
       }
     }
   }
@@ -108,6 +115,7 @@ class Leaves {
     g.setAttribute("corner", new T.Float32BufferAttribute(this.corner, 2));
     g.setAttribute("normal", new T.Float32BufferAttribute(this.normal, 3));
     g.setAttribute("trait", new T.Float32BufferAttribute(this.trait, 4));
+    g.setAttribute("limb", new T.Float32BufferAttribute(this.limb, 4));
     // In random order, so drawing only the first part thins the crown evenly.
     const cards = this.index.length / 6, order = Array.from({ length: cards }, (_, i) => i), rand = dice(cards);
     for (let i = cards - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
@@ -118,7 +126,7 @@ class Leaves {
 
 export type Form = { wood: T.BufferGeometry; leaves: T.BufferGeometry };
 
-export function grow(species: Species, seed: number, detail = 1): Form {
+export function grow(species: Tree, seed: number, detail = 1): Form {
   const rand = dice(seed), wood = new Wood(), leaves = new Leaves();
   if (species === "bamboo") {
     const height = 9 + rand() * 4, lean = V((rand() - .5) * 2.2, 0, (rand() - .5) * 2.2), r = .05 + rand() * .025;
@@ -127,7 +135,7 @@ export function grow(species: Species, seed: number, detail = 1): Form {
     for (let i = 0; i < 46 * detail; i++) {
       const t = .4 + .6 * rand() ** .8, at = curve.getPoint(t), a = rand() * 6.28, l = (.35 + rand() * .95) * (1.25 - t * .55);
       const p = V(Math.cos(a) * l, -.1 - l * .22 + rand() * .3, Math.sin(a) * l).add(at);
-      leaves.card(p, V(Math.cos(a) * .6, .75, Math.sin(a) * .6).normalize(), .42 + rand() * .36, .5 + .55 * rand(), rand);
+      leaves.card(p, V(Math.cos(a) * .6, .75, Math.sin(a) * .6).normalize(), .42 + rand() * .36, .5 + .55 * rand(), rand, [at, i % 9 * .7]);
     }
     return { wood: wood.build(), leaves: leaves.build() };
   }
@@ -136,12 +144,28 @@ export function grow(species: Species, seed: number, detail = 1): Form {
     const path = [0, .35, .7, 1].map(t => V(Math.sin(t * 3 + seed) * .18, height * t - .3, Math.cos(t * 2.3 + seed) * .18));
     const distant = detail < .4;
     const curve = wood.tube(path, r * 1.2, .03, distant ? 5 : 9, distant ? 5 : 12, rand, .8, .06);
-    const n = 200 * detail;
-    for (let i = 0; i < n; i++) {
-      const k = i / n, t = .24 + .76 * k, a = i * 2.39996 + rand(), spread = mix(2.7, .12, k ** .82) * (.45 + .55 * rand());
-      const p = V(Math.cos(a) * spread, -.28 * spread + rand() * .2, Math.sin(a) * spread).add(curve.getPoint(t));
-      const size = mix(.95, .46, k) * (.8 + .4 * rand()) * (distant ? 1.82 : 1);
-      leaves.card(p, V(Math.cos(a) * .75, .55, Math.sin(a) * .75).normalize(), size, mix(.4, 1, spread / mix(2.7, .3, k)) * (.8 + .3 * rand()), rand);
+    if (distant) {
+      const n = 200 * detail;
+      for (let i = 0; i < n; i++) {
+        const k = i / n, t = .24 + .76 * k, a = i * 2.39996 + rand(), spread = mix(2.7, .12, k ** .82) * (.45 + .55 * rand());
+        const p = V(Math.cos(a) * spread, -.28 * spread + rand() * .2, Math.sin(a) * spread).add(curve.getPoint(t)), own: Limb = [curve.getPoint(t), i % 17 * .37];
+        leaves.card(p, V(Math.cos(a) * .75, .55, Math.sin(a) * .75).normalize(), mix(.95, .46, k) * (.8 + .4 * rand()) * 1.82, mix(.4, 1, spread / mix(2.7, .3, k)) * (.8 + .3 * rand()), rand, own);
+      }
+      return { wood: wood.build(), leaves: leaves.build() };
+    }
+    // Boughs leave the trunk level, sag under their own weight and lift again at the tip.
+    const boughs = Math.round(96 * detail);
+    for (let i = 0; i < boughs; i++) {
+      const k = i / boughs, t = .2 + .78 * k, a = i * 2.39996 + rand() * .7, reach = mix(3.5, .35, k ** .9) * (.72 + .4 * rand());
+      const root = curve.getPoint(t), own: Limb = [root, i % 17 * .37], d = V(Math.cos(a), 0, Math.sin(a)), sag = .2 + .16 * rand();
+      const point = (q: number) => root.clone().addScaledVector(d, reach * q).add(V(0, reach * (.1 * q - sag * 1.9 * q * q + sag * q ** 3), 0));
+      if (reach > .9) wood.tube([0, .5, 1].map(point), .05 * (1 - .6 * k), .01, 4, 3, rand, 1, 0, own);
+      const bunches = Math.max(2, Math.round(reach * 2.1));
+      for (let j = 0; j < bunches; j++) {
+        const q = mix(.26, 1, (j + .5) / bunches), wide = (1 - q * .7) * reach * .24;
+        const p = point(q).add(V((rand() - .5) * wide * 2, -.1 - rand() * .16, (rand() - .5) * wide * 2));
+        leaves.card(p, V(d.x * .8, .5, d.z * .8).normalize(), mix(.74, .4, k) * mix(1.12, .8, q) * (.8 + .4 * rand()), mix(.24, 1, q ** 1.4) * mix(.72, 1.08, rand()), rand, own);
+      }
     }
     return { wood: wood.build(), leaves: leaves.build() };
   }
@@ -156,7 +180,7 @@ export function grow(species: Species, seed: number, detail = 1): Form {
     const a = i / 6 * 6.28 + rand() * .7, l = radius * (2.3 + rand() * 1.6);
     wood.tube([V(0, radius * .9, 0), V(Math.cos(a) * l * .42, radius * .5, Math.sin(a) * l * .42), V(Math.cos(a) * l, -.16, Math.sin(a) * l)], radius * .5, radius * .1, 7, 6, rand);
   }
-  const pads: [T.Vector3, number][] = [];
+  const pads: [T.Vector3, number, Limb][] = [];
   for (let i = 0; i < h.limbs; i++) {
     const k = i / Math.max(1, h.limbs - 1), t = mix(h.from, 1, k ** .9), a = a0 + i * 2.39996 + (rand() - .5) * .5;
     const tall = species === "ginkgo";
@@ -167,50 +191,68 @@ export function grow(species: Species, seed: number, detail = 1): Form {
     const point = (q: number) => at.clone().addScaledVector(d, reach * q).addScaledVector(s, bend * Math.sin(q * 2.6) * reach * .2)
       .add(V(0, reach * (rise * 1.45 * q - (rise * .62 + h.droop * .3) * q * q), 0));
     const r = radius * mix(.4, .2, k) * (tall ? .7 : 1);
-    const limb = wood.tube([0, .25, .5, .75, 1].map(point), r, .025, 8, 11, rand, .8, .08);
+    const own: Limb = [at.clone(), i * 1.7 % 6.28];
+    const limb = wood.tube([0, .25, .5, .75, 1].map(point), r, .025, 8, 11, rand, .8, .08, own);
     const flat = tall ? mix(1.15, .6, k) : 1;
-    pads.push([limb.getPoint(.97).add(V(0, .12, 0)), flat * mix(.8, 1.12, rand())]);
-    if (!tall || k < .8) pads.push([limb.getPoint(.64).add(V(0, h.pad[1] * .55, 0)), flat * mix(.6, .85, rand())]);
+    pads.push([limb.getPoint(.97).add(V(0, .12, 0)), flat * mix(.8, 1.12, rand()), own]);
+    if (!tall || k < .8) pads.push([limb.getPoint(.64).add(V(0, h.pad[1] * .55, 0)), flat * mix(.6, .85, rand()), own]);
     for (let f = 0; f < h.forks; f++) {
       const q = .4 + .5 * (f + rand() * .6) / h.forks, side = f % 2 ? 1 : -1, b = a + side * (.55 + rand() * .6), l = reach * mix(.3, .5, rand());
       const root = limb.getPoint(q), e = V(Math.cos(b) * l, l * (rise * .5 + .06), Math.sin(b) * l).add(root);
-      wood.tube([root, root.clone().lerp(e, .5).add(V(0, .12 * l, 0)), e], r * .42, .015, 6, 5, rand);
-      pads.push([e.add(V(0, .1, 0)), flat * mix(.55, .95, rand())]);
+      wood.tube([root, root.clone().lerp(e, .5).add(V(0, .12 * l, 0)), e], r * .42, .015, 6, 5, rand, 1, .1, own);
+      pads.push([e.add(V(0, .1, 0)), flat * mix(.55, .95, rand()), own]);
     }
   }
-  if (species !== "ginkgo") pads.push([stem.getPoint(1).add(V(0, species === "pine" ? .15 : height * .5, 0)), .9]);
+  if (species !== "ginkgo") pads.push([stem.getPoint(1).add(V(0, species === "pine" ? .15 : height * .5, 0)), .9, [stem.getPoint(1), .5]]);
   leaves.low = Math.min(...pads.map(([p]) => p.y)) - h.pad[1];
   leaves.high = Math.max(...pads.map(([p]) => p.y)) + h.pad[1];
-  for (const [p, s] of pads) leaves.pad(p, h.pad[0] * s, h.pad[1] * s, Math.round(h.cards * detail * s), h.card, rand);
+  for (const [p, s, own] of pads) leaves.pad(p, h.pad[0] * s, h.pad[1] * s, Math.round(h.cards * detail * s), h.card, rand, own);
   return { wood: wood.build(), leaves: leaves.build() };
 }
 
+// The trunk gives a little, each limb swings about its own root and rebounds, and the leaves shiver last.
 const branchWind = /* glsl */`
-float bendBranch(inout vec4 c,vec2 root){
-  float high=smoothstep(0.,12.,position.y);
-  float wind=windAt(mix(root,c.xz,.62)).x;
-  float scale=min(1.25,length(instanceMatrix[1].xyz));
-  c.xz+=uWind.xy*wind*scale*(.18*sat(position.y*.16)+.36*high);
-  return wind;
+attribute vec4 limb;
+float bendBranch(mat4 m,inout vec4 c){
+  vec2 root=m[3].xz;
+  float scale=min(1.25,length(m[1].xyz)),high=smoothstep(0.,12.,position.y);
+  vec4 trunk=swung(uSwayHeavy,root);
+  vec2 lean=trunk.xy*scale*(.12*sat(position.y*.16)+.3*high);
+  if(limb.w>=0.){
+    vec3 at=(m*vec4(limb.xyz,1.)).xyz,arm=c.xyz-at;
+    float reach=length(arm),beat=limb.w;
+    vec4 s=swung(uSwayHeavy,at.xz+vec2(cos(beat),sin(beat))*4.5);
+    float gust=length(s.xy),own=sin(uTime*(1.25+.13*beat)+beat*2.3+root.x);
+    // The push that turns the arm. What runs along it only stretches it, so that part goes.
+    vec3 push=vec3(s.xy+.12*gust*own*vec2(-uWind.y,uWind.x),0.).xzy;
+    push.y=-.34*gust+.2*dot(s.zw,uWind.xy)+.16*gust*own;
+    vec3 along=arm/max(reach,.05);
+    c.xyz+=(push-along*dot(push,along))*min(reach,6.)*.15;
+  }
+  c.xz+=lean;
+  return length(trunk.xy);
 }`;
 
 const leafVertex = (depth: boolean) => /* glsl */`
 ${common}${branchWind}${depth ? "" : shadowedVertex + lamps}
 attribute vec2 corner;
 attribute vec4 trait;
-uniform float uPuff;
-${depth ? "" : "uniform float uRow;uniform vec3 uLight,uDark;uniform float uThrough;varying vec3 vLit;varying vec4 vHaze;"}
+uniform float uPuff,uHang;
+${depth ? "" : "uniform float uRow;uniform vec3 uLight,uDark;uniform float uThrough,uNative;uniform sampler2D uTip,uRoot;varying vec3 vLit;varying vec4 vHaze;"}
 varying vec2 vTex;
 void main(){
   mat4 m=modelMatrix*instanceMatrix;
   vec4 c=m*vec4(position,1.);
   float grown=length(m[1].xyz);
-  float wind=bendBranch(c,m[3].xz);
+  bendBranch(m,c);
+  vec4 air_=swung(uSway,c.xz);
+  float wind=min(1.6,length(air_.xy)*.7+length(air_.zw)*.22);
   float phase=trait.y+c.x*.7+c.z*.5;
-  c.xz+=uWind.xy*(.022+.055*wind)*sin(uTime*1.7+phase);
-  c.y+=.05*wind*sin(uTime*2.3+phase*1.3);
+  // Twigs answer the quick spring, and every leaf has its own shiver on top.
+  c.xz+=air_.xy*.1+uWind.xy*(.012+.035*wind)*sin(uTime*3.1+phase);
+  c.y+=.045*wind*sin(uTime*4.3+phase*1.3);
   vec4 v=viewMatrix*c;
-  float a=trait.y+.16*wind*sin(uTime*(2.4+fract(trait.y))+phase);
+  float a=mix(trait.y,(fract(trait.y*.159)-.5)*.9,uHang)+.2*wind*sin(uTime*(4.6+2.*fract(trait.y))+phase);
   vec3 n=normalize(mat3(m)*normal);
   vec2 card=mat2(cos(a),sin(a),-sin(a),cos(a))*corner;
   // Near sprays follow the branch plane; distant tufts keep their full silhouette.
@@ -224,7 +266,14 @@ void main(){
   float own=hash12(floor(m[3].xz*3.)+3.),light=trait.w,shade=shadowVertex(c.xyz+uSunDir*.55*grown);
   vec3 to=normalize(cameraPosition-c.xyz);
   float pick=fract(trait.z)-.5;
-  vec3 albedo=mix(uDark,uLight,sat(light*.72+.4*pick+.22*(own-.5)))*1.25;
+  vec3 light_=uLight,dark_=uDark;
+  if(uNative>0.){
+    // Scrub takes the colours of the ground it grows from, so it changes with the country.
+    vec2 here=landUv(m[3].xz);
+    vec3 a_=textureLod(uTip,here,0.).rgb,b_=textureLod(uRoot,here,0.).rgb;
+    light_=mix(uLight,a_*a_*(.8+.5*own),uNative);dark_=mix(uDark,b_*b_*.6,uNative);
+  }
+  vec3 albedo=mix(dark_,light_,sat(light*.72+.4*pick+.22*(own-.5)))*1.25;
   // Sunlit tips turn to orange, the hollows between the pads stay deep.
   albedo*=mix(vec3(.62,.5,.62),vec3(1.05,1.28,1.),smoothstep(.35,1.05,light+.25*pick));
   // Blossom is painted in thinned red, like the seal.
@@ -259,7 +308,7 @@ varying vec2 vUv;
 void main(){
   mat4 m=modelMatrix*instanceMatrix;
   vec4 c=m*vec4(position,1.);
-  bendBranch(c,m[3].xz);
+  bendBranch(m,c);
   vWorld=c.xyz;
   vN=normalize(mat3(m)*normal);
   vUv=uv;
@@ -293,34 +342,70 @@ export type Grove = { group: T.Group; shade: T.Mesh[]; thin(share: number): void
 
 /** Stands above the meadows and along the outer rim. They belong to the
  * island, not a stop, so the skyline survives handing over to another site. */
-export function woodland(land: Land, leaves: T.Texture) {
-  const group = new T.Group(), rand = dice(375), form = grow("cedar", 88, .22);
-  const sectors = Array.from({ length: 16 }, (): T.Matrix4[] => []);
+export function woodland(land: Land, leaves: T.Texture, lanes: [number, number][], seats: [number, number][]) {
+  const group = new T.Group(), rand = dice(375);
+  const open = (x: number, z: number, gap: number, yard: number) => lanes.every(([a, b]) => Math.hypot(a - x, b - z) > gap) && seats.every(([a, b]) => Math.hypot(a - x, b - z) > yard);
+  const steep = (x: number, z: number, y: number) => Math.abs(land.at(x + 3, z) - y) + Math.abs(land.at(x, z + 3) - y);
+  const sectors = (n: number) => Array.from({ length: n }, (): T.Matrix4[] => []);
+  const near = sectors(8), rim = sectors(8), between = sectors(16), scrub = sectors(20);
+  const slot = (a: number, n: number) => Math.floor((a / (Math.PI * 2) % 1 + 1) % 1 * n);
+  const stand = (into: T.Matrix4[][], a: number, radius: number, trees: number, size: number, spread: number, gap: number, yard: number) => {
+    for (let j = 0; j < trees; j++) {
+      const angle = a + (rand() - .5) * spread * 3 / radius, r = radius + (rand() - .5) * spread;
+      const x = r * Math.cos(angle), z = r * Math.sin(angle), y = land.at(x, z);
+      if (y < 2 || y > 42 || steep(x, z, y) > 2.8 || !open(x, z, gap, yard)) continue;
+      const height = size * (.58 + .64 * rand()), width = height * (1.2 + .67 * rand());
+      into[slot(a, into.length)].push(new T.Matrix4().makeRotationY(rand() * 6.28).scale(V(width, height, width)).setPosition(x, y - .85, z));
+    }
+  };
   for (let i = 0; i < 180; i++) {
     const a = rand() * Math.PI * 2, inner = i % 3 === 0;
-    const radius = inner ? 130 + rand() * 46 : 348 + rand() * 76;
-    const trees = 6 + Math.floor(rand() * 11), size = .28 + rand() * .37;
-    const sector = sectors[Math.floor(a * 8 / (Math.PI * 2)) + (inner ? 0 : 8)];
-    for (let j = 0; j < trees; j++) {
-      const angle = a + (rand() - .5) * 42 / radius, r = radius + (rand() - .5) * 14;
-      const x = r * Math.cos(angle), z = r * Math.sin(angle), y = land.at(x, z);
-      if (y < 2 || y > 42 || Math.abs(land.at(x + 3, z) - y) + Math.abs(land.at(x, z + 3) - y) > 2.8) continue;
-      const height = size * (.58 + .64 * rand()), width = height * (1.2 + .67 * rand());
-      sector.push(new T.Matrix4().makeRotationY(rand() * 6.28).scale(V(width, height, width)).setPosition(x, y - .85, z));
+    stand(inner ? near : rim, a, inner ? 130 + rand() * 46 : 348 + rand() * 76, 6 + Math.floor(rand() * 11), .28 + rand() * .37, 14, 9, 0);
+  }
+  // The country between two stops: copses on the hills, thinning out where the path runs.
+  for (let i = 0; i < 90; i++) stand(between, rand() * Math.PI * 2, 182 + rand() * 160, 4 + Math.floor(rand() * 9), .42 + rand() * .4, 13, 15, 62);
+  // Low growth in drifts over every open slope.
+  for (let i = 0; i < 620; i++) {
+    const a = rand() * Math.PI * 2, r0 = Math.sqrt(mix(105 ** 2, 400 ** 2, rand())), cx = Math.cos(a) * r0, cz = Math.sin(a) * r0;
+    for (let j = 0, n = 3 + Math.floor(rand() * 7); j < n; j++) {
+      const b = rand() * 6.28, q = 7.5 * Math.sqrt(rand()), x = cx + Math.cos(b) * q, z = cz + Math.sin(b) * q, y = land.at(x, z);
+      if (y < 1.4 || y > 46 || steep(x, z, y) > 4.4 || !open(x, z, 4.2, 27)) continue;
+      const s = .55 + .95 * rand() ** 2;
+      scrub[slot(a, scrub.length)].push(new T.Matrix4().makeRotationY(rand() * 6.28).scale(V(s * (1 + .5 * rand()), s, s * (1 + .5 * rand()))).setPosition(x, y - .18, z));
     }
   }
-  for (const at of sectors) {
-    if (at.length) group.add(plant("cedar", form, at, leaves, { light: "#557355", dark: "#152b26" }).group);
+  // Round crowns over the far hills, where a bare slope shows for miles.
+  for (let i = 0; i < 1500; i++) {
+    const a = rand() * Math.PI * 2, r = 300 + rand() * 150, x = Math.cos(a) * r, z = Math.sin(a) * r, y = land.at(x, z);
+    if (y < 2.5 || y > 40 || steep(x, z, y) > 4 || !open(x, z, 30, 78)) continue;
+    const s = 1.9 + 2.3 * rand();
+    scrub[slot(a, scrub.length)].push(new T.Matrix4().makeRotationY(rand() * 6.28).scale(V(s * 1.15, s * (.9 + .5 * rand()), s * 1.15)).setPosition(x, y + .2 * s, z));
   }
+  const far = grow("cedar", 88, .22), mid = grow("cedar", 91, .32), low = bush();
+  const green = { light: "#557355", dark: "#152b26" };
+  for (const [ring, form] of [[near, far], [rim, far], [between, mid]] as const) for (const at of ring) if (at.length) group.add(plant("cedar", form, at, leaves, green).group);
+  for (const at of scrub) if (at.length) group.add(plant("maple", low, at, leaves, { light: "#7a8a4a", dark: "#1d2a18" }, .85).group);
   return group;
 }
 
+/** A low shrub: three overlapping mounds of leaf, no trunk worth drawing. */
+function bush(): Form {
+  const rand = dice(17), wood = new Wood(), leaves = new Leaves();
+  leaves.high = 1.5;
+  for (const [x, z, w, h] of [[0, 0, 1, .95], [.95, .35, .74, .66], [-.72, .62, .66, .56]]) {
+    const own: Limb = [V(x, 0, z), rand() * 6];
+    wood.tube([V(x * .4, 0, z * .4), V(x * .8, h * .5, z * .8), V(x, h, z)], .05, .02, 4, 2, rand, 1, .1, own);
+    leaves.pad(V(x, h * .52, z), w, h * .9, Math.round(44 * w), [.24, .42], rand, own);
+  }
+  return { wood: wood.build(), leaves: leaves.build() };
+}
+
 /** Every tree of one form in a single pair of draw calls. */
-export function plant(species: Species, form: Form, at: T.Matrix4[], leaves: T.Texture, colours?: { light?: string; dark?: string }): Grove {
+export function plant(species: Tree, form: Form, at: T.Matrix4[], leaves: T.Texture, colours?: { light?: string; dark?: string }, native = 0): Grove {
   const h = species === "bamboo" ? { bark: "#6f8a3c", light: "#a9c65a", dark: "#3f6a34" }
     : species === "cedar" ? { bark: "#4a332a", light: "#5d7d50", dark: "#17302a" } : habits[species];
   const uniforms = {
-    ...shared, uLeaves: { value: leaves }, uRow: { value: leafKinds.indexOf(species) }, uPuff: { value: 1 },
+    ...shared, uLeaves: { value: leaves }, uRow: { value: leafKinds.indexOf(species) }, uPuff: { value: 1 }, uHang: { value: species === "cedar" ? 1 : 0 }, uNative: { value: native },
     uLight: { value: new T.Color(colours?.light ?? h.light) }, uDark: { value: new T.Color(colours?.dark ?? h.dark) },
     uBark: { value: new T.Color(h.bark) }, uSmoothBark: { value: species === "bamboo" ? 1 : 0 },
     uThrough: { value: species === "pine" || species === "cedar" ? .35 : 1.05 },

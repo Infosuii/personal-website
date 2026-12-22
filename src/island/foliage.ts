@@ -49,6 +49,6 @@ export class Sheets<K extends string> {
 }
 
 export const stemKinds = ["susuki", "lily", "iris", "daisy"] as const;
-export const leafKinds = ["maple", "ginkgo", "sakura", "pine", "bamboo", "cedar"] as const;
+export const leafKinds = ["maple", "ginkgo", "sakura", "pine", "bamboo", "cedar", "fern"] as const;
 export const bitKinds = ["maple", "ginkgo", "petal", "paper"] as const;
 export type Stem = typeof stemKinds[number];

@@ -4,9 +4,10 @@ import { Gallery } from "../components/Gallery";
 import { profile, type Project } from "../projects";
 import { about, Email } from "./about";
 import { Index } from "./Index";
-import { Journey, type State } from "./journey";
+import { Journey, type Cue, type State } from "./journey";
 import { Loader } from "./Loader";
 import { Crest, cvPath, email, linkedIn } from "./Mobile";
+import { memory, visit as session } from "./memory";
 import { AboutNotes, Notes } from "./Notes";
 import { Seal } from "./Seal";
 import { Slides, type Driver } from "./slides";
@@ -29,10 +30,26 @@ function Links({ project, open }: { project: Project; open: () => void }) {
   </>;
 }
 
+/** Where each tag goes. Tags that would cover each other move aside in a fixed order, and none goes up under the header. */
+function tags(cues: Cue[], box: HTMLElement) {
+  const list = cues.flatMap(({ label, x, y, show, lane }) => {
+    const el = box.children[label] as HTMLElement | undefined, tag = el?.firstElementChild as HTMLElement | undefined;
+    if (!el || !tag) return [];
+    const w = tag.offsetWidth, h = tag.offsetHeight;
+    return [{ el, w, h, x: x * innerWidth, y: show ? Math.max(y * innerHeight, h + innerHeight * .13) : y * innerHeight, aside: 0, show, order: lane ?? label }];
+  }).sort((a, b) => a.order - b.order);
+  for (let pass = 0; pass < 2; pass++) for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+    const a = list[i], b = list[j], tall = (a.h + b.h) / 2 + 8, over = Math.min(1, Math.max(0, 2 - Math.abs(a.y - b.y) / tall)) * Math.min(1, a.show * b.show * 4);
+    const short = (a.w + b.w) / 2 + 12 - (b.x + b.aside - a.x - a.aside);
+    if (short > 0) { a.aside -= short * over / 2; b.aside += short * over / 2; }
+  }
+  return list;
+}
+
 /** A main project: a title, a sentence and one result. */
 function Lead({ project, shown, open, look }: { project: Project; shown: boolean; open: () => void; look: (e: MouseEvent) => void }) {
   return (
-    <section className="page" data-shown={shown} inert={!shown} aria-labelledby={`${project.id}-title`}>
+    <section className="page" data-scroll data-shown={shown} inert={!shown} aria-labelledby={`${project.id}-title`}>
       <div className="story">
         <h2 id={`${project.id}-title`} tabIndex={-1}>{project.title}</h2>
         <p className="line">{project.line ?? project.summary}</p>
@@ -49,7 +66,7 @@ function Lead({ project, shown, open, look }: { project: Project; shown: boolean
 /** One of the others, read among the bamboo. */
 function Other({ project, shown, open, back }: { project: Project; shown: boolean; open: () => void; back: (e: MouseEvent) => void }) {
   return (
-    <section className="page other" data-shown={shown} inert={!shown} aria-labelledby={`${project.id}-title`}>
+    <section className="page other" data-scroll data-shown={shown} inert={!shown} aria-labelledby={`${project.id}-title`}>
       <div className="story">
         <p className="kind"><a className="plain" href="#more" onClick={back}><ArrowLeft size={16} aria-hidden="true"/> All of them</a><span>{project.category}{project.status && `, ${project.status.toLowerCase()}`}</span></p>
         <h2 id={`${project.id}-title`} tabIndex={-1} data-long={project.title.length > 12}>{project.title}</h2>
@@ -65,7 +82,7 @@ export function Site() {
   const canvas = useRef<HTMLCanvasElement>(null), pins = useRef<HTMLDivElement>(null), progress = useRef(0);
   const driver = useRef<Driver>(null), focus = useRef(false), from = useRef<[number, number]>([.3, .4]);
   const [first] = useState(() => spot(location.hash));
-  const [state, setState] = useState<State>(() => ({ stop: first.stop, moving: false, read: false, ink: localStorage.getItem("look") === "ink", ready: false }));
+  const [state, setState] = useState<State>(() => ({ stop: first.stop, moving: false, read: false, ink: memory.get("look") === "ink", ready: false }));
   const [pick, setPick] = useState<Project | null>(first.pick);
   const [failed, setFailed] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -73,7 +90,8 @@ export function Site() {
   const [gallery, setGallery] = useState<Project | null>(null);
   const [index, setIndex] = useState(false);
   const [labels, setLabels] = useState<{ text: string; note?: string; strong?: boolean }[][]>([]);
-  const { stop, moving, ink, read, ready } = state, here = stops[stop], last = stops.length - 1, shown = ready && !moving && !read;
+  const [opened, setOpened] = useState(false);
+  const { stop, moving, ink, read, ready } = state, here = stops[stop], last = stops.length - 1, settled = ready && !state.revealing, shown = settled && !moving && !read;
   const chosen = stop === grove ? pick : null;
 
   const start = useCallback(() => {
@@ -100,13 +118,13 @@ export function Site() {
         if (!from || Math.abs(t.clientY - from.y) < 60 || Math.abs(t.clientY - from.y) < Math.abs(t.clientX - from.x)) return;
         if (t.clientY < from.y) d.next(); else d.previous();
       }, on);
-      addEventListener("hashchange", () => { const s = spot(location.hash); setPick(s.pick); d.go(s.stop, true); d.read(s.read, ...from.current); }, on);
+      addEventListener("hashchange", () => { const s = spot(location.hash); focus.current = true; setPick(s.pick); d.go(s.stop, true); d.read(s.read, ...from.current); }, on);
     };
     const rest = (error: unknown) => {
       if (signal.aborted) return;
       console.info("Showing still pictures instead of the live scene.", error);
       mine?.dispose();
-      const { stop, read } = spot(location.hash), slides = mine = driver.current = new Slides({ stop, moving: false, read, ink: localStorage.getItem("look") === "ink", ready: false }, stops.length, setState);
+      const { stop, read } = spot(location.hash), slides = mine = driver.current = new Slides({ stop, moving: false, read, ink: memory.get("look") === "ink", ready: false }, stops.length, setState);
       listen(slides);
       setFailed(true);
     };
@@ -118,11 +136,12 @@ export function Site() {
       const world = await World.create(canvas.current!, stops.map(s => s.shore), strips, n => { progress.current = Math.max(progress.current, n); });
       if (signal.aborted) return world.dispose();
       setLabels(stops.map((_, i) => world.labels(i)));
-      const j = mine = driver.current = new Journey(world, spot(location.hash).stop, stops.length, localStorage.getItem("look") === "ink", setState, cues => {
+      const j = mine = driver.current = new Journey(world, spot(location.hash).stop, stops.length, memory.get("look") === "ink", setState, cues => {
         const box = pins.current;
-        if (box) for (const { label, x, y, show } of cues) {
-          const el = box.children[label] as HTMLElement | undefined;
-          if (el) { el.style.translate = `${(x * innerWidth).toFixed(1)}px ${(y * innerHeight).toFixed(1)}px`; el.style.setProperty("--show", show.toFixed(3)); }
+        if (box) for (const { el, x, y, aside, show } of tags(cues, box)) {
+          el.style.translate = `${x.toFixed(1)}px ${y.toFixed(1)}px`;
+          el.style.setProperty("--show", show.toFixed(3));
+          el.style.setProperty("--aside", `${aside.toFixed(1)}px`);
         }
       });
       world.resize(innerWidth, innerHeight, devicePixelRatio);
@@ -139,8 +158,7 @@ export function Site() {
       // A lost graphics context gets one fresh start. If it happens again, stay with the pictures.
       canvas.current!.addEventListener("webglcontextlost", () => {
         if (signal.aborted) return;
-        if (sessionStorage.getItem("lost")) return rest("The graphics context was lost twice");
-        sessionStorage.setItem("lost", "1");
+        if (session.get("lost") || !session.set("lost", "1")) return rest("The graphics context was lost twice");
         location.reload();
       }, on);
       if (import.meta.env.DEV) Object.assign(window, { journey: j, world });
@@ -153,13 +171,14 @@ export function Site() {
   useEffect(() => { driver.current?.setStill(reduce || paused); }, [reduce, paused]);
   useEffect(() => { driver.current?.setBusy(!!gallery || index); }, [gallery, index]);
   useEffect(() => { driver.current?.focus(chosen ? others.indexOf(chosen) + 1 : -1); }, [chosen, ready]);
-  useEffect(() => { document.documentElement.dataset.look = ink ? "ink" : "colour"; localStorage.setItem("look", ink ? "ink" : "colour"); }, [ink]);
+  useEffect(() => { document.documentElement.dataset.look = ink ? "ink" : "colour"; memory.set("look", ink ? "ink" : "colour"); }, [ink]);
   useEffect(() => {
     if (!ready || moving) return;
     const hash = address({ stop, pick: chosen, read });
     if (location.hash !== hash && (location.hash || stop)) history.replaceState(history.state, "", hash);
-    if (focus.current && !read) { focus.current = false; document.getElementById(`${chosen?.id ?? here.id}-title`)?.focus({ preventScroll: true }); }
-  }, [stop, moving, read, ready, chosen, here]);
+    if (settled) setOpened(true);
+    if (focus.current && settled && !read) { focus.current = false; document.getElementById(`${chosen?.id ?? here.id}-title`)?.focus({ preventScroll: true }); }
+  }, [stop, moving, read, ready, settled, chosen, here]);
 
   /** Every link inside the site ends up here. */
   const visit = useCallback((to: Partial<Spot>) => {
@@ -189,6 +208,7 @@ export function Site() {
       };
       if (!act[e.key]) return;
       e.preventDefault();
+      focus.current = true;
       act[e.key]();
     }
     addEventListener("keydown", key);
@@ -196,7 +216,7 @@ export function Site() {
   }, [gallery, index, read, ready, chosen, visit, last]);
 
   return (
-    <main className="site" data-tone={ready && !ink && !read && here.light ? "light" : "dark"} data-ready={ready} data-moving={moving} data-read={read} data-look={ink || read ? "ink" : "colour"} data-failed={failed} data-shore={here.shore}>
+    <main className="site" data-tone={ready && !ink && !read && here.light ? "light" : "dark"} data-ready={ready} data-opened={opened} data-moving={moving} data-read={read} data-look={ink || read ? "ink" : "colour"} data-failed={failed} data-shore={here.shore}>
       <canvas ref={canvas} aria-hidden="true" onClick={() => driver.current?.gust()}/>
       {failed && <img key={here.shore + (ink || read)} className="still" src={`/stills/${here.shore}${ink || read ? "-ink" : ""}.webp`} alt=""/>}
       <div className="pins" ref={pins} aria-hidden="true">
@@ -217,21 +237,21 @@ export function Site() {
         </nav>
       </header>
 
-      <section className="page opening" data-shown={shown && stop === 0} inert={!shown || stop !== 0} aria-labelledby="home-title">
+      <section className="page opening" data-scroll data-shown={shown && stop === 0} inert={!shown || stop !== 0} aria-labelledby="home-title">
         <div className="story">
           <h1 id="home-title" tabIndex={-1}>Om Dhande<Seal/></h1>
           <p className="line">I’m a UCL computer science student and a researcher at Nexus Labs. I build competitive game AI and systems that coordinate teams of coding agents.</p>
           <div className="acts">
-            <button type="button" className="primary" onClick={() => driver.current?.next()}>See my work <ArrowDown size={18} strokeWidth={1.7} aria-hidden="true"/></button>
+            <button type="button" className="primary" onClick={() => { focus.current = true; driver.current?.next(); }}>See my work <ArrowDown size={18} strokeWidth={1.7} aria-hidden="true"/></button>
             <a className="plain" href={`mailto:${email}`}>Get in touch <Mail size={16} strokeWidth={1.7} aria-hidden="true"/></a>
           </div>
         </div>
       </section>
 
       {here.project && <Lead key={here.id} project={here.project} shown={shown} look={look} open={() => setGallery(here.project!)}/>}
-      {here.project?.technical && <Notes key={`${here.id}-notes`} project={here.project} shown={read} close={close}/>}
+      {here.project?.technical && <Notes key={`${here.id}-notes`} project={here.project} shown={read && settled} close={close}/>}
 
-      {stop === grove && <section className="page" data-shown={shown && !chosen} inert={!shown || !!chosen} aria-labelledby="more-title">
+      {stop === grove && <section className="page" data-scroll data-shown={shown && !chosen} inert={!shown || !!chosen} aria-labelledby="more-title">
         <div className="story">
           <h2 id="more-title" tabIndex={-1}>More projects</h2>
           <ol className="strips" data-scroll>
@@ -246,7 +266,7 @@ export function Site() {
       </section>}
       {chosen && <Other key={chosen.id} project={chosen} shown={shown} open={() => setGallery(chosen)} back={e => travel(e, {})}/>}
 
-      {here.id === "about" && <section className="page" data-shown={shown} inert={!shown} aria-labelledby="about-title">
+      {here.id === "about" && <section className="page" data-scroll data-shown={shown} inert={!shown} aria-labelledby="about-title">
         <div className="story">
           <h2 id="about-title" tabIndex={-1}>About me</h2>
           <p className="line">{about.intro}</p>
@@ -258,7 +278,7 @@ export function Site() {
           </div>
         </div>
       </section>}
-      {here.id === "about" && <AboutNotes shown={read} close={close} visit={(e, id) => travel(e, spot(`#${id}`))}/>}
+      {here.id === "about" && <AboutNotes shown={read && settled} close={close} visit={(e, id) => travel(e, spot(`#${id}`))}/>}
 
       <p className="skip" data-shown={moving} aria-hidden="true">Scroll again to skip</p>
       <footer className="bar" inert={!ready}>
@@ -271,7 +291,9 @@ export function Site() {
           <button type="button" disabled={stop === last} onClick={() => driver.current?.next()} aria-label="Next stop"><ArrowDown size={20} strokeWidth={1.6}/></button>
         </div>
       </footer>
-      {!failed && <div className="cover" data-lifted={ready} aria-hidden={ready}><Loader progress={progress} onStamped={start} still={reduce}/></div>}
+      {!failed && <div className="cover" data-lifted={ready} aria-hidden={ready}><Loader progress={progress} onStamped={start} still={reduce}/>
+        {/* On a slow line there is something to read, and a way on, before the island is ready. */}
+        <p className="wait" inert={ready}><b>Om Dhande</b><a href={cvPath}>CV</a><a href={profile}>GitHub</a><a href={linkedIn}>LinkedIn</a><a href={`mailto:${email}`}>Email</a></p></div>}
       <span className="sr-only" role="status">{!ready ? "Loading" : moving ? "" : read ? "Write-up open" : chosen?.title ?? (stop ? here.project?.title ?? here.name : "Om Dhande")}</span>
       {gallery && <Gallery project={gallery} close={() => setGallery(null)}/>}
       {index && <Index current={chosen?.id ?? here.id} close={() => setIndex(false)} select={p => { setIndex(false); visit(spot(`#${p.id}`)); }}/>}

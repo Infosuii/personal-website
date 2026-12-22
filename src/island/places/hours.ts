@@ -28,9 +28,9 @@ export const hours = {
   },
   rain: {
     sun: [24, 34], light: "#a9bfc4", power: .55, zenith: "#2b3a40", horizon: "#6f8586", glow: "#8fa5a2", sky: [2.2, 2, .4],
-    ambient: "#5f7a80", bounce: "#1f2a26", fill: .62, fog: "#5b7072", mist: [.021, .07, 3, .0011],
+    ambient: "#5f7a80", bounce: "#1f2a26", fill: .62, fog: "#5b7072", mist: [.018, .07, 3, .0011],
     cloud: [.3, .5, 1], cloudLit: "#8da0a2", cloudDark: "#3c4b50", disc: [.02, .02, 0, .1], discColor: "#c4d4d4",
-    exposure: 1.1, contrast: 1.12, saturation: .96, bloom: .8, rays: .1, wind: .9, ink: "light",
+    exposure: 1.24, contrast: 1.12, saturation: .96, bloom: .8, rays: .1, wind: .9, ink: "light",
   },
   starry: {
     sun: [-32, 22], light: "#8ea6dc", power: .42, zenith: "#040914", horizon: "#152a46", glow: "#1e3a58", sky: [1.5, 3, .5], night: 1,
@@ -55,6 +55,12 @@ export const hours = {
     ambient: "#8c84ac", bounce: "#5a3f44", fill: .62, fog: "#d29a92", mist: [.006, .1, 0, .00048],
     cloud: [.47, .3, .85], cloudLit: "#ffb08c", cloudDark: "#6a5f86", disc: [.042, .002, 5, .5], discColor: "#ff9c66",
     exposure: .98, contrast: 1.18, saturation: 1.14, bloom: .6, rays: .32, wind: .34, ink: "light",
+  },
+  riverSunset: {
+    sun: [9, 6.4], light: "#ff9c62", power: 2.9, zenith: "#2f5796", horizon: "#f0b594", glow: "#ff8a4a", sky: [2.3, 4.6, .85],
+    ambient: "#7f8fbe", bounce: "#5a4646", fill: .7, fog: "#c9a3a6", mist: [.0058, .13, 0, .00046],
+    cloud: [.43, .28, .95], cloudLit: "#ffb48e", cloudDark: "#6b6796", disc: [.04, .002, 6, .5], discColor: "#ffb074",
+    exposure: .92, contrast: 1.22, saturation: 1.12, bloom: .55, rays: .5, wind: .4, ink: "dark",
   },
   autumnMist: {
     sun: [-27, 19], light: "#ffd9a0", power: 2.5, zenith: "#8aa0a0", horizon: "#e2d6b4", glow: "#ffd592", sky: [2.2, 2.4, .8],

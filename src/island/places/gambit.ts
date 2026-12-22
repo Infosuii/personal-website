@@ -21,7 +21,7 @@ export const capital: Place = {
   bare: [[...council, 3.6], ...seats.map(([x, z]): [number, number, number] => [x, z, .9])],
   shot: { eye: [-5, 1.6, 13], look: [8.6, 9.4, -46], fov: 40, shift: [.145, -.05] },
   perform: 5,
-  labels: nations.map((text, i) => ({ at: [seats[i][0] + .5, 6.75, seats[i][1]], text })),
+  labels: nations.map((text, i) => ({ at: [seats[i][0] - .55, 6.75, seats[i][1]], text })),
   drift: { kind: "ginkgo", amount: .75 },
   build(site) {
     const plain = site.makeMatter(), stone = site.makeMatter({ instanced: true });
@@ -34,10 +34,12 @@ export const capital: Place = {
     site.trees("pine", [{ x: -55, z: -5, scale: 1.24 }, { x: -62, z: -9 }, { x: -39, z: 35, scale: .82 }, { x: -28, z: 39, scale: 1.32 }], { seed: 61, detail: .8 });
     site.rocks([[-54, -4, 1.9], [-51, -3, .9], [-48, -5, 1.1], [-36, 35, 1.4], [-29, 38, 2.2]], stone);
     site.rocks([[-9, -7, .7], [-11, -8.6, 1.2], [13, -5, .8], [15, -7, 1.5], [-3, 3, .4], [20, -18, 1.8], [6, -46, 2.4], [28, -48, 2.8]], stone);
-    const audience = seats.map(([x, z]) => Math.atan2(capital.shot.eye[0] - x, capital.shot.eye[2] - z) - site.seat.heading);
+    // Cloth trails downwind, which from here is to the left, so every emblem faces the visitor.
+    const audience = seats.map(([x, z]) => Math.atan2(capital.shot.eye[0] - x, capital.shot.eye[2] - z) - site.seat.heading + Math.PI);
     const facing = audience.map(yaw => new Spring(yaw));
     const cloth = banners(seats.map(([x, z], i) => ({ at: site.matrix(x, z, { sink: .15 }), dye: dyes[i], mark: i })), [1.25, 5.6]);
     site.own(cloth.group, cloth.shade);
+    site.keep(cloth);
     const own = seats.map(([x, z]) => site.point(x, site.y(x, z) - .15, z)), one = new T.Vector3(1, 1, 1), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), m = new T.Matrix4();
     const center = site.seat.world(...council);
     let speaker = -1, said = -99, turnOf = 0;
@@ -55,17 +57,19 @@ export const capital: Place = {
       }
       own.forEach((p, i) => {
         const heard = age - .15 - Math.hypot(p.x - ox, p.z - oz) / 10.2;
-        // Listeners turn towards the speaker without hiding their crests edge-on.
-        const front = audience[i], bearing = Math.atan2(ox - p.x, oz - p.z) - front;
-        const answer = i === speaker ? 0 : .82 * Math.sin(bearing);
+        // Listeners turn towards the speaker without hiding their crests edge-on, then the wind has the cloth back.
+        const front = audience[i], bearing = Math.atan2(ox - p.x, oz - p.z) - front, lee = Math.atan2(-shared.uWind.value.y, shared.uWind.value.x);
+        const answer = i === speaker ? 0 : .5 * Math.sin(bearing);
         const release = speaker < 0 ? 1.5 : 2.9;
         const listen = smooth(0, .44, heard) * (1 - smooth(release, release + .84, heard));
-        const target = front + answer * listen + (-.22 + .085 * i) * (1 - listen);
+        const loose = clamp(Math.sin(lee - front) * (Math.cos(lee - front) > 0 ? 1 : 0), -.5, .5) * .75 + .1 * Math.sin(time * .53 + i * 1.7);
+        const target = front + answer * listen + loose * (1 - listen);
         if (still || stage === 0) facing[i].set(front);
-        else facing[i].turn(target, 3.1 + .16 * i, dt);
+        else facing[i].turn(target, 2.2 + .16 * i, dt);
         cloth.set(i, m.compose(p, q.setFromAxisAngle(up, facing[i].x), one));
         site.cues[i] = still ? 1 : clamp((stage - .06 - i * .09) / .1);
       });
+      cloth.update(still ? 0 : dt, time);
     });
   },
 };

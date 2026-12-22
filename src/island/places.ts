@@ -25,6 +25,8 @@ export type Place = {
   /** Where the guide waits: x, height, z and the radius of its circle. */
   soar?: [number, number, number, number];
   drift: Drift;
+  /** Loose leaves the place scatters itself, on water or on a path. */
+  litter?: (typeof bitKinds[number])[];
   /** Seconds the scene takes to act itself out on arrival. */
   /** How much further than usual the mist behind the words reaches. */
   veil?: number;
@@ -109,7 +111,7 @@ export class Site {
     return mesh;
   }
   /** Trees in a few shared forms. Three shapes, turned and scaled, read as a wood. */
-  trees(species: Species, spots: { x: number; z: number; scale?: number; yaw?: number; sink?: number }[], o: { forms?: number; detail?: number; seed?: number; light?: string; dark?: string; at?: T.Matrix4[] } = {}) {
+  trees(species: Exclude<Species, "fern">, spots: { x: number; z: number; scale?: number; yaw?: number; sink?: number }[], o: { forms?: number; detail?: number; seed?: number; light?: string; dark?: string; at?: T.Matrix4[] } = {}) {
     const count = Math.min(o.forms ?? 3, spots.length);
     for (let f = 0; f < count; f++) {
       const seed = (o.seed ?? 20) + f, key = `${species}-${seed}-${o.detail ?? 1}`;

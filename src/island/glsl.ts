@@ -76,15 +76,28 @@ float dapple(vec2 p){
 }
 
 // Travelling gusts. x: bend in the wind direction, y: how bright the wave crest is.
+float windCall(vec2 p){
+  float ring=length(p-uGust.xy)-uGust.z*34.;
+  return uGust.w*exp(-ring*ring*.006);
+}
 vec2 windAt(vec2 p){
   vec2 q=p-uWindOffset;
   float broad=textureLod(uNoise,q*.0062,2.).r;
   float fine=textureLod(uNoise,q*.024+vec2(.31,.17),3.).r;
   float wave=smoothstep(.35,.73,broad*.73+fine*.27);
-  float ring=length(p-uGust.xy)-uGust.z*34.;
-  float call=uGust.w*exp(-ring*ring*.006);
-  float bend=uWind.z*(.22+1.05*wave)+call*.63;
-  return vec2(bend,wave*uWind.z+call*.65);
+  // Cat's paws: quicker ripples that race through the gust they belong to.
+  float paw=smoothstep(.42,.78,textureLod(uNoise,(p-uWindOffset*1.24)*.0088,2.).g),call=windCall(p);
+  return vec2(uWind.z*(.16+.72*wave+.74*wave*paw)+call*.63,wave*(.45+.95*paw)*uWind.z+call*.65);
+}
+
+// What the wind has done to things with weight: how far each patch leans and how fast it is swinging.
+uniform sampler2D uSway,uSwayHeavy;
+uniform vec4 uSwayBox; // middle xz, half width, width
+vec4 swung(sampler2D map,vec2 p){
+  vec2 e=abs(p-uSwayBox.xy)/uSwayBox.z;
+  float out_=smoothstep(.9,.99,max(e.x,e.y));
+  vec4 s=textureLod(map,p/uSwayBox.w,0.);
+  return out_>0.?mix(s,vec4(uWind.xy*windAt(p).x,0.,0.),out_):s;
 }
 `;
 

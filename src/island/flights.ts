@@ -55,7 +55,7 @@ export const flights: Record<string, Route> = {
     },
   },
   "capital>terraces": {
-    guide: "koi", seconds: 12, dusk: [.3, .6], level: 0, floor: 2.3,
+    guide: "koi", seconds: 12, dusk: [.44, .76], through: { hour: "riverSunset", turn: -64, span: [.12, .33, .45, .77] }, level: 0, floor: 2.3,
     there: {
       // Down the river behind a koi, low and quick, then up over the bank to see where it went.
       via: [[0, 6, 2.4, 6], [0, 21, 2.4, 3], [1, 56, 2.4, -1], [1, 38, 2.6, 6], [1, 23, 5.4, 17], [1, 7, 8.4, 20]],
