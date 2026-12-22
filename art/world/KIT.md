@@ -1,0 +1,476 @@
+
+## part_boats.py: 127
+- `bt_once(key, make)` Makes a thing the first time it is asked for, and keeps it.
+- `bt_with(word, other, make)` Builds something while one of the workshop's words means something else.
+- `bt_place(t)` A place on the thing itself, not in the world: it stays put when a boat moves, and shifts from copy to copy.
+- `bt_afloat(o)` Gives an object the same surfaces, worked out in its own space.
+- `bt_tidal(t, c, rough, h, *a)` What years do to a hull: soaked and dark at the water, a beard of weed along the edge, a rim of dried salt above it.
+- `bt_wetted(t, c, rough, h, *a)` Boards that have had water and fish over them all day: dark, shining patches between dry ones.
+- `bt_axes(P, up=UP)` Along, across and upright at every point of a path.
+- `bt_run(k, R, Q, tint, kind='wood', own=None, glow=0.0, side=None)` Long pieces, smooth along the grain and sharp across it. R: rings of corners (pieces, stations, corners, 3); Q: the same corners in the plane of the cut. side gives each long face its own colour.
+- `bt_square(w, h, c)` The corners of a squared timber with its edges planed off.
+- `bt_bar(k, P, w, h, tint, up=UP, c=None, kind='wood', own=None, glow=0.0)` A squared timber bent along a path: w across, h upright; both may change on the way.
+- `bt_bars(k, A, B, w, h, tint, up=UP, bow=0.004, c=None, kind='wood', own=None, glow=0.0)` Many straight timbers at once, each a little bowed as real ones are.
+- `bt_plank(k, A, B, N, t, tint, c=0.004, kind='wood', own=None, inside=None)` A board between its lower and upper edge lines, t thick on the side away from N.
+- `bt_studs(k, C, N, T, size=(0.05, 0.032, 0.003), tint=BT_COPPER, kind='patina')` Covers over nail heads: small bevelled plates lying on a surface. N points out of it, T runs along the plate.
+- `bt_along(P, gap, inset=0.0)` Evenly spaced places on a path, with the way it runs there.
+- `bt_carry(P)` A frame carried along a path without twisting: two directions square to it at every point.
+- `bt_rope(k, P, r, tint=ROPE, coarse=1.0, frayed=0.0)` Three-strand rope, really twisted. coarse > 1 saves faces far away; frayed leaves a brush of loose yarn at the end.
+- `bt_lash(k, C, D, R, turns=5, r=0.007, tint=ROPE, wide=None, sy=1.0)` A lashing: turns of cord round a pole at C that runs along D. sy squeezes it into an oval.
+- `bt_knot(k, at, s, r=0.007, tint=ROPE, yaw=0.0, tails=0.12)` A knot with two short ends.
+- `bt_coil(k, at, R=0.24, turns=6, layers=2, r=0.013, tint=ROPE, tail=None, seed=0)` A rope coiled down by hand: every ring a little off the last, its end trailing where it was dropped (a list of points).
+- `bt_bamboo(k, P, r0, r1=None, tint=BT_CANE, m=8, joint=0.42, cut=True)` A bamboo pole along a path, thicker at its joints, hollow where it was sawn.
+- `bt_staves(k, at, prof, n=18, tint=PINE_, t=0.016, sy=1.0, gap=0.0016, vary=0.16, kind='wood')` A vessel built of staves: prof is its outside, (radius, height) from the bottom up.
+- `bt_hoop(k, C, R, r=0.0045, tint=BT_CANE, strands=3, sy=1.0, m=72, turns=0)` A hoop of split bamboo, plaited round a tub.
+- `bt_tub(k, at, r0, r1, h, n=18, tint=PINE_, sy=1.0, fill=None, hoops=(0.17, 0.8), t=0.016, foot=0.02)` A coopered tub: staves, a sunken bottom, two plaited hoops. fill = (how full, colour of the water).
+- `Shell(s, lines, n=64)` The port side of a hull as a few long lines, bottom first, each running from stern to stem. It answers how wide and how high the boat is anywhere.
+- `bt_skin(k, sh, t=0.036, tint=BT_HULL, inside=BT_DECK, top=None, lap=0.03, joints=((0.36,), (0.62,), (0.45, 0.8)), nails=0.26, kind='hull', copper=BT_COPPER, stud=(0.062, 0.038, 0.003))` The planking of both sides: each strake laps the one below it, is pieced together at joints and nailed along every seam under copper covers.
+- `bt_stem(k, sh, w=0.13, deep=0.3, rise=0.5, tint=BT_HULL, cap=BT_BRASS, band='#8e2417', ahead=None)` The great raked timber the planks run into, thin at its front edge, with a metal cap and straps. Returns its middle line from under water to the tip.
+- `bt_headboard(k, sh, tint=BT_HULL, cap=BT_PALE)` The square raked bow of a river boat: planks across from side to side under a heavy head timber. Returns the middle line of its face.
+- `bt_rails(k, sh, w=0.13, h=0.05, tint=BT_PALE, rub=BT_DARK, out=0.02)` A cap along the top of both sides, and a rubbing strake just under it.
+- `bt_beam(k, sh, x, drop=0.12, w=0.17, h=0.12, past=0.13, tint=BT_PALE, tip='#d8cdb4', wedge=BT_DARK)` A beam through both sides: its ends stand out past the planks, painted, each with a wedge driven through.
+- `bt_ribs(k, sh, X, tint=BT_DECK, w=0.055, t=0.05, inset=0.036)` Frames that follow the inside of the planking from the floor to the rail.
+- `bt_floor(k, sh, x0, x1, z, wide=0.19, t=0.028, tint=BT_DECK, gap=0.006, holes=True, clear=0.045, seed=0, wet=0.0, camber=0.0)` Loose floor boards between two bulkheads, the outer ones cut to the curve of the hull.
+- `bt_wall(k, sh, x, z0, z1, tint=BT_DECK, wide=0.17, t=0.03, N=(1.0, 0, 0))` A bulkhead of upright boards across the boat, cut to the hull.
+- `bt_fish(k, kind, bend=0.0, fine=1.0, seed=0)` A fish about its own middle, snout to +x, belly down; bend curls it sideways, which is downhill once it lies on its side.
+- `bt_school(kind, n=3)` Registers a few differently curled fish of one kind.
+- `bt_ika(k, r)` A fresh squid, mantle to +x.
+- `bt_surume(k, r)` A squid split, pressed flat on a bamboo stick and hung to dry; it hangs from its middle at z = 0.
+- `bt_leaves(k, at, n, rx, ry, r, tint='#3f6a26', L=0.15, lift=0.0)` A bed of broad bamboo leaves, wet, laid every way.
+- `bt_ice(k, C, size, r)` Broken ice.
+- `bt_tubtai(k, r)` A wide low tub: red bream on wet leaves and broken ice.
+- `bt_pailsaba(k, r)` A pail of mackerel, heads down.
+- `bt_basketiwashi(k, r)` A flat basket of sardines, tipped in and still sliding.
+- `bt_pailika(k, r)` Squid in a pail of melting ice.
+- `bt_knife(k, at, yaw=0.0)` A fish knife: a deep blade, a magnolia handle and a horn ferrule.
+- `bt_board(k, r)` A cutting board in use: a bream half filleted, the knife laid down beside it, scales everywhere.
+- `bt_mesh(k, F, nu, nv, r=0.0017, tint='#6d7c66', hole=None, knots=True, slack=0.12)` Knotted net over any surface F(u, v), both from 0 to 1. hole(u, v) leaves out what is torn.
+- `bt_float(k, C, yaw, tint='#a4562c', s=1.0)` Net floats of light wood, burnt brown and threaded on the head rope.
+- `bt_heap(k, W, D, H, layers=5, cell=0.027, tints=('#3f5a50', '#557064', '#4a6a62', '#6d8272'), seed=0, floats=9)` Net thrown down in a mound: several layers, each bunched into its own folds, with the float line over the top.
+- `bt_needle(k, at, yaw, s=1.0)` A netting needle of split bamboo, wound with twine.
+- `bt_twine(k, r)` A ball of twine.
+- `bt_glassfloats(k, r)` Three blown-glass floats in their rope nets.
+- `bt_paper(k, at, prof, tint='#ff7a2c', core='#ffd890', glow=3.0, m=28, hot=0.42, sy=1.0)` Lit paper over hoops: prof is (radius, height) from the bottom; brightest round the flame, darker along every hoop.
+- `bt_lamp(mark='', tint='#ff7a2c', core='#ffd890', R=0.17, h=0.44, ribs=11, ink='#1a0f0c', band='#15100e', glow=3.0, shape=3.0)` A paper lantern that folds flat between two black rims, with its mark, hook and tassel; it hangs from z = 0.
+- `bt_kettle(k, r)` A cast-iron kettle covered in small studs, its handle wrapped in cane.
+- `bt_stove(k, r)` A little clay stove, coals bright in its mouth and in the vent below.
+- `bt_mino(k, r)` A straw raincoat on its peg, a broad hat over it; it hangs against -x, its peg at z = 0.
+- `bt_kasa(k, r)` A wide hat sewn from sedge, crown at z = 0.
+- `bt_charm(k, r)` What keeps a boat safe: a plaited straw rope tied round the stem, white paper streamers, a wooden tag and a small bell. The stem passes through the origin.
+- `bt_cushion(k, r)` A flat cotton cushion in blue and white check, dented where somebody sits, tufted, with corner tassels.
+- `bt_sandals(k, r)` A pair of straw sandals, stepped out of.
+- `bt_bailer(k, r)` A wooden scoop for bilge water.
+- `bt_anchor(k, r)` A four-armed iron anchor lying on its side, ring to +x.
+- `bt_firewood(k, r)` Split pine tied in a bundle for the fire basket.
+- `bt_waterjar(k, r)` A small cask of drinking water with a ladle across it.
+- `bt_oar(k, blade=3.7, loom=2.5, tint='#8f6a42')` A sculling oar on its pin at the origin: the blade runs down to -x, the loom up to +x, joined at a slight angle, wedged and bound.
+- `bt_tray(k, r)` Fish laid out in a shallow box, heads one way.
+- `bt_reeds(k, S_, x0, x1, s0, s1, tint='#a08a56', gap=0.012, rows=14, ragged=0.03, cords=(0.12, 0.5, 0.88), seed=0, strays=90)` A mat of reeds laid side by side and tied with cords. S_(x, s, lift) is the surface it lies on; the reeds run along s, their ends uneven.
+- `bt_rollmat(k, A, B, R=0.09, tint='#a08a56', seed=0)` A mat rolled up and tied in three places.
+- `bt_arch(sh, high, full=0.84)` The curve of a shelter from rail to rail: S(x, s, lift), s running from -1 over the top to 1.
+- `bt_shelter(k, sh, x0, x1, high=1.0, hoops=5, seed=0, tint='#9d8a5c', rolled=True)` A shelter of reed mats over bent bamboo, open at its front (+x) end. Returns the curve it follows.
+- `bt_pad(k, C, size, tint, yaw=0.0, stripe=None, puff=0.35, kind='cloth', m=17)` Something soft and square: folded bedding, a bundle, a bolster.
+- `bt_bedding(k, r)` A mattress rolled back, a folded quilt with a pattern of bars, a buckwheat pillow.
+- `bt_tackle(k, r)` A tackle box with its lid up: wooden winders full of coloured line, sinkers, a row of hooks in cork.
+- `bt_lures(k, at, d, n=6, seed=0)` Squid jigs hung in a row along a cord: shrimp-shaped, bright, with feathers and a crown of hooks.
+- `bt_rod(k, A, D, L=4.4, r=0.013, tint=BT_CANE, seed=0, line=1.2, band='#7a1f18', droop=0.12, weight=True)` A bamboo fishing rod from its butt at A towards D: silk bindings, wrapped grip, a bending tip, and the line with float, sinker and hook hanging from it.
+- `bt_fender(k, r)` A thick plug of old rope that keeps the planks off the quay; it hangs from z = 0.
+- `bt_scoopnet(k, r)` A long landing net lying along +x, its bag drooping.
+- `bt_squids(k, a, b, n=9, seed=0, drop=0.12)` Squid drying on a line between two points.
+- `bt_cloths(k, P, drop, tint, mark=None, folds=5, seed=0, band=None)` A strip of cotton hung over a line or rail along P, falling in soft folds; mark draws a pattern from (across, down) in 0..1.
+- `bt_child(o, c, at=None)` Hangs an object on another, in that one's own space.
+- `bt_lampglow(o, at, power, color='#ffae5e', r=0.12, flicker=0.0, name=None)` The light a flame gives, carried by the boat; flicker makes it breathe.
+- `bt_wind(g)` Which way the wind blows in an object's own space, however it has been turned.
+- `bt_written(text, X, Y, size, at=(0, 0), gap=1.02, down=True)` How deep each place (X, Y) lies inside big lettering (metres; negative outside).
+- `bt_dyed(name, ground, ink, edge, sun=None, sea=None, trim=None)` Dyed cotton for a flag: ground, a sun, three rows of scalloped waves, bold lettering with a resist line round it. sun = (x, y, radius, colour), sea = (height, wave, colours).
+- `bt_flag(o, name, at, w, h, mat, text='', size=0.5, where_at=None, seed=0, down=True, stiff=0.0)` A flag on its pole, flying down the wind whichever way the boat lies. at is the top of its edge along the pole; it is w long and h tall. stiff keeps the top edge out, as a rod does.
+- `bt_glare(t, alpha, color, power)` Light in the air that water mirrors too.
+- `bt_fire(o, name, at, s=1.0, power=60.0, seed=0, flames=5, sparks=26, smoke=True)` A living fire: crossed sheets of flame, sparks that rise and drift, a breathing light, smoke down the wind.
+- `bt_smoke(o, name, at, h=2.4, w=0.4, thick=0.5, warm=0.0, drift=0.75, seed=0, pale=None)` A thread of smoke or steam that rises, widens, leans down the wind and always turns its face to the camera. warm lights its foot from a fire.
+- `bt_rock(o, seed=0, heave=0.018, tip=0.006)` The slow breathing of a boat on calm water, added to whatever place and heading it is given.
+- `bt_transom(k, sh, x0, x1, tint=BT_HULL, t=0.045, beam=True, past=0.2, high=1.0, size=(0.19, 0.13))` The heavy stern board, set in between the sides and leaning aft from x0 at the bottom to x1 at the top, under a beam that carries the oar.
+- `bt_rudder(k, x, z0, z1, top=0.5, chord=0.62, tint=BT_HULL, tiller=1.6, rake=0.13, up=0.12)` A tall rudder hung on ropes, its blade cross-battened, its tiller running forward (+x) over the deck.
+- `bt_chain(k, A, B, link=0.045, r=0.0045, tint=IRON)` An iron chain, every other link turned.
+- `bt_cresset(k, r, glow=1.0)` An iron fire basket hung by three chains from its hook at z = 0; its floor is .78 below.
+- `bt_nameboard(k, r)` A carved name board: Matsukaze-maru, the Pine Wind.
+- `bt_swimmer(kind, i)` A fish in the middle of a stroke.
+- `bt_against(k, w, sh, x, v, e=1, out=0.01, size=1.0)` Sets a sub-model flat on the outside of the hull at x, v of the way up its top strake. The model's face is its -y side, its length runs along x.
+- `bt_well(k, sh, x0, x1, z, top)` A live well across the boat: water and swimming bream on the starboard side, a lid of loose boards to port with one board pulled back.
+- `bt_mending(k, x, z, y0, y1, seed=0)` An old net lying over a thwart, half mended: new twine in the tear, the needle still on its thread, the ball on the floor.
+- `bt_shell_of(k, sh, beams, floors, deck=(), ribs=(), top=None, tint=BT_HULL, rise=0.7, stem=(0.14, 0.32), skin={}, rail=(0.13, 0.05), beam=(0.17, 0.12, 0.13), pale=BT_PALE, cap=BT_BRASS)` The bare boat every working boat starts from: planking, stem, rails, beams, frames, loose floors (x0, x1, height) and fixed decks. Returns the stem's middle line.
+- `fisher(name, seed=0, lit=True, flags=True)` An eleven-metre fishing boat home from the night's work: rods, half-mended net, tubs of fish, live well, shelter, stove, fire over the bow, squid on a line, banners. Its hull object carries every lamp, flag and flame.
+- `bt_hatch()` A lid with two battens and a rope handle, about its own middle.
+- `bt_hungpole(k, foot, high, reach, yaw=0.0, r=0.016, lamp=None, seed=0, size=1.0)` A bent cane with a lantern on its end; returns where the lamp hangs.
+- `bt_sculler(k, sh, x, z, e=-1, blade=2.9, loom=1.6, yaw=0.1, dip=-0.3, at=0.55, deck=None)` A sculling oar on its iron pin at the stern, with the rope that holds its handle down to the deck.
+- `bt_trap(k, r)` A bamboo fish trap: a slatted barrel with a funnel for a mouth, lying along x.
+- `bt_blooms(tint, head='ball', leaf='#4c6b34', n=26, high=0.42)` A pail of cut flowers standing in water: ball (chrysanthemum), spike (iris), spray (small blossom on twigs).
+- `bt_fruit(k, r)` A woven tray heaped with persimmons, leaves still on them.
+- `bt_load(k, sh, what, r, x0, x1, z)` What a skiff carries between x0 and x1.
+- `sampan(name, seed=0, lamp=True, load=None)` A 7.4 m skiff sculled from the stern. load: traps, market, wood or flowers (chosen by the seed if not given).
+- `bt_floatlamp(tint='#ffb45e', ink='', w=0.2, h=0.26, glow=1.75, core='#ffe2a0')` A paper lamp on a wooden float, ready to be set on the water; its foot is at z = 0.
+- `bt_lotuslamp(k, r)` A paper lotus with a flame in it.
+- `bt_apart(P, gap)` Keeps only those points that stand clear of the ones before them.
+- `bt_garland(k, P, names, gap=0.4, size=0.5, tilt=0.06)` Small lanterns along a cord; returns where they hang.
+- `lanternboat(name, seed=0, adrift=26)` A 6.4 m boat heaped with paper lanterns ready to be set on the river, under two bamboo arches of small lamps; adrift of them already float beside it.
+- `bt_awning(k, X, half, z, sag_=0.06, tint='#d9cfb4', stripe='#27426b', over=0.35, valance=0.2, seed=0)` A striped cotton awning over cross bars at X: it hangs a little between them and ends in a scalloped edge.
+- `bt_wrapped(tint='#6b2a4a', mark='#d9c9a0')` A bundle tied up in a square of cloth.
+- `bt_umbrella(k, r)` An oiled-paper umbrella, folded, lying along x.
+- `bt_potted(k, r)` A young maple in a glazed pot, going home from market.
+- `ferry(name, seed=0, lit=True)` A ten-metre flat river ferry: benches down both sides under a striped awning, a bell, a fare box, a lamp at each corner, luggage left on the seats.
+- `bt_bale(k, r)` A straw bale of rice, bound with rope and closed at its ends with plaited lids; it lies along x on z = 0.
+- `bt_drum(text, ink, belt=None)` A straw-wrapped sake cask with the brewer's mark, roped top and bottom.
+- `bt_tilestack(k, r)` Roof tiles on edge in two rows, straw between them, tied down for the voyage: about .8 long and .55 wide.
+- `bt_bolts(k, x0, x1, y0, y1, z, r, layers=3)` Rolls of dyed cloth, laid side by side and stacked, a paper band round each.
+- `bt_tarp(k, F, nx=40, ny=26, tint='#7d7458', seed=0)` A sheet of old matting thrown over a load: F(u, v) is the shape beneath it.
+- `cargo(name, load='rice', seed=0, lit=True, sail=False)` A fourteen-metre river barge with a square bow. load: rice, sake, timber, tiles or cloth. sail=True sets its tall square sail; otherwise the yard lies lowered along the load.
+- `bt_furled(k, A, B, R, seed=0, tint='#b3a683')` A sail rolled up along its yard and tied every so often.
+- `bt_squaresail(k, x, z0, z1, w, seed=0, tint='#cfc3a2')` A tall square sail of narrow cloths laced side by side, full of wind; it faces +x.
+- `raft(name, L=15.0, n=9, seed=0, lit=True)` A timber raft on its way down river: barked logs roped to cross poles, a sweep on a crutch at each end, a mat tent, a fire on a bed of clay, the raftsmen's tools.
+- `bt_axe(k, at, yaw, tint='#8a6a42')` A felling axe left standing in the log it was working on.
+
+## part_things.py: 145
+- `th_thin(t, sh, c, k)` Lets light through a surface: k is the share that comes out on the far side.
+- `th_fine(t)` Planed wood that is used every day: straight quiet grain, dark where hands go, pale on its edges.
+- `th_gloss(t)` Lacquer that is wiped daily: deep, with the undercoat showing where edges are rubbed.
+- `th_polish(t)` Brass, steel and silver that somebody rubs up: fine scratches, thumb marks, dark in the hollows.
+- `th_leather(t)` Hide with its grain, creases, and a shine where it is sat on or held.
+- `th_feather(t)` A feather: a pale shaft, barbs that slant off it, a soft edge. loc runs along the shaft and across, half is its size.
+- `th_snow(t)` Packed snow: blue in its hollows, sparkling, and lit from within wherever glow says a flame stands behind it.
+- `th_still(t)` Water that stands in a bowl, a tub or a well.
+- `th_glass(t)` Thin blown glass: clear in the middle, bright at its rim.
+- `th_washi(t)` Paper or silk thin enough for the sun to come through.
+- `th_leaf(t)` A living or fallen leaf: midrib along loc x, side veins, brown at the rim.
+- `th_dust(t)` Grains: sawdust, soil, ash, rice, tea.
+- `th_ember(t)` Burning coal: grey ash outside, fire in the cracks. glow is how hot, tint its colour.
+- `th_reed(t)` Dry straw, rush and sedge kept under a roof: pale, fibrous, never mossy.
+- `th_print(t)` Dyed cloth. own picks the pattern in eighths: stripes, checks, waves, dots, hemp leaf, arrows, lattice, plain. The mark is cream on dark cloth and dark on pale; glow (0 to 1) quiets it to gold brocade.
+- `th_move(P, at=(0, 0, 0), yaw=0.0, tilt=0.0, roll=0.0, size=1.0)` Points turned the way Works.put turns a sub-model: roll about x, tilt about y, yaw about z.
+- `th_blocks(k, C, half, R, tint, bev=0.004, kind='fine', own=None, warp=0.0, glow=0.0)` Blocks with every edge taken off. R holds each block's own three axes; warp moves its corners the way an axe would.
+- `th_box(k, C, size, tint, yaw=0.0, tilt=0.0, roll=0.0, bev=0.004, kind='fine', own=None, warp=0.0, glow=0.0)` Chamfered blocks by centre and size.
+- `th_beam(k, A, B, w, h, tint, bev=0.004, kind='fine', own=None, warp=0.0, turn=0.0, glow=0.0)` Chamfered timbers from A to B, w across and h upright; turn rolls them about their length.
+- `th_frames(P, up=None)` Directions along a path, and two more that travel with it without spinning (or keep to up).
+- `th_tube(k, P, R, tint, m=8, kind='fine', own=None, glow=0.0, up=None, cap=1.0, turn=0.0, f=None)` An unbroken skin along a path. R is a radius per point, or two (across, upright). cap 1 rounds the ends, 0 leaves them open. f(angle) shapes the section.
+- `th_rod(k, P, r, tint, m=8, kind='fine', n=None, r1=None, own=None, cap=1.0, glow=0.0)` A round bar bent smoothly through a few points. r may be a list of radii along it.
+- `th_pole(k, A, B, r, tint='#8a6444', r1=None, kind='wood', crook=0.006, m=8)` A pole as it was cut in the wood: tapering, never quite straight.
+- `th_cane(k, A, B, r, tint=BAMB, r1=None, m=8, crook=0.004, P=None)` A bamboo pole whose joints stand out where its skin says they are. P bends it along a path instead.
+- `th_prof(p, bev=0.002, crease=32.0)` A turned outline with its sharp corners cut back and kept crisp: points, and which bands between them are real.
+- `th_lathe(k, prof, at=(0, 0, 0), tint=OAK, m=20, kind='fine', bev=0.002, yaw=0.0, tilt=0.0, roll=0.0, sy=1.0, glow=0.0, own=None, crease=32.0, wob=0.0)` Turned work [(radius, height)…] with crisp, broken edges. wob makes it slightly out of round, as a potter would.
+- `th_fill(outline, holes=())` Any flat outline (and holes in it) as four-cornered faces.
+- `th_cut(k, outline, thick, tint, kind='fine', at=(0, 0, 0), yaw=0.0, tilt=0.0, roll=0.0, bev=0.0015, holes=(), size=1.0, own=None, bow=None)` A plate sawn to an outline drawn in (x, z), facing -y and centred on y = 0. bow(x, z) bends it.
+- `th_stone(k, C, size, tint=STONE_, yaw=0.0, r=0.25, n=8, amp=0.03, seed=0, kind='stone', freq=3.0, taper=0.0, tilt=0.0, roll=0.0, chips=0.5, own=None, glow=0.0)` A dressed or a rolled stone: a block with rounded edges, uneven faces and knocked corners. r is how round (0 to 1), amp how rough, both against its size. Centre and full size.
+- `th_carve(f, lo, hi, n=48, snap=2)` A solid cut out of a rule: f(points) says how far outside the shape each one lies. Returns points and quads (hand them to th_solid).
+- `th_melt(k, a, *more)` Shapes joined the way clay is, over a seam k wide.
+- `th_twist(k, P, r, tint=ROPE, strands=3, lay=3.2, m=6, kind='rope', n=None, cap=0.6)` Rope laid up from strands that really wind round one another. r may change along it; lay is the length of one turn in rope widths.
+- `th_wind(k, A, B, r, turns=6, tint=ROPE, w=None, m=5, kind='rope')` Cord wound tightly round a bar between A and B.
+- `th_lash(k, at, d1, d2, r, tint=ROPE, w=0.006, turns=3)` Two crossing poles bound together, first one way, then the other. r is the radius of the bundle.
+- `th_strips(k, P, w, tint, kind='straw', N=None, own=None)` Many flat blades at once: P is (how many, points along, 3), w their width (a number, one each, or one per point).
+- `th_leaves(k, P, D, N, L, W, tint, fold=0.25, droop=0.3, kind='leaf', own=None, shape=((0, 0.12), (0.3, 0.92), (0.62, 0.8), (1.0, 0.03)))` Leaves (or petals, scales, feathers) with a creased middle, one per point: lying along D, facing N.
+- `th_net(k, P, gap=0.07, tint='#7a8570', r=0.0022)` Diamond netting stretched over a sheet of points.
+- `th_onto(f, x, z, y0=-0.3, y1=0.1, n=80)` Where a look along +y through (x, z) first meets a carved shape.
+- `th_stroke(k, f, P, w, tint, kind='gloss', off=0.0008, n=16, **kw)` A brush stroke painted on the front of a carved shape: P are (x, z) points, w its width, one or many.
+- `th_patch(k, f, outline, tint, kind='gloss', off=0.0008, **kw)` A flat colour painted on a carved shape inside an (x, z) outline.
+- `th_text(k, text, at, size, tint='#1a1412', kind='gloss', bow=None, down=True, gap=1.12, yaw=0.0, tilt=0.0, roll=0.0, own=0.6)` Lettering, size metres to a character, facing -y. bow(x, z) is how far back the surface under it lies.
+- `th_word(k, text, at, size, tint='#1a1412', kind='gloss', yaw=0.0, tilt=0.0, roll=0.0)` A whole word on one line, facing -y.
+- `th_mound(k, at, R, H, tint, kind='dust', seed=0, n=9, m=22, rough_=0.25, sy=1.0)` A small heap of something loose, thin at its rim.
+- `sawrack(k, r)` Every saw of the yard on one oak rack: 1.7 m wide, 1.6 m high.
+- `th_chips(k, r, n, rx, ry, at=(0, 0, 0), tint='#e2bd86', big=1.0)` Fresh chips and splinters lying about.
+- `hewing(k, r)` A log being squared by eye: half round and barked, half flat and fresh, the adze left standing in it. 2.6 m along x.
+- `th_grain(k, ring_, tint='#d9ab6d', kind='fine', crack=True)` The sawn end of a log: rings about its heart, and the checks that open as it dries. ring_ is the rim.
+- `th_shaving(k, r, at, w=0.05, L=0.5, r0=0.012, r1=0.05, start=1.2, yaw=None, loose=True, tint='#e6c08a')` A plane's shaving: a ribbon that springs up and winds into itself.
+- `plane(k, r)` A plane stopped halfway along a board, its last shaving still in its mouth. 1 m along x.
+- `shavings(k, r)` A drift of curled shavings, half a metre across.
+- `chiselroll(k, r)` Seven chisels in a canvas roll that is only half unrolled, with a mallet and a hammer. .75 m along x.
+- `inkbox(k, r)` The ink-line box on a marked board, its line run out to the pin. .62 m along x.
+- `plumbbob(k, r)` A tripod of canes holding a plumb line over a crossed stone. 1.55 m high.
+- `sawhorses(k, r)` A beam sawn half through on two horses: the saw waits in its cut over a heap of dust. 3 m along x, .85 m high.
+- `timberstack(k, r)` Squared cedar put up to dry, with a spacer between every course and stones to hold the cover. 3.7 x 1.2 x 1.2 m.
+- `tilestack(k, r)` Roof tiles as the kiln sent them: pans nested in roped piles, covers in a pyramid, one ridge demon waiting. 1.9 x .9 m.
+- `limetub(k, r)` A tub of lime plaster worked to cream, with hawk, float, paddle and a split sack. 1.3 m across.
+- `hoist(k, r)` Three poles, a pulley, and a sling of dressed stone hanging a hand above the ground. 3.3 m high, feet 1.25 m out.
+- `ladder(k, r)` A pole ladder leaning back on something at y = 1.1, z = 3.5: nine rungs, notched and lashed. Its feet are at the origin.
+- `stepladder(k, r)` A folding trestle ladder, 1.75 m high, steps towards -y.
+- `th_ink(k, at, S, w=0.0016, tint='#17131a', kind='gloss')` Pen lines on a level sheet: S is (n, 2 ends, xy).
+- `th_elevation(s=1.0)` The lines of a five-storey pagoda as a master would rule them, one unit high, foot at the origin.
+- `th_scroll(k, L=0.42, R=0.022, paper='#e6dcc0', knob=EBONY, tie=CORD, wrap='#5c6b52')` A rolled scroll along x, lying on z = 0.
+- `th_brush(k, L=0.22, tint='#c9a565', ink=True)` A writing brush along x, its tip at the origin.
+- `th_table(k, w, d, h, tint=WALNUT, top=0.045, leg=0.075)` A joined trestle table: tenons show through its legs, wedges hold the rail.
+- `drawingtable(k, r)` The master's table: the elevation under its stones, brushes, square, dividers, a lamp and cold tea. 1.75 x .9 m, top at .78 m; the lamp's flame is at (.68, .26, .98).
+- `th_inkstone(k)` A carved slate with its pool of ink, .14 x .1 m.
+- `th_cart(k)` The two-wheeled handcart, level: axle at (0, 0, .53), bed at .72 m, shafts along +x to 1.95 m.
+- `th_carted(k, load)` Sets a cart down on its shafts, with whatever load(heap) puts on its bed.
+- `handcart(k, r)` The handcart resting on its shafts with boards, a coil and a tool box still aboard. Along +x, 3.1 m long, 1.35 m wide.
+- `toolchest(k, r)` A travelling carpenter's chest standing open: tray lifted across it, saws in the lid. .95 x .5 m, lid up to .8 m.
+- `th_rodpiece(k, L=2.8, float_='#d8402a', bent=0.12, r=None)` A bamboo rod standing on its butt at the origin, line run down from its tip to the hook-keeper.
+- `rodrack(k, r)` Seven rods standing in a notched rack over a creel and a box. 1.25 x .5 m, tips at 3 m, facing -y.
+- `netpoles(k, r)` A long net hung up to dry between four poles, corks along its head, leads along its foot. 5.3 m along x, 2.3 m high.
+- `landingnet(k, r)` A hand net lying where it was dropped: a hoop of bent cedar, a deep bag, 1.75 m along x.
+- `th_trap(k, L=0.82, R=0.07, plug=True)` An eel trap along x: split bamboo bound in rings, a funnel in its mouth, a bung in its tail.
+- `eeltraps(k, r)` Five bamboo eel traps roped in a stack and one lying open. 1 x 1 m.
+- `th_baits(k, r)` A box of bait and tackle with its lid set aside: .4 x .28 m.
+- `th_matroll(k, L=0.95, R=0.1, tint='#c9b07a')` A straw mat rolled up along x and tied twice, lying on z = 0.
+- `strawmats(k, r)` Three rolled mats, a flat pile of four, and one thrown half open. 1.7 x 1.5 m.
+- `th_hat(k, R=0.27, H=0.145, tint='#d2ba86')` A conical sedge hat, its rim on z = 0: overlapped blades sewn down in rings over a bamboo frame.
+- `raincoat(k, r)` A straw cape and a sedge hat hung up to drip on a peg post. 1.85 m high, .75 m wide, facing -y.
+- `th_melon(k, at, R, r, cut=False, yaw=0.0)` A watermelon with its dark, ragged stripes; cut leaves the lower half, its red heart upwards.
+- `melons(k, r)` Watermelons on straw in a slatted tray, one cut open beside its knife, and a net of muskmelons. 1.25 x .75 m.
+- `th_tag(k, text, price=None, w=0.1, h=0.24, tint='#e9dcb8', ink='#1a1412', back=None)` A small lettered board hanging from z = 0, facing -y.
+- `pricetags(k, r)` Seven lettered boards on a cord, hung from z = 0 between two hooks 1.3 m apart along x.
+- `th_can(k, tint, label='茶', R=0.052, H=0.13, open_=False)` A lacquered tea tin with its paper label, standing on z = 0.
+- `teacans(k, r)` A tea seller's shelf: tins with labels, a big jar under a tied cloth, one tin open beside scoop and paper. .95 x .36 m, .78 m high.
+- `th_foldfan(k, R=0.24, spread=2.3, ground='#c02f1c', device='sun', ribs=17)` An open folding fan in the (x, z) plane, its pivot at the origin, facing -y.
+- `th_roundfan(k, ground='#2c5a86', mark='祭', R=0.125)` A flat round fan, handle down at the origin, facing -y.
+- `fans(k, r)` A stepped rack of open fans with round ones standing in a jar. 1.05 x .55 m, .95 m high, facing -y.
+- `th_mask(k, kind='fox', tint=None)` A lacquered mask with its painted lines, centred on the origin, facing -y.
+- `masks(k, r)` A stall-keeper's board of festival masks: foxes, a demon, a long-nose. 1.3 m wide, 1.75 m high, facing -y.
+- `th_wagasa(k, R=0.6, ground='#b3241c', band='#efe6d0', ribs=36, deep=0.3, handle=0.78)` An open paper umbrella, its crown at the origin, its shaft down -z: ribs, struts, coloured threads, oiled paper with a ring of white.
+- `umbrella(k, r)` An open paper umbrella set down on its rim and handle to dry, 1.2 m across.
+- `th_shut(k, ground, L=0.86)` A closed umbrella, head up, its handle end at the origin.
+- `umbrellabarrel(k, r)` A barrel of closed umbrellas, one open and leaning beside it. 1.5 m wide.
+- `umbrellarack(k, r)` Three open umbrellas shown on a slanting rack. 2.1 m wide, 1.9 m high, facing -y.
+- `th_chime(k, tint='#d8ecec', ink='#d8402a', strip='#e8c9c0', wind=0.3, seed=0)` A blown-glass wind chime hung from z = 0 with its painted flower, clapper and paper tail.
+- `windchimes(k, r)` A peddler's frame of glass chimes, paper tails all blown one way. 1.7 m wide, 2 m high.
+- `th_whirl(k, a='#c02f1c', b='#efe6d0', R=0.075, n=6)` A pinwheel's head in the (x, z) plane, facing -y: folded paper blades about a pin.
+- `th_whirlspots(r, n=17)` Where the pinwheels stand out of their straw bundle: root, head, and how each head is turned.
+- `pinwheels(k, r)` A straw bundle on a stand stuck full of paper pinwheels. 1.3 m high.
+- `th_bolt(k, tint, own, L=0.38, R=0.042, loose=0.0)` A bolt of dyed cloth along x with its board core and paper band, lying on z = 0.
+- `clothbolts(k, r)` A draper's low table: bolts in a heap, one thrown open over the edge, shears and a rule. 1.3 x .7 m, facing -y.
+- `scales(k, r)` A brass balance on its box, tea in one pan and weights in the other. .56 x .24 m, .58 m high, facing -y.
+- `th_abacus(k, digits='0070352618400000937')` A bead frame along x, .4 x .115 m, lying on z = 0. The beads show digits.
+- `abacus(k, r)` An abacus on an open account book, a brush beside it. .5 x .4 m.
+- `th_ledger(k, at=(0, 0, 0), yaw=0.0, W=0.38, D=0.26)` A stitched account book lying open, columns of writing on both pages.
+- `coinbox(k, r)` An iron-bound money box with a slotted lid, strung coins, loose coins, lock and key. .5 x .4 m.
+- `th_coals(k, r, at, n, rx, ry, size=0.035, glow=14.0)` Live charcoal: broken sticks lying on ash, hottest in the middle.
+- `th_steamer(k, R=0.2, H=0.085, lid=False)` One tier of a bamboo steamer, or its woven lid, on z = 0.
+- `steamers(k, r)` Bamboo steamers over a clay stove, the top tier open on its buns, the lid leaning by. .75 x .6 m, .95 m high; the fire's glow is at (0, -.26, .16).
+- `th_skewer(k, kind='bird', L=0.22, seed=0)` Something good on a stick along x: bird (meat and leek), dango (three dumplings), fish.
+- `skewers(k, r)` A long clay grill of live charcoal under wire, skewers half turned, sauce, brush and fan. .95 x .4 m, .5 m high; the glow is at (0, 0, .4).
+- `th_sweet(k, at, kind, seed=0)` One moulded sweet, 4 cm: flower, leaf, or ball.
+- `sweets(k, r)` A sweet-seller's two-step stand: dumplings on sticks, moulded flowers, fish cakes, a jar of sugar stars. .8 x .45 m, .42 m high, facing -y.
+- `th_temari(k, at, R, a='#c02f1c', b='#f0c040', c='#2f6a8a')` A thread ball wound in bands that cross at its poles.
+- `th_daruma(k, at, R=0.05)` The round red wishing doll: a painted egg with a pale face, heavy brows and one eye still blank.
+- `toys(k, r)` A toy-seller's step of tops, thread balls, wishing dolls, cup-and-ball, a drum on a stick. .95 x .4 m, .75 m high, facing -y.
+- `th_curtain(k, W=1.8, H=0.95, n=4, tint=INDIGO, text='風', mark='#efe6d0', seed=0, gust=0.09)` A split shop curtain hung from z = 0 on a cane along x, facing -y. text goes one letter to a panel.
+- `th_isle(x, y)` The lie of the land on the council's map, x and y in metres from its middle: height, and how far from the nearest river.
+- `maptable(k, r)` The council's round table: a carved land in a black sea, silver rivers, gilt towns, forests, fleets and pennants moved into a plan. 2.5 m across, rim at .78 m, peaks to 1 m.
+- `stool(k, r)` A folding camp stool: two crossed frames, brass pivots, a slung brocade seat. .5 x .42 m, .45 m high; you sit facing -y.
+- `seat(k, r)` The chair at the head of the council: a pierced and gilded back, curled arms, brocade cushion, footstool, on a matted dais. 1.9 x 1.7 m, 1.95 m high, facing -y.
+- `scrolls(k, r)` A lacquer rack heaped with scrolls and one drawn open on the mat before it: ink mountains. 1 x 1 m, .5 m high, facing -y.
+- `th_scrollbox(k, L=0.42, open_=False, text='山水図')` A paulownia box for one scroll, tied with cord, along x.
+- `inkset(k, r)` A writing box: stone, stick, water dropper, brushes on their stand, a sheet with one great character, seal and paste. .72 x .42 m, facing -y.
+- `th_crest(k, at, R, tint, kind='print', n=5, thick=0.003, own=0.99, bow=None, yaw=0.0, roll=0.0)` A round crest of n petals in a ring, flat in the (x, z) plane, facing -y.
+- `th_lames(k, rows, a0, a1, m, tint, lace, gap=0.03, sy=1.0, own=0.6, at=(0, 0, 0), trim=GOLD)` Armour plates laced in rows: rows are (height, radius); each plate overlaps the one below, cords cross every gap.
+- `th_helmet_kabuto(k, tint='#1a1a20', lace='#c0471c')` A ridged iron helmet with laced neck guard and a great gilt crescent. Its rim is at z = 0, front at -y.
+- `armour(k, r)` A laced suit set out on its chest: cuirass, shoulder guards, skirt and crested helmet on a bare wooden cross. .85 m wide, 1.72 m high, facing -y.
+- `th_katana(k, tint='#1b1413', wrap='#1d2a44', L=1.02, cord='#8c2f22')` A sheathed sword along x, edge up, its guard at the origin, hilt towards -x.
+- `swordrack(k, r)` Three swords on a black and gold stand. .8 m wide between the arms, 1.1 m with the swords, .66 m high, facing -y.
+- `th_tomoe(R, n=3)` Three whirling commas as outlines, for drums and lanterns.
+- `wardrum(k, r)` A great drum slung in a heavy timber frame, tacked skins, whirling crest, beaters on their pegs. 1.75 x .95 m, 2.1 m high, its face to -y.
+- `th_tassel(k, at, L=0.2, tint='#b3241c', cap_=GOLD, w=1.0)` A silk tassel with a gilt cap, hanging from at.
+- `signalfan(k, r)` A commander's fan: lacquered board in the shape of a gourd, gold sun, cords, on a small stand. .34 m wide, .72 m high, facing -y.
+- `th_cup(k, tint='#b9975a', cord='#c0291c')` One end of a string telephone: a cut of bamboo with a drumhead of paper, along x, its open mouth at -x, the string leaving at the origin.
+- `stringphone(k, A, B, drop=0.0, size=1.0, cord='#c0291c')` Two bamboo cups joined by one red string, hanging in the air from A to B (their drumheads). Adds to a heap; hold them up with cupstand or set them on something.
+- `th_cupstand(k, at, yaw=0.0, h=0.3)` A turned stand with a padded fork that holds one cup level at height h; the string leaves along yaw.
+- `cupphone(k, r)` The string telephone set up for a talk: two cups in their stands on a lacquer tray, one red string between them, slack coiled on the cloth. 1 x .36 m, .36 m high, along x.
+- `th_spyglass(k, ext=1.0)` A brass telescope along x, its big lens at +x end, eyepiece at the origin.
+- `spyglass(k, r)` A spyglass on its fitted cradle with cap and cloth. .8 x .22 m, .17 m high, along x.
+- `telescope(k, r)` The same glass on a tall tripod, turned up to the hills. 1.5 m high, looking along +y and a little up.
+
+## part_town.py: 134
+- `twn_lit(ribs=False)` Paper with a lamp behind it: pale by day, amber once light(lamps=…) is up, and lit for real by any lamp that stands behind it.
+- `twn_gilt(t)` Gold leaf over lacquer, rubbed through to the red ground here and there.
+- `twn_earth(t)` A street of trodden earth: pebbles pressed in, damp where it dips.
+- `twn_leaf(t)` Green things in pots and on the ground: light comes through them.
+- `twn_ink(t)` Paint on a board, thin where the brush ran dry.
+- `twn_scales(t)` Wet fish skin: small overlapping scales with a shine on them.
+- `twn_dry(make)` A surface as it looks when it is kept under a roof: no moss, no rain streaks, the edges polished by hands.
+- `twn_turn(yaw=0.0, tilt=0.0, roll=0.0)` The turn Works.put makes, as matrices.
+- `twn_sample(A, i, j)` Reads a grid of values between its points.
+- `twn_fine(V, q, step)` Flat lettering cut fine enough to follow folds: yields points and faces for each fineness needed.
+- `twn_flutter()` One set of nodes moves every cloth in town: a slow swell with quick ripples running down it.
+- `twn_setting()` Nodes that set small things down as copies; whatever hangs may swing.
+- `twn_lamp(power, color, r)` A lamp that comes on with light(lamps=…) and burns a little unsteadily.
+- `twn_thing(name, seed=0)` Files a prop among the town's small things and says which number it got there.
+- `Twn(s, seed=3)` A building in progress. Besides joinery it carries cloth that moves, lamps that light and small things set down as copies. `with k.here(place, yaw):` moves the whole workbench; done() returns one object with everything else hung o
+- `twn_again(o, at, yaw=0.0, k=1.0, lamps=True)` Another copy of a finished building with all that belongs to it, sharing its geometry.
+- `twn_text(k, text, at, size, tint='#1a1412', yaw=0.0, kind='townink', bend=0.0, down=True, gap=1.12, glow=0.0)` Lettering or crests, each `size` high, centred on the first one and running down (or centred across).
+- `twn_rough(i=0, e=10.0, bump=0.05, n=5)` A dressed block one unit across, its edges worn round (small e: rounder).
+- `twn_stones(k, C, size, tint='#8a857a', yaw=0.0, tilt=0.0, roll=0.0, e=10.0, bump=0.05, n=5, kind='stone', kinds=6)` Separate stones, every one a little different.
+- `twn_footing(k, w, h=0.22, d=0.32, tint='#7d786d', gap=0.62, z=0.0)` The row of cut stones a house stands on, along x.
+- `twn_frame(k, xs, h, tint=tSTAIN, s=0.13, rails=(), head=0.2, sill=True, pads=True)` Posts at xs, a sill, a head beam, and thin rails pegged through the posts at the given heights.
+- `twn_plaster(k, w, h, tint=tCLAY, patch=None, y=-0.015)` A clay wall between two posts, smoothed by hand. patch (x, z, size): there it has fallen off its split bamboo.
+- `twn_lap(k, w, h, tint=tSOOT, gap=0.19, y=-0.03, cleats=0.46)` Lapped boards with notched cleats over them, as on the weather side of a house or a castle.
+- `twn_planks(k, w, h, tint=tGREY, wide=0.2, y=-0.025, battens=True, ragged=0.0)` Upright planks of uneven width, nailed to rails, with battens over the joints.
+- `twn_lattice(k, w, h, cut='fine', tint=tSTAIN, y=-0.045, d=0.04, frame=True)` Wooden lattice, each trade with its own cut: fine, thick, family (tall slats with shorter children), grid, wide.
+- `twn_screen(k, w, h, glow=1.0, cells=(3, 7), skirt=0.3, tint='#7a5a3c', worn=0.03)` One sliding screen of paper on thin bars, a board at its foot; a square here and there has been papered anew, and one is torn.
+- `twn_shoji(k, w, h, glow=1.0, panels=2, open_=0.0, cells=(3, 7), skirt=0.3, tint='#7a5a3c', y=0.0, worn=0.03)` Paper screens on two tracks between posts. open_ (0 to 1) slides the last one back over its neighbour, a negative value the first one.
+- `twn_slits(k, w, h, tint=tWASH, glow=0.0, y=-0.03)` An upper window with bars as thick as a wrist, plastered over against fire.
+- `twn_shutter(k, w, h, out=0.9, tint=tGREY, lattice=False, prop=True)` A shutter hung from its top edge and propped open with a stick.
+- `twn_shutterbox(k, w=0.95, h=1.9, tint=tGREY, y=-0.06)` The narrow cupboard on the wall that swallows the night shutters; one still sticks out of it.
+- `twn_blind(k, w, h, down=0.7, tint='#b59a58', y=-0.12)` A reed blind let down part of the way, the rest rolled up in its cords.
+- `twn_noren(k, w, h, n=4, tint='#2b3a58', marks=(), y=-0.2, z=2.1, rod=True, slack=1.0)` A door curtain of n strips on a bamboo rod at height z. marks: (what, across, down, size, ink) for the whole curtain.
+- `twn_rail(k, w, h=0.85, style='bars', tint=tSTAIN, y=0.0, cap=None)` A balcony rail between two posts: bars, boards with a cut-out, or crossed.
+- `twn_skirt(k, w, h=0.82, out=0.4, tint='#9c8a55')` The bowed skirt of split bamboo that keeps mud and dogs off a town wall.
+- `twn_slope(run, rise, half, hollow=0.07, sag_=0.03, seed=0, uneven=0.01)` A roof plane as a rule S(metres along the eave, share of the way up): a little hollow, sagging in the middle, never quite true.
+- `twn_tiles(k, S, tint='#4b4f58', p=0.27, e=0.235, top=None, eave=True)` Pantiles laid one by one: each lifts over the one below, some have slipped, some are newer than the rest.
+- `twn_verge(k, S, tint='#4b4f58', sides=(-1, 1), r=0.06)` The sloping edge of a tiled roof: a line of half-round tiles with a skirt below them.
+- `twn_shakes(k, S, tint='#7d7064', wide=0.17, e=0.26, stones=0.5, battens=0.95)` A roof of split boards held down by poles and river stones.
+- `twn_under(k, S, wall, tint=tSTAIN, gap=0.36, t=0.052, every=False)` What a passer-by sees when looking up: boards on rafters, up to the wall at that share of the slope, and the edge board.
+- `twn_ridge(k, half, tint='#4b4f58', w=0.24, h=0.2, sag_=0.03, layers=4, ends=True, base=0.02)` The ridge: white mortar, courses of flat tile, a half-round on top and a carved end tile. It runs along x.
+- `twn_gutter(k, w, y, z, side=1, down=2.2, tint=tBAMB, basin=True)` Split bamboo under the eave, on iron hooks, running to a chain of little copper cups that hangs into a stone basin.
+- `twn_weeds(k, S, n=7, tint='#7d8a3a')` Grass that has seeded itself between the tiles.
+- `twn_pent(k, w, out=1.5, z=2.45, pitch=0.4, posts=(), tint=tSTAIN, tile='#4b4f58', kind='tile', gutter=0, seed=1)` A pent roof over a shop front: z is the height of its eave, out how far it stands from the wall. Arms from the posts carry a beam, the beam carries the rafters.
+- `twn_gable(k, w, d, z, pitch=0.48, over=1.05, side=0.42, tint=tSTAIN, tile='#4b4f58', kind='tile', wall=tCLAY, arms=(), ridge=(0.26, 0.22), seed=0, back=None, gegyo_=True)` A house roof with its ridge along x over a plan that starts at y = 0 and is d deep. z is the top of the walls. Returns the height of the ridge.
+- `twn_cap(k, P, wide=0.62, rise=0.17, tint='#4b4f58', e=0.2, ends=True)` The little tiled roof on top of a wall, along any path, both slopes and a ridge.
+- `twn_tiles_flat(k, S, tint, e)` Small tiles for wall caps, where the slope may bend and turn: pans with round covers and crested ends.
+- `twn_crest(name)` House crests as flat shapes, usable wherever a letter is: @plum @stars @tortoise @well @fan @comma @leaf @hill @drop.
+- `twn_prop(*seeds)` Registers one maker under several names: maker(k, r, *what).
+- `twn_jug(k, at, prof, tint, m=26, kind='glaze', glaze=None, cut=0.55)` A turned pot. Its glaze has run down over the bare clay and stopped where it liked.
+- `twn_bare(k, r)` A lantern still waiting for its paper.
+- `twn_okiandon(k, r, text)` The lit sign box that stands on the street.
+- `twn_fish(k, r, kind, L=None)` A fish worth buying: gill cover, eye, spined back fin, forked tail, scales. It lies along x with its nose to +x, upright, middle at the origin.
+- `twn_hungfish(k, r, kind)` A whole salted fish hung up by a rope through its jaw.
+- `twn_tuna(k, r)` Half a tuna on its board, cut face forward, with the long knife beside it.
+- `twn_squid(k, r)` Squid drying flat, split and stretched on a stick.
+- `twn_fishshelf(k, r)` A sloping tray of fish laid out on wet green leaves.
+- `twn_octopus(k, r)` Boiled octopus curled in a tub.
+- `twn_bundle(k, r, a, b)` A tied bundle of long vegetables lying across a counter.
+- `twn_string(k, r, tint, size, n)` Food strung up to dry; it hangs from z = 0.
+- `twn_leafy(k, r)` Bunches of leafy greens in a shallow basket.
+- `twn_ball(k, r)` The ball of cedar sprigs a brewer hangs out when the new sake is ready. It hangs from z = 0.
+- `twn_masu(k, r)` Square cups in a pyramid.
+- `twn_teajar(k, r, a, b, c)` A great jar for tea leaves, sealed with cloth and cord.
+- `twn_canisters(k, r)` Lacquered tea tins with paper labels, in a row and a half.
+- `twn_teachest(k, r)` An open chest of green tea with its scoop.
+- `twn_parasol(k, r, tint, band, open_=1.0, bare=False)` An oiled-paper umbrella: ribs, struts, a dark cap. Its handle runs down from the crown at z = 0.
+- `twn_foldfan(k, r, tint, ink, R=0.3)` A folding fan, open, painted; it stands on its pivot at the origin and faces -y.
+- `twn_flatfan(k, r, tint, ink, t='')` A round paper fan on a split bamboo handle, face to -y, its handle ending at the origin.
+- `twn_fanrack(k, r)` A stand of round fans in three rows.
+- `twn_roll(k, r, at, c, L=0.4, R=0.045, yaw=0.0)` One bolt of cloth on its core, the loose end tucked under.
+- `twn_boltshelf(k, r)` Shelves of folded cloth, colour beside colour. 1.7 m wide, its back at y = 0.
+- `twn_robe(k, r, tint, mark)` A robe spread on its lacquer rack for all to see. 1.5 m wide, stands on the floor.
+- `twn_plate(k, r, a, b)` A great dish on a wire stand, face to -y.
+- `twn_strawcrate(k, r)` Bowls packed in straw, half unpacked.
+- `twn_blade(k, kind, at)` One edged tool hanging down from a nail at `at`, face to -y.
+- `twn_toolboard(k, r)` A board of blades for sale: saws, knives, sickles, axes. 1.7 m wide, 1.5 m high, its back at y = 0.
+- `twn_hoes(k, r)` Hoes, rakes and spades standing in a barrel.
+- `twn_bins(k, r)` A tray of little compartments with nails, hinges and rings.
+- `twn_stove(k, r)` A clay range with two boiling cauldrons and a fire under each. 1.5 m wide.
+- `twn_seiro(k, r)` Square trays of cold noodles, stacked.
+- `twn_noodlebowl(k, r)` A bowl left steaming on the counter, chopsticks across it.
+- `twn_ladles(k, r)` A rail of strainers, ladles and a grater. It hangs from z = 0.
+- `twn_dough(k, r)` The board where noodles are being cut: folded sheet, rolling pin, knife, flour.
+- `twn_slips(k, words, w, z=0.0, ink='#1a1412', tint='#cfa870', size=0.075)` Wooden menu slips hung in a row on a wall, each with its dish.
+- `twn_scroll(k, r, text, pic)` A hanging scroll; it hangs from z = 0, face to -y.
+- `twn_flowers(k, r, tint, how)` A few stems in a jar.
+- `twn_bedding(k, r)` Folded quilts in a neat pile, two pillows on top.
+- `twn_desk(k, r)` A low writing desk: open book, brush on its rest, inkstone, a pile of ledgers.
+- `twn_foldscreen(k, r, tint, pic)` A folding screen of six leaves with a tree painted right across it. 2.7 m wide, 1.45 m high.
+- `twn_tansu(k, r)` A chest of drawers with iron straps and ring pulls. 1.1 m wide, its back at y = 0.
+- `twn_stepchest(k, r)` The staircase that is also a chest of drawers. 1.8 m long, climbing towards +x, its back at y = 0.
+- `twn_shelf(k, r, what)` A shelf against the wall with other people's belongings. 1.6 m wide, 1.75 m high, its back at y = 0.
+- `twn_dinner(k, r)` A little footed tray with supper on it.
+- `twn_floorlamp(k, r)` A paper lamp on the floor of a room.
+- `twn_hung(k, which, at, power=11.0, size=1.0, swing=0.05, yaw=0.0, cord=0.0)` A paper lantern hung at a place, with the light it gives. cord: how far below the hook it hangs.
+- `twn_mats(k, w, d, z=0.0)` Straw mats with cloth edges, laid so that no four corners meet.
+- `twn_shell(k, w, d, h, wall=tCLAY, floor='mats', tint='#5a3f2b')` The bare room: floor, walls between posts, a boarded ceiling on battens.
+- `twn_room(k, w, d, h=2.35, what='parlour', lit=1.0, wall=tCLAY, floor=None)` A furnished room: parlour, study, bedroom, dining, store, kitchen, feast or empty. lit is how bright its lamp burns, 0 for a dark room.
+- `twn_carve(k, text, at, size, depth=0.014, tint=tGOLD, kind='towngilt', down=False, gap=1.1, yaw=0.0)` Letters that stand out from a board.
+- `twn_board(k, text, w=1.9, h=0.6, tint='#4a2a18', ink=tGOLD, roof=True, down=False, at=(0, 0, 0))` A carved shop sign in a moulded frame, under a little roof of its own. Its foot is at the origin; it leans forward to be read.
+- `twn_solid(k, P, t, at, tint, yaw=0.0, kind='wood', ink=None)` A flat shape (points round its middle) sawn out of a board t thick, standing in the x–z plane.
+- `twn_shape(what)` Outlines for trade signs, about one metre high round their middle.
+- `twn_hangsign(k, what, text, z=2.6, out=0.75, size=0.8, tint='#c79a5c', ink='#1a0f0c')` A sign cut in the shape of what is sold, hung from an iron arm that stands out from the wall. Read from both ends of the street.
+- `twn_banner(k, text, h=3.4, w=0.62, tint='#a3271b', ink='#f0e6cc', at=(0, 0, 0), yaw=0.0, crest='@plum', face=0.0)` A tall banner on a bamboo pole, looped along its top and side, straining in the wind. The pole is at the origin.
+- `twn_suncloth(k, mark, w=1.7, out=1.2, z=2.35, tint='#2b3a58', ink='#efe6cc', name='')` The great cloth stretched from the eave to the street against the low sun, with the shop's mark on it. The wall is at y = 0, its foot is held by two stones.
+- `twn_steam(k, at, h=1.6, w=0.5, power=0.5, color='#ffe4c4')` Steam or thin smoke that climbs and frays.
+- `twn_rainbarrels(k, r)` The fire barrel every house must keep: a great tub with a pyramid of pails on its lid, each with the house's mark.
+- `twn_ladder(k, r)` A bamboo ladder, 3.4 m, standing up from the origin.
+- `twn_broom(k, r)` A twig broom leaning against whatever is behind it (towards +y).
+- `twn_firewood(k, r)` A stack of split logs between two stakes, 1.6 m long, .45 deep, their sawn ends to -y.
+- `twn_sandals(k, r)` Two pairs of wooden sandals left on the step.
+- `twn_sacks(k, r)` Hemp sacks slumped against each other, one open.
+- `twn_green(k, r, c, n, size, tint, up=0.8, wide=0.35, spread=0.12)` A tuft of leaves springing from one place.
+- `twn_potted(k, r, what)` A plant somebody waters every evening.
+- `twn_handcart(k, r)` A two-wheeled cart with its shafts on the ground, along x, still half loaded.
+- `twn_firerack(k, r)` The rack of fire buckets that rides on a roof ridge, under a small roof. The ridge runs along x through its foot.
+- `twn_shrine(k, r)` A little wayside shrine on a stone, with sake, a candle and a paper rope.
+- `twn_fence(k, w, h=1.5, tint='#a08a52')` A lane gate and fence of upright bamboo tied to rails with black cord.
+- `twn_ledgers(k, r)` Account books on their cords beside an abacus.
+- `twn_raincoat(k, r)` A straw raincoat and a sedge hat on one peg.
+- `twn_houseshrine(k, r)` The little shrine on a shelf high up in every shop, with paper zigzags, sake and evergreen.
+- `twn_coats(k, r)` Work coats and an apron on pegs.
+- `twn_dressing(k, w, d, h, seed=0)` Hangs the household's odds and ends on the side and back walls of a shop whose opening is at y = 0; h is its ceiling.
+- `twn_stand(k, w, y, z, d=0.55, tint='#8a6844', lean=0.0, cloth_=None)` A display bench on trestles, its top at height z.
+- `twn_storey(k, xs, h, fills, tint, rails=(), head=0.2, s=0.13, **kw)` One floor of wall: the frame, and in each bay whatever fills says (a function of the workbench, width and height).
+- `twn_half(low=1.0, board=tSOOT, wall=tCLAY, window=None, patch=False)` Boards below, plaster above, perhaps a small barred window in it.
+- `twn_side(k, d, zs, tint, wall, board=tSOOT, seed=0, windows=0.5, base=0.2)` The flank of a house, drawn along x from front to back: zs are the levels of its floors.
+- `twn_vent(k, w=1.5, h=0.5, tile='#4b4f58', tint=tSTAIN, glow=0.5)` The little raised roof that lets hearth smoke out through the ridge; the ridge runs along x.
+- `twn_wing(k, x, z0, z1, out, wall=tWASH, tile='#4b4f58')` A white fire wall that stands out between one house and the next, with a cap of tiles.
+- `twn_upstairs(k, xs, h, style, cut, tint, lit, wall=tCLAY, deep=2.5, rail=True)` An upper floor: what shows in each bay, and one or two furnished rooms behind it. style: slits, lattice, shoji or blinds.
+- `twn_mise(k, w, d, h, trade, wall, tint, lit, base=0.2)` The inside of a shop: a strip of earth floor behind the street, then the raised floor with everything that is for sale. The opening is at y = 0.
+- `twn_entrance(k, w, h, tint, dye, mark, lit, way=1)` The household door: sliding screens standing ajar, lattice over them, a short curtain, sandals on the step.
+- `twn_flank(k, d, zs, tint, wall, cut, crest, lit, seed, tile)` The side of a corner house, as good as its front: lattice bays with light behind, a skirt of split bamboo, a narrow roof.
+- `shop(name, trade='tea', w=7.2, floors=2, seed=0, d=7.5, lit=1.0, corner=0, tint=None, wall=None, upper=None, extras=True, col=None)` A merchant's townhouse, open to the street: goods under a tiled pent roof, a carved board above, rooms with their lamps lit upstairs. The middle of its front wall is at the origin, facing -y; the house runs back d metres. corner (
+
+## part_site.py: 62
+- `gp_once(key, make)` Builds a thing the first time it is asked for and remembers it.
+- `gp_clusters(raw=False)` Collection: 0 cluster, 1 corner cluster, both looking to -y.
+- `gp_grid(k, x0, x1, z0, z1, y, nx, nz, t, tint, kind='lacquer', deep=None)` Bars across an opening, with a frame.
+- `gp_lattice(k, x, w, z0, z1, y, K, glow, red, green)` Green upright bars, close together, before a lit paper screen.
+- `gp_shoji(k, x, w, z0, z1, y, K, glow, red, green)` Four sliding paper screens on two tracks, one pushed aside so that the lamp behind shows.
+- `gp_flame(w, h, n=22)` Outline of the bell-shaped window of a Zen hall, from its left foot over the point to its right foot.
+- `gp_kato(k, x, w, z0, z1, y, K, glow, red, green, white='#d8cfba')` White plaster with a flame-shaped window.
+- `gp_room(k, x, w, z0, z1, y, K, glow, red, green)` Shutters hooked up under the beam: a lit room with a shelf, a scroll, chests and a hanging lamp.
+- `gp_door(k, x, w, z0, z1, y, K, glow, red, green, ajar=0.5)` Panelled double doors on bronze hinges, one leaf standing open; a man-high wicket is cut into the other.
+- `gp_mirror(w)` The same parts seen in a mirror across x = 0.
+- `gp_lamps(name, at, kind='amber', size=1.0, power=60.0, root=None, seed=0)` Lit lanterns hung from the points at.
+- `gp_wash(name, at, to, size, tall, power, color='#ff9548', root=None)` A wide soft lamp nobody sees: the light a row of windows or lanterns throws.
+- `gp_podium(name, half, base, rail, skirt=14.0, lamps_=True)` Fitted stone with a moulded cap, stairs on all four sides, stone lanterns at their feet. Returns the object and where its lamps burn.
+- `gp_storey(root, name, f, kinds, glow, tile, red, dark, white, rail, seed=0, lit=1.0, board='匠')` A finished storey: one side of roof, eaves and balcony set down four times, walls that differ all round, and everything that is hung or carved as instances.
+- `gp_heads()` Collection: 0 gilt dragon, 1 tile-grey dragon for ridges, 2 raw wood.
+- `gp_rawstorey(root, name, f, stage, seed=0, lit=1.0, above=None)` An unfinished storey: its bones, then brackets, rafters, boards and first tiles as far as the crews have got.
+- `pagoda(name, w0=40.0, w1=23.0, floors=9, built=6, tall0=8.4, tall1=6.0, over=9.5, seed=0, spire=1.0, glow=2.4, tile='#323b46', dark=GPDARK, base=5.0, wall='#d8cfba', rail=GPRED, bay=4.4, post=GPRED, lit=1.0, fans=True)` The great tower. Storeys below built are finished and lit, the ones above are raw timber round a free centre pillar; built = floors gives it a roof and a bronze spire. Returns an object that carries all its parts, and a record of 
+- `scaffold(w, half, z0, z1, gap=3.4, lift=4.2, deep=2.4, sides=(0, 1, 2, 3), seed=0, tint=GPBAMB, plank='#a5814f', cover=1.0, mats=0.12, open_=None)` Cedar and bamboo lashed into bays round a square tower: uprights spliced and a little crooked, cross poles, plank walks, rails, ladders, wind mats, rope at every crossing. half is a number, or a rule giving half the width at any h
+- `gp_line(log)` How far out the eaves reach at any height, as a straight rule fitted to the roofs.
+- `rampway(name, log, upto=None, wide=4.2, clear=2.1, seed=0, lit=1.0, bents=(-0.9, -0.32, 0.32, 0.9), root=None, widen=1.7, landing=8.0)` A broad timber ramp that winds round the tower outside its eaves, on leaning log trestles, with cleats against slipping, rails and a lantern every few metres. upto is the storey (counted from 0) whose floor it reaches. Returns the
+- `gp_heap(k, at, R, h, tint, kind='plaster', seed=0, sy=1.0)` A loose mound.
+- `gp_curls(k, at, n, R, tint=GPSHAVE, big=1.0, seed=0)` Plane shavings: thin ribbons rolled into loose curls.
+- `gp_blade(k, L=0.62, w=0.2, teeth=24, handle=0.42, at=(0, 0, 0), yaw=0.0, pitch=0.0)` A pull saw: the blade widens away from the hand, teeth down, handle toward -x.
+- `gp_halfcut(k, r)` A beam on two horses, sawn half through; the saw waits in the kerf, dust lies under it, ink lines mark the next cuts.
+- `gp_hewn(k, r)` A log on low chocks, bark still on one end, the rest squared with the adze in shallow scoops.
+- `gp_planing(k, r)` A board on a sloping bench, the plane halfway down it, a long curl rolling out of its throat.
+- `gp_toolchest(k, r)` The carpenter's box with its lid leaning behind it: saws, chisels, mallets, the ink-line pot.
+- `gp_inkpot(k, r)` The ink-line: a hollowed ladle for soaked silk, a reel, and the line running out to its pin.
+- `gp_plumb(k, r)` Three poles and a brass bob over a mark on the floor.
+- `gp_parts(k, r)` Bracket parts ready to go up: bearing blocks in a pyramid, arms laid crosswise, each with its painted number.
+- `gp_scarf(k, r)` Two beams meeting in a hooked scarf, drawn a hand apart, with the wedges and a mallet beside.
+- `gp_stock(k, at, L, n, m, w, h, tint=GPRAW, yaw=0.0, seed=0, gap=0.06, mark=True)` Squared timber stacked in layers with spacers, ends numbered in red.
+- `gp_pans(k, r)` Pan tiles packed on edge with straw between them.
+- `gp_covers(k, r)` Round cover tiles stacked in a pyramid.
+- `gp_discs(k, r)` End tiles with their three commas, set out in a row against a rail.
+- `gp_carry(k, r)` The frame a tiler wears on his back, loaded and leaning on its prop.
+- `gp_ink(k, lines, at, w=0.006, tint='#15100d', yaw=0.0, stand_=False, s=1.0)` Drawn lines: each a row of (x, y) on a sheet lying at at, or standing and facing -y.
+- `gp_dragonlines()` The carver's drawing: the same head, in profile.
+- `gp_sketch(k, r)` A drawing pinned to a board on an easel.
+- `gp_chisels(k, r)` A cloth roll opened out, a dozen gouges in its pockets.
+- `gp_beast(k, r)` A ridge beast half out of its block: the head finished, the shoulders still in planes left by the gouge, the rest square with the outline inked on its side.
+- `gp_pots(k, r)` A tray of ground colours in bowls, brushes across a rest, drips where they stood.
+- `gp_ends(k, r)` A frame of beam ends, each painted by a different hand: clouds, bands and flowers, some still bare wood.
+- `gp_panel(k, r)` A carved cloud panel lying on two horses, one half painted, the other still pale wood.
+- `gp_towerlines(s=1.0)` The master's elevation of the whole tower, 1 high.
+- `gp_plans(k, r)` The master's table: the tower drawn on a sheet as long as a man, a floor plan over it, stones on the corners, brush and ink, a rule.
+- `gp_duty(k, r)` The duty board: one column and one colour for every crew, a wooden tag for each hand at work.
+- `gp_stove(k, r)` A clay range with two fires: kettle on one, steamers on the other.
+- `gp_block(k, r)` A pulley block: two oak cheeks, bronze sheave, iron strap and hook. It hangs from z = 0.
+- `gp_ropes(k, r)` Coils on a rack of pegs, blocks hanging between them.
+- `gp_sledge(k, r)` A timber sledge with two great beams chained down on it, runners along x.
+- `gp_cart(k, r)` A two-wheeled handcart loaded with tiles, propped on its shafts along x.
+- `gp_wheel(k, c, R, wide, tint=GPRAW, dark='#7a5232', turn=0.3)` A treadwheel seen from the side along x: double rims of sawn segments, clasped arms, tread boards worn pale, an axle with the rope wound on it.
+- `gp_sheave(k, c, r, yaw=0.0, tint='#a8803a', wide=0.12)` A pulley wheel with a groove and spokes; its axle lies across x.
+- `gp_corner(k, f, cut=0.66, tile='#323b46')` One corner of a roof finished on the ground: rafters, boards, tiles, ridge, dragon and bell, on a cradle of beams. Its middle is the origin.
+- `gp_rings(k, C, r, tint='#b98a3c')` One of the nine bronze rings of the spire, with its spokes and bells.
+- `crane(name, mast=15.0, reach=17.0, pitch=48.0, wheel=3.6, line=14.0, load='beams', tint=GPRAW, seed=0, lit=1.0, f=None, root=None, hood=True)` A treadwheel crane: sleepers, a pivoting mast in its frame, a braced jib with a bronze sheave, a wheel two men could walk in under a board roof, stone ballast, taut ropes and a tackle. It points along +x and stands on z = 0. load:
+- `GpCloth(s, seed=3)` A heap of sheets and lettering that ripples as one. fly gives each new part how loose it is, the way it moves and its own rhythm.
+- `gp_floor(k, w, d, tint='#a07a52', r=None)` Boards of uneven length on joists, w wide and d deep, from y = 0 out to -d, with a kerb at the edge.
+- `stage(name, craft='carpenters', w=11.0, d=7.2, seed=0, lit=1.0, reach=4.5, root=None)` A crew's platform: a boarded floor on cantilevered logs with raking struts, lashed rails, ladder, lamps and banner, and everything that crew works with left lying where they stopped. craft: carpenters, tilers, carvers, painters, m
+- `finished(name, w0=40.0, w1=23.0, floors=9, tall0=8.4, tall1=6.0, over=9.5, seed=0, far=False, glow=2.4, tile='#323b46', base=5.0, bay=4.4, lit=1.0, spire=1.0)` The same tower on the day it is done, with its bronze spire. far=True gives one light mesh for a distant ridge. Returns the object and the record of its storeys.
+- `greatwork(name='Great work', seed=0, lit=1.0, ground=True, **plan)` The whole landmark: tower, ramp, scaffold, stages for seven crews, three cranes, hoists, cradles, banners and some 350 lanterns. Stands on z = 0 round the origin, front to -y; it needs level ground 84 m square. plan goes to pagoda
