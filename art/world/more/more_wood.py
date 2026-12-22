@@ -72,14 +72,14 @@ def bamboo_hills():
          "#0b4225",(.95,1.95),lean=.08,shiver=.014,seed=113)
     # Two dark wings of the proscenium, open at the centre of the ridge.
     for s in (-1,1):
-        x,y = scatter(520,(2.9,16,-6,20),lambda x,y: (x>y*.703+.48)&(grade(x*s,y)<1.28),194+s)
+        x,y = scatter(520,(2.9,16,-6,20),lambda x,y: (x>(y*1.02+3.1 if s>0 else y*.703+.48))&(grade(x*s,y)<1.28),194+s)
         P = xy(x*s,y,-.53)
         P = P[clear(P,3.8,28)]
         grow("Spar grove",P,stems,["#266735","#699234","#20763b"],
              "#072515",(.82,1.43),lean=.056,shiver=.009,seed=53+s)
     # This smaller stand is on the ledge itself, leaving the stair visible.
     P = np.array([xy(x,y,-.24) for x,y in [(-3.16,3.35),(-4.59,4.66),(-4.92,5.51),(-4.58,5.98),
-                  (-3.82,4.39),(-5.9,7.32),(4.3,5.71),(3.91,4.1),(6.7,7.41)]])
+                  (-3.82,4.39),(-5.9,7.32),(8.4,6.6),(9.3,8.2)]])
     grow("Shafts above",P,stems,["#2a7c32","#88b833"],"#103820",(.89,1.16),lean=.054,shiver=.012,seed=10)
 bamboo_hills()
 
@@ -110,3 +110,104 @@ def copses():
     P = P[clear(P,2.85,3.8)]
     grow("Scrub",P,bushes,["#648d2b","#89ab27","#307930"],"#133c2a",(.65,1.86),lean=.068,seed=410)
 copses()
+
+# A sea of irises round the eight planks: violet in streams, white and blue where the water runs.
+def away_from(P, x, y):
+    d = np.full(np.shape(x), 1e9)
+    for a, b in zip(P, P[1:]):
+        v = b-a
+        t = np.clip(((x-a[0])*v[0]+(y-a[1])*v[1])/(v@v),0,1)
+        d = np.minimum(d, np.hypot(x-a[0]-t*v[0], y-a[1]-t*v[1]))
+    return d
+def iris_sea():
+    x,y = np.meshgrid(np.arange(-62,-24,.42), np.arange(85,118,.42))
+    mesh("Iris water", xyz(x,y,5.27+0*x).reshape(-1,3), grid(*x.shape)[(bed(x,y)<.35)[:-1,:-1].ravel()], water("Iris water","#0c4a4c",.2,.35,(.1,.04),kind="canal"))
+    x,y = scatter(2600 if quick else 6400,(-62,-24,85,118), lambda x,y: (bed(x,y)<-.2)&(away_from(yatsu,x,y)>1.3), 14)
+    u = fbm2(x/6.5,y/4.2,3,5)
+    P = xyz(x,y,np.maximum(land.at(x,y),5.12)-.05)
+    col = plants('iris',3,4)
+    for n,(tips,ok) in enumerate(((["#7646e8","#5a2fd0","#9b6bff"],u<.13),(["#fbf6ff","#e9e0ff"],(u>=.13)&(u<.23)),(["#3a55e6","#4d7cf2"],u>=.23))):
+        if ok.any(): grow("Iris %d"%n,P[ok],col,tips,"#2c5c2e",(1.15,1.75),lean=.1,shiver=.02,seed=40+n)
+iris_sea()
+
+# Silver grass on the near meadow. The wind has parted it in streets that all run one way.
+def silver_field():
+    x,y = scatter(3600 if quick else 10500,(-27,20,41,68), lambda x,y: (field(x,y)<-.2)&(land.sample(paths,x,y)<.12), 15)
+    a,b = x*WIND[0]+y*WIND[1], y*WIND[0]-x*WIND[1]
+    lane = np.abs(np.sin(b*.62+1.1*fbm2(a/13,b/7,3,9)*2.4))
+    ok = lane>.24
+    P = xy(x[ok],y[ok],-.06)
+    grow("Silver grass",P,plants('pampas',3,6),["#fff6e2","#f9e6c8","#ffeeda"],"#7f7a3a",(.8,1.35),lean=.3,shiver=.05,seed=7)
+    x,y = x[~ok],y[~ok]
+    grow("Flowers in the streets",xy(x,y,-.04),plants('clover',3,2),["#ffd23c","#ff8a3c","#fff2c0"],"#47702c",(1.6,2.6),seed=9)
+silver_field()
+
+# The ledge we stand on: deep moss, ferns, fallen bamboo leaves and stones, never a bare slope.
+def ledge_floor():
+    ok = lambda x,y: ledge(x,y)>-1.6
+    for s,box in ((-1,(-9.5,-1.1,1.2,9.5)),(1,(1.2,9.5,1.2,9.5))):
+        carpet("Ledge %d"%s, land, 'moss', seed=21+s, box=box, density=1.35, ok=ok, step=.055, tip="#8fb648", root="#21421f")
+    r = np.random.default_rng(33)
+    for kind,n,size,tip in (('fern',46,(.55,1.),"#6fae3c"),('hosta',18,(.5,.8),"#7fae62"),('iris',14,(.5,.75),"#7f6cf0")):
+        x,y = scatter(n*3,(-8.5,8.5,1.4,9.),lambda x,y: ok(x,y)&(np.abs(x)>1.5)&(np.hypot(x-3.3,y-5.0)>1.05),50+n)
+        x,y = x[:n],y[:n]
+        grow("Ledge "+kind,xy(x,y,-.03),plants(kind,3,5),tip,"#1d3a1c",size,seed=n)
+    k = Works(61)
+    for i in range(34):
+        x,y = r.uniform(-7.5,7.5),r.uniform(1.6,7.8)
+        if abs(x)<1.6 or not ok(x,y) or np.hypot(x-3.3,y-5.0)<.8: continue
+        s = r.uniform(.12,.55)**1.15
+        th_stone(k,xy(x,y,s*.12),(s*1.35,s,s*.72),"#6f7a68",r.uniform(0,6),.5,8,.1,i)
+    k.done("Ledge stones")
+ledge_floor()
+
+# Where the wishes are written: a low desk with ink still wet, blank strips under a pebble, red cord, tea.
+def desk():
+    at = np.array(xy(3.3,5.0,.0),float); yaw = -.42
+    k = Twn(64); r = k.r
+    with k.here(at,yaw):
+        # a small deck of split cedar on posts, so nothing stands on the slope
+        n = 11
+        for i in range(n): k.box((r.uniform(-.03,.03),-.98+i*.19,-.03),(2.5+r.uniform(-.06,.06),.182,.045),np.array(C_("#8a6f52"))*r.uniform(.7,1.15),r.normal(0,.004),kind="planks")
+        for x in (-1.05,0,1.05): th_beam(k,(x,-1.02,-.11),(x,.98,-.11),.09,.12,"#5a4230",.008)
+        for x in (-1.12,1.12):
+            for y in (-.9,.86): th_pole(k,(x,y,-3.2),(x,y,.62 if y>0 else .02),.062,"#5a4230",.055,"bark",.004); th_lash(k,(x,y,-.1),(0,0,1),(1,0,0),.075,ROPE,.009,4)
+        th_cane(k,(-1.3,.86,.56),(1.3,.86,.56),.03,"#8f9a48",.026); th_cane(k,(-1.12,.86,.3),(1.12,.86,.3),.02,"#8f9a48",.018)
+        k.box((0,.02,.012),(1.5,1.25,.02),"#b9b36a",kind="straw"); [k.box((s*.74,.02,.024),(.05,1.25,.012),"#27402c",kind="cloth") for s in (-1,1)]
+        th_box(k,(0,.1,.335),(1.08,.46,.035),"#7a4a28",bev=.008)
+        th_box(k,(0,.1,.3545),(1.0,.4,.004),"#27304f",kind="cloth",bev=.001)
+        for s in (-1,1):
+            th_cut(k,[(-.2,0),(.2,0),(.16,.3),(.05,.3),(0,.24),(-.05,.3),(-.16,.3)],.03,"#6a3f22",at=(s*.46,.1,.02),yaw=math.pi/2)
+        th_box(k,(0,.1,.12),(.9,.03,.05),"#6a3f22",bev=.004)
+        k.set("inkset",(-.33,.12,.357),.1,1.)
+        for i,c in enumerate(("#f7edd2","#f3cfd0","#cfe3c9","#cfdcf0","#f3e2a4")):
+            th_box(k,(.1+.012*i,.09+.006*i,.36+.0035*i),(.085,.36,.003),c,r.normal(0,.05),kind="paper",bev=.0008)
+        th_stone(k,(.12,.2,.39),(.075,.055,.036),"#5a6166",.4,.9,6,.05,4)
+        for i,c in enumerate(("#f7edd2","#f3cfd0")): th_box(k,(.33+.1*i,.07,.3605),(.085,.36,.003),c,-.12+.2*i,kind="paper",bev=.0008)
+        th_twist(k,np.array([(.3,.27,.36),(.36,.24,.365),(.43,.27,.36),(.47,.23,.365),(.4,.2,.36),(.34,.215,.366)]),.004,"#c9281c")
+        th_lathe(k,[(0,0),(.024,0),(.036,.02),(.04,.062),(.037,.063),(.033,.022),(0,.012)],(.46,.2,.357),"#3f6a5c",22,"glaze"); th_lathe(k,[(0,0),(.034,0)],(.46,.2,.398),"#7f9a3a",18,"gloss")
+        k.set("bt_kettle",(.62,-.38,.02),.6,1.); k.set("scrolls",(-.62,.42,.02),.4,.9)
+        th_lathe(k,[(0,0),(.13,0),(.17,.05),(.18,.15),(.165,.155),(.155,.06),(0,.03)],(-.6,-.35,.02),"#a87f45",26,"straw")
+        for i in range(9): th_rod(k,[(-.6+r.uniform(-.09,.09),-.35+r.uniform(-.09,.09),.1+.012*i),(-.6+r.uniform(-.1,.1),-.35+r.uniform(-.1,.1),.13+.012*i)],.012,("#c9281c","#e0b24a","#3f7a52")[i%3],6,"rope")
+        k.set("andon",(-.78,.22,.02),.2,.9); k.lamp((-.78,.1,.5),16.,"#ffb760",.1)
+    k.done("Writing desk on the ledge")
+    spot("Sun through the culms", at+(2.4,2.6,4.6), at+(0,0,.3), 62, "#ffe2a0", .5, 26).visible_glossy = False
+desk()
+
+# Wherever the camera comes close, the ground is grass and flowers, not paint.
+def along_the_way():
+    R = np.asarray(route_)[:,:2]
+    def near(x,y):
+        d = np.full(np.shape(x),1e9)
+        for a,b in zip(R,R[1:]):
+            v = b-a
+            t = np.clip(((x-a[0])*v[0]+(y-a[1])*v[1])/(v@v+1e-6),0,1)
+            d = np.minimum(d,np.hypot(x-a[0]-t*v[0],y-a[1]-t*v[1]))
+        return d
+    ok = lambda x,y: (near(x,y)<24)&offroad(x,y)&gardenwall(x,y)&(land.at(x,y)>.35)&(grade(x,y)<1.)&(y>30)
+    x,y = scatter(9000 if quick else 30000,(-80,40,30,235),ok,301)
+    P = xy(x,y,-.05)
+    grow("Turf by the way",P,tufts,["#6f9f38","#8db544","#4f8432"],"#22421f",(.7,1.6),lean=.09,shiver=.03,seed=302)
+    q = fbm2(x/6,y/6,3,77)>.16
+    grow("Flowers by the way",P[q][::3],plants('clover',3,2),["#fff4d2","#ffd45c","#ff9ab0"],"#3f6b2a",(1.2,2.3),seed=303)
+along_the_way()

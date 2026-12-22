@@ -15,58 +15,36 @@ weather(wet=.94, moss=.6)
 light((7, 16), "#b2dfeb", .56, "#122b37", "#659298", "#b5daca", "#435f6a", "#18262b",
       "#355c63", "#6f8991", "#1d3544", (.0, "#618082", 0.), shape=(3.8, 4., .78),
       mist=(.00058, .005, 6.), cloud=(.64, .3, .92), exposure=.4, lamps=.7, soft=7.)
+sun.visible_glossy = False                              # the break in the cloud should glint on the wet stones, not burn on them
 
 # Post road, gullies and the climb to the upper village.
 load_place("road")
 load_place("pass")
 load_place("wood")
-k = Works(8)
-k.box(pt(-7, -12.5, 1.75), (6, 7, 4), OLD)
-k.box(pt(-7, -12.5, 3.87), (7, 9, .55), "#2a3033")
-k.done("Teahouse")
-
 # Broken giant, root flare and fresh scar.
 load_place("cedar")
-spot("Blue edge", (3, 5, 14), COLLAR, 2300, "#addfff", 3.)
-spot("Fork", (5, -4, 13), pt(0, -4), 1020, "#bddff6", 7).data.specular_factor = .17
-spot("Tree", (-2, -4, 11), pt(0, 2, 2), 460, "#8dccdf", 5)
+spot("Blue edge", (3, 5, 14), COLLAR, 2300, "#addfff", 3.).visible_glossy = False
+spot("Fork", (5, -4, 13), pt(0, -4), 1500, "#bddff6", 7).visible_glossy = False
+spot("Tree", (-2, -4, 11), pt(0, 2, 2), 460, "#8dccdf", 5).visible_glossy = False
 
-# Bicycle, beam and red stand.
-k = Works(3)
-for s_ in (-.61,.61):
-    a = np.linspace(0, math.tau, 65)
-    k.tube(np.column_stack([s_ + .36 * np.cos(a), a * 0, .39 + .36 * np.sin(a)]), .037, "#171d21", 8, kind="metal")
-k.path([(-.61,0,.39),(-.24,0,.89),(.42,0,.89),(.61,0,.39)], .033, "#ffce72", kind="glaze")
-k.path([(-.61,0,.39),(-.07,0,.32),(.42,0,.82),(.36,0,1.18)], .033, "#ffce72", kind="glaze")
-k.box((-.3,0,1.), (.29,.15,.1), "#492716")
-k.pole((.36,-.35,1.18), (.36,.35,1.18), .028, IRON)
-k.blob((.47,0,1.19), .12, "#f6ffff", kind="paper", glow=24)
-BIKE = pt(.59, -4.6)
-k.done("Bike", at=BIKE, yaw=2.64)
-lamp = BIKE + xy(2.64) * .53 + UP * 1.19
-hit = pt(-2.6, -1.21, 2.52)
-spot("Beam", lamp, hit, 750, "#fff6d0", .04, 35)
-cone_of_light("In the beam", lamp, hit, .06, 1.1, "#fff7da", 1.22)
-k = Works()
-warn = pt(-1.24,-4.1,1.23)
-k.pole(warn-UP*1.23, warn, .06, OLD)
-k.blob(warn, (.49,.49,.7), "#ff1406", kind="paper", glow=5.)
-k.done("Stop")
-glowball("Alarm", warn, 125, "#ff1006", .39)
+# The bicycle, its lamp on the break, and the red light behind it.
+load_place("bike")
+BIKE = pt(.59, -4.6); HIT = pt(-2.6, -1.21, 2.52)
+bike, bike_lamp, bike_tail = bicycle("Bicycle", BIKE, 2.64, steer=-.31)
+aim = (HIT - bike_lamp) / np.linalg.norm(HIT - bike_lamp); beam0 = bike_lamp + aim * .06
+spot("Beam", beam0, HIT, 750, "#fff6d0", .04, 35)
+cone_of_light("In the beam", beam0, HIT, .05, 1.1, "#fff7da", 1.1)
+glowball("Tail lamp", bike_tail, 3.2, "#ff1c0c", .03)
+# A warm side from the board's lanterns and a cold edge from the break in the cloud, so the machine is the first thing seen.
+spot("Bicycle, warm side", BIKE + (1.9, -3.1, 2.3), BIKE + UP * .6, 520, "#ffd29a", .4, 27)
+spot("Bicycle, cold edge", BIKE + (-1.2, 2.9, 3.9), BIKE + UP * .7, 900, "#c4ecff", .4, 27).visible_glossy = False
 
-# Two sheets, side by side, and a roof above.
-B = pt(3.67, -5.52, 1.03); pitch = -.5
-across = xy(pitch); front = xy(pitch - math.pi/2)
-k = Works()
-k.box(B, (2.94,.12,1.6), "#533e26", pitch)
-k.box(B + UP * .92, (3.7,.99,.19), "#322c28", pitch)
-for e in (-1, 1):
-    c = B + across * e * 1.53
-    k.box(c-UP*.51,(.13,.16,2.92), OLD, pitch)
-    k.blob(c+front*.25+UP*.53,(.23,.23,.35), "#ffad55", glow=6, kind="paper")
-k.done("Roofed board")
-for i, (d, w) in enumerate(((-.36,2.08),(1.07,.636))):
-    picture("cysense-" + str(i), f"cysense-{i}.webp", B + across*d + front*.08, pitch, w, glow=.23, frame=None)
+# The fork: the closed road, the way round, the board, the tea house, and the weather over all of it.
+load_place("board")
+load_place("gang")
+glowball("Alarm", WARN, 118, "#ff1408", .16)
+load_place("tea")
+load_place("rain")
 
 # From the cloud to the saddle, then the climbing turn into snow.
 def key(f,p,az,el,lens=22.,roll=0.):

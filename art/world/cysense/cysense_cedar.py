@@ -18,7 +18,7 @@ def torn_bark(t, branch=False):
     dark = smooth(t, .0, .17, (g - .47).abs() + (fine - .5) * .11)
     ridge = .69 if branch else attr(t, "ridge", out="Fac")
     tone = mix(t, smooth(t, .27, .72, slab * .56 + g * .44), C_("#362523"), C_("#855636"))
-    tone = tone * (.58 + .76 * fine) * (.55 + .75 * ridge) * (.62 + dark * .46)
+    tone = tone * (.58 + .76 * fine) * (.55 + .75 * ridge) * (.62 + dark * .46) * (1. if branch else .42)
     moss = smooth(t, .22, .48, up * .59 + noise(t, p, 1.24, 6, .68) - .58 + .09 * ridge)
     tone = mix(t, moss, tone, mix(t, fine, C_("#1c291c"), C_("#708244")))
     tone = lichen(t,p*1.94,tone,.34)
@@ -37,6 +37,36 @@ def rooted(k, name):
     o = k.done(name)
     for slot in o.material_slots:
         if slot.material == SKINS["bark"]: slot.material = wet_roots
+
+def between(G, i, j):
+    """Reads a grid of points between its rows and columns."""
+    i = np.clip(i, 0, G.shape[0] - 1.001); j = np.clip(j, 0, G.shape[1] - 1.001); a, b = i.astype(int), j.astype(int); p, q = i - a, j - b
+    if G.ndim == 3: p, q = p[..., None], q[..., None]
+    return (G[a, b] * (1 - q) + G[a, b + 1] * q) * (1 - p) + (G[a + 1, b] * (1 - q) + G[a + 1, b + 1] * q) * p
+
+def strips(k, place, n, long, wide, lift, tint, seed, rows=17, cols=5, turn=.05):
+    """Long ragged strips of bark. place(along, across) gives points and normals for metres measured from each strip's middle."""
+    r = np.random.default_rng(seed); L = r.uniform(*long, n) ** 1.; W = r.uniform(*wide, n); v = np.linspace(-.5, .5, rows)[None, :, None]; c = np.linspace(-1, 1, cols)[None, None, :]
+    skew = r.normal(0, turn, n)[:, None, None]; wob = r.uniform(0, 6.3, (3, n, 1, 1)); along = v * L[:, None, None]
+    ends = 1 - .82 * np.clip((abs(v) * 2 - .62) / .38, 0, 1) ** 1.6; ragged = 1 + .22 * np.sin(v * 31 + wob[0] + c * 2) + .16 * np.sin(v * 67 + wob[1] - c * 3)
+    side = c * W[:, None, None] * .5 * ends * ragged + skew * along + .16 * W[:, None, None] * np.sin(v * 9 + wob[2])
+    along = along + c * r.normal(0, .035, n)[:, None, None] * (abs(v) * 2) ** 2 + r.normal(0, .02, (n, rows, cols)) * (abs(v) > .4)
+    P, N = place(along, side, r); base = r.uniform(*lift, n)[:, None, None]; curl = (r.random((2, n)) ** 5 * .2)[:, :, None, None]
+    up = base + (1 - c * c) * W[:, None, None] * .16 - .012 + curl[0] * np.clip(v * 2, 0, 1) ** 3 + curl[1] * np.clip(-v * 2, 0, 1) ** 3 + .006 * np.sin(v * 40 + wob[1]) * c
+    V = (P + N * up[..., None]).reshape(n, -1, 3); T = tint(N, r, n)
+    loc = np.stack([np.broadcast_to(along, (n, rows, cols)) + r.uniform(0, 60, n)[:, None, None], side + r.uniform(0, 60, n)[:, None, None], 0 * side], -1).reshape(n, -1, 3)
+    k._add(V, grid(rows, cols), T, 0., True, loc, (9., 9., 9.), "bark", r.random(n))
+
+def peel(X, N, u, a, scar):
+    """Everything the viewer can see of the trunk is covered in strips; the fresh wound is left bare."""
+    r = np.random.default_rng(166); m = X.shape[1]; row = np.interp; da = math.tau / (m - 1); n = 1500 if QUICK else 5200
+    S0 = r.uniform(-.45, 9.4, n * 2); A0 = r.uniform(-.75, 2.75, n * 2); i0 = np.interp(S0, u, np.arange(len(u))); j0 = (A0 + 1.45) / da; keep = between(scar, i0, j0) < .22 + .3 * r.random(n * 2) ** 3; S0, A0 = S0[keep][:n], A0[keep][:n]; n = len(S0)
+    R = np.interp(S0, (-1, 0, 4., 11.), (2.4, 2.2, 1.95, 1.8))
+    def place(along, side, r):
+        s = S0[:, None, None] + along; aa = A0[:, None, None] + side / R[:, None, None]; i = np.interp(s, u, np.arange(len(u))); j = (aa + 1.45) / da; return between(X, i, j), between(N, i, j)
+    def tint(N_, r, n):
+        up = np.clip(N_[:, 8, 2, 2], 0, 1); c = np.array([C_(x) for x in ("#6b4634", "#583a2c", "#7d5440", "#4a3128", "#8b6650", "#6f5a4c")])[r.integers(0, 6, n)] * r.uniform(.62, 1.25, (n, 1)); g = np.array(C_("#4f5a2c")); w = (np.clip(up * 1.25 - .42, 0, .8) * r.random(n))[:, None]; return c * (1 - w) + g * w
+    k = Works(166); strips(k, place, n, (.35, 2.3), (.045, .14), (.0, .035), tint, 167); k.r = r; rooted(k, "Strips of bark")
 
 def shaft():
     # Flutes follow a slow twist. Narrow ridges are lifted off the skin as separate curls below.
@@ -58,8 +88,9 @@ def shaft():
     X = axis(s) + N * r[..., None]
     skin("The hundred year flutes", X, material("Running sap and water", torn_bark),
          {"station":s, "girthing":twist*2.15, "ridge":seam, "wound":scar}, flip=True)
+    peel(X, N, u, a, scar)
     k = Works(65); r = k.r
-    for i in range(95 if QUICK else 258):
+    for i in range(60 if QUICK else 140):
         row = r.integers(2, np.searchsorted(u, 8.)); j = r.integers(.1 * m, .55 * m)
         n = r.integers(7, 31); idx = (slice(row, row + n), j)
         x, v = X[idx], N[idx]
@@ -70,12 +101,12 @@ def shaft():
         color = "#c98850" if np.max(scar[idx]) > .49 else r.choice(["#654133", "#472d23", "#8c6040"])
         k.sheet(np.stack((x - across - v*.018, x + v*.008, x + across), 1), color, kind="bark")
     k.done("Lifting bark and twisting threads")
-    return X, N
+    return X, N, u
 
 # A break goes through soft and hard wood in turn. Splinters share the grain of the limb.
 def fracture(k, p, d, r, fine=False):
     d = d / np.linalg.norm(d); e, f = frame(d, r * 4).T[:2]
-    rn = k.r; n = 56 if fine else 14
+    rn = k.r; n = 84 if fine else 14
     th = np.linspace(0., math.tau, n + 1)
     age = (.88 + rn.uniform(-.1, .09, n + 1)); age[-1] = age[0]
     v = np.outer(np.cos(th), e) + np.outer(np.sin(th), f)
@@ -89,16 +120,16 @@ def fracture(k, p, d, r, fine=False):
     split = fbm2(u*2.7, w*6, 3, 44) * .29 + ss(.58, .28, w+.39*u)*.24
     X = p + (edge - p)[None] * q[...,None] + d * ((1.-q**4)*split*r)[...,None]
     rings = np.sin(116 * (np.hypot(u-.16, w+.05) + .12*split + .003*np.sin(u*26)))
-    color = np.asarray(C_("#f1b977")) * (.79 + .24*q + .16*rings - .36*split)[...,None]
+    color = np.asarray(C_("#c98646")) * (.79 + .24*q + .16*rings - .36*split)[...,None]
     k.sheet(X, color.reshape(-1,3), soft=False, kind="wood")
     # Split staves and paper-thin strands, with the longest left at the far edge.
     j = np.arange(n); A = edge[j]; B = edge[j+1]
-    L = (.04 + rn.random(n)**2 * (1.62 if fine else 1.27) * ss(-.92,.19,v[j,2]))[:,None] * r
+    L = (.04 + rn.random(n)**2 * (3.1 if fine else 1.27) * ss(-.92,.19,v[j,2]))[:,None] * r
     tip = (A+B)*.5 + L * (d + .08 * v[j] + rn.normal(0,.1,(n,3)))
     heel = (A+B)*.5 - v[j] * (r*.11)
     V = np.stack([A, B, heel, A*.06 + tip*.94, tip, heel*.08 + tip*.92], 1)
     k._add(V, np.array([(0,1,4,3),(1,2,5,4),(2,0,3,5)]),
-           np.array(C_("#ffd291"))*rn.uniform(.45,1.25,(n,1)), kind="wood")
+           np.array(C_("#d99c56"))*rn.uniform(.35,1.2,(n,1)), kind="wood")
 
 def stump(k, points, radii, seed, fine=False):
     p = np.array([pt(*x) for x in points])
@@ -155,7 +186,7 @@ def upturned():
     k = Works(70); r = k.r; tangled = []; drip = []
     def branch(P, radii, order, seed):
         n = len(P); end = n-1
-        cracked = order < 2 and (order or seed in (0,3,5,6,8,11,12))
+        cracked = (order == 0 and seed in (3, 8, 12)) or (order == 1 and seed % 11 == 0)
         if cracked: radii[-3:] = np.maximum(radii[-3:], radii[0] * r.uniform(.135,.31))
         c = r.choice(["#694333","#54372a","#72442d","#553422","#432924"])
         k.tube(P, radii, c, (42,13,6)[order], .32 if not order else .0, 4., 0., seed)
@@ -233,7 +264,7 @@ def limbs():
     stand("Buried crown", star, boughs, math.pi + np.cos(a) * 1.04, r.uniform(5.,11.,len(s)),
           tilt=np.column_stack([a, -.14-.55*np.sin(a), 0*a]), tip=C_("#425e30"), root=C_("#13241a"))
 
-shaft_skin, shaft_normals = shaft()
+shaft_skin, shaft_normals, shaft_u = shaft()
 earth_plate()
 drip_roots = upturned()
 limbs()

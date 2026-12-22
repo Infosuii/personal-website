@@ -81,5 +81,14 @@ def finish(region):
             if door: fcntl.flock(door, fcntl.LOCK_EX)
             k = time.time(); bpy.ops.render.render(write_still=True); said("drawn", tag, f"{time.time() - k:.0f}s"); door and door.close()
         S.camera = cam
+    if "film" in args:                                                         # film A B [--step 2 --fps 60 --w 1600 --s 32]: frames A to B of the finished film; frames that exist are skipped, so it can be stopped and started
+        a, b = [int(v) for v in args[args.index("film") + 1:args.index("film") + 3]]; gap, rate = opt("--step", 2), opt("--fps", 60); folder = f"{SHOP}/film"; os.makedirs(folder, exist_ok=True)
+        im = S.render.image_settings; im.file_format = "PNG"; im.color_mode = "RGB"; im.color_depth = "8"; im.compression = 30; S.render.motion_blur_shutter = opt("--blur", .12) * 24 / rate
+        for F in range(a, b + 1, gap):
+            path = f"{folder}/{F:04d}.png"
+            if os.path.exists(path): continue
+            i = 1 + (F - 1) * 24 / rate; S.frame_set(int(i), subframe=i - int(i)); S.render.filepath = f"{folder}/part-{F:04d}.png"; door = open(os.environ["GPU_LOCK"]) if "GPU_LOCK" in os.environ else None
+            if door: fcntl.flock(door, fcntl.LOCK_EX)
+            k = time.time(); bpy.ops.render.render(write_still=True); os.replace(S.render.filepath, path); said("film", F, f"{time.time() - k:.1f}s"); door and door.close()
     if "save" in args:
         os.makedirs(f"{SHOP}/shores", exist_ok=True); S.frame_set(240); json.dump(corners, open(f"{SHOP}/shores/{region}.json", "w"), default=lambda v: [float(q) for q in v] if hasattr(v, "__len__") else float(v)); bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=f"{SHOP}/shores/{region}.blend", compress=True); said("saved", region)

@@ -293,3 +293,10 @@ def evening(i, t_, dusk):
     if k > .01: s_ = dial["cloud"].inputs; s_[0].default_value = s_[0].default_value * (1 - k) + .45 * k; s_[1].default_value = s_[1].default_value * (1 - k) + .42 * k; s_[2].default_value = s_[2].default_value * (1 - k) + .6 * k
     rim.data.energy = 5200 * k; cool.data.energy = 1500 * k; fill.data.energy = 520 * k; fill.hide_render = rim.hide_render = cool.hide_render = bool(k < .01); blaze[0][0].data.energy *= 3.2; S.view_settings.exposure += .12 * k + .42 * math.exp(-((i - 200) / 21) ** 2) * (REST != "home")
 hooks.append(evening)
+def leaving(i, t_, dusk):
+    """On the way out of DOOMSDAY the smoke of the five fires thickens until nothing else is left, glowing like embers."""
+    if REST != "leave": return
+    s = (i - END) / FPS; k = float(ss(3.9, 6.2, s)); c = (.34, .075, .03)
+    for j, s_ in enumerate(dial["fog"].inputs): s_.default_value = s_.default_value * (1 - k) + c[j] * k
+    dial["haze"].outputs[0].default_value += .0035 * float(ss(3.4, 5.1, s)) + .03 * float(ss(4.9, 5.8, s)) + .4 * float(ss(5.5, 6.25, s))
+hooks.append(leaving)

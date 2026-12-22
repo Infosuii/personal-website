@@ -17,10 +17,10 @@ def ab_ground(X, Y):
 
 # ---------------------------------------------------------------- petals on the water
 AB_DRIFT = [      # long rafts of petals, where the cherry sheds and the lake carries them: points, width, strength
-    ([(6.5, 16.2), (4.6, 15.6), (3.2, 19.4), (.6, 21.8), (-3.2, 22.6), (-8., 25.6), (-11.4, 32.), (-11.6, 44.), (-14.4, 60.), (-20., 84.), (-25., 112.), (-27.5, 150.)], 1.15, 1.),
-    ([(2.2, 9.6), (.4, 11.4), (-2.6, 12.4), (-6.2, 12.6), (-10.4, 14.8), (-15., 19.8), (-19.5, 28.), (-23., 42.)], .6, .8),
+    ([(6.5, 16.2), (4.6, 15.6), (3.2, 19.4), (.6, 21.8), (-2.4, 22.6), (-5.4, 25.)], 1.5, .8),
+    ([(2.2, 9.6), (.4, 11.4), (-2.6, 12.4), (-5.2, 12.8)], .7, .62),
     ([(1.4, 7.8), (-1.6, 9.2), (-4.4, 9.4), (-7.5, 10.2)], .34, .62),
-    ([(3., 26.), (.6, 29.4), (-.4, 36.), (3.4, 46.), (4.6, 62.), (1.2, 86.)], .9, .7),
+    ([(3., 26.), (.6, 29.4), (.4, 34.), (3., 41.)], 1.1, .55),
 ]
 def ab_rafts(x, y):
     """How thickly petals lie on the water, 0 to 1."""
@@ -41,7 +41,7 @@ def ab_water_(deep="#0c4a4c", shallow=(.62, .9, .82)):
         N = (vec(t, 0., 0., 1.) - s * (1., 1., 0.)).unit(); fr = t.nodes.new("ShaderNodeFresnel"); fr.inputs["IOR"].default_value = 1.33; put(t, fr.inputs["Normal"], N); gl = t.nodes.new("ShaderNodeBsdfGlossy"); put(t, gl.inputs["Color"], (.97, .98, 1.)); put(t, gl.inputs["Roughness"], .012 + breeze * .1); put(t, gl.inputs["Normal"], N)
         depth = attr(t, "depth", out="Fac"); see = 1. - smooth(t, .3, 2.6, depth); tint = mix(t, smooth(t, 0., 1.8, depth), (1., 1., 1.), shallow); rf = t.nodes.new("ShaderNodeBsdfRefraction"); put(t, rf.inputs["Color"], tint); rf.inputs["IOR"].default_value = 1.33; rf.inputs["Roughness"].default_value = 0.; put(t, rf.inputs["Normal"], N); tr = t.nodes.new("ShaderNodeBsdfTransparent"); put(t, tr.inputs["Color"], tint)
         lp = t.nodes.new("ShaderNodeLightPath"); m = t.nodes.new("ShaderNodeMixShader"); put(t, m.inputs[0], (E(t, lp.outputs["Is Shadow Ray"]) + E(t, lp.outputs["Is Diffuse Ray"])).sat()); t.links.new(rf.outputs[0], m.inputs[1]); t.links.new(tr.outputs[0], m.inputs[2]); body = surface(t, C_(deep), .6, spec=0., emit=tuple(v * .22 for v in C_(deep))); m2 = t.nodes.new("ShaderNodeMixShader"); put(t, m2.inputs[0], see); t.links.new(body, m2.inputs[1]); t.links.new(m.outputs[0], m2.inputs[2]); m3 = t.nodes.new("ShaderNodeMixShader"); put(t, m3.inputs[0], E(t, fr.outputs[0]).sat()); t.links.new(m2.outputs[0], m3.inputs[1]); t.links.new(gl.outputs[0], m3.inputs[2])
-        raft = attr(t, "raft", out="Fac"); cells = cellular(t, vec(t, x + a.split()[0] * .5, y, 0.), 16.); fine = noise(t, p, 3.4, 5, .7); lie = smooth(t, .3, .62, raft * 1.15 - cells * .42 + (fine - .5) * .7) * smooth(t, 19., 30., far); pet = surface(t, mix(t, fine, (.62, .34, .4), (.95, .76, .76)), .7, spec=.1, emit=(.05, .032, .034)); m4 = t.nodes.new("ShaderNodeMixShader"); put(t, m4.inputs[0], lie * .92); t.links.new(m3.outputs[0], m4.inputs[1]); t.links.new(pet, m4.inputs[2]); return m4.outputs[0]
+        raft = attr(t, "raft", out="Fac"); cells = cellular(t, vec(t, x + a.split()[0] * .5, y, 0.), 16.); fine = noise(t, p, 3.4, 5, .7); lie = smooth(t, .3, .62, raft * 1.15 - cells * .42 + (fine - .5) * .7) * smooth(t, 19., 30., far); pet = surface(t, mix(t, fine, (.74, .36, .44), (.97, .72, .76)), .7, spec=.1, emit=(.05, .032, .034)); m4 = t.nodes.new("ShaderNodeMixShader"); put(t, m4.inputs[0], lie * .92); t.links.new(m3.outputs[0], m4.inputs[1]); t.links.new(pet, m4.inputs[2]); return m4.outputs[0]
     return make
 def ab_lake():
     """The whole lake as one sheet: a fine net near the point, wider and wider meshes further out."""
@@ -54,4 +54,4 @@ def ab_turf_(t):
     c_ = c_ * mix(t, smooth(t, 0., 2.6, z * -1.), (1., 1., 1.), (.12, .42, .4)); return pbr(t, c_, .85 - damp * .55, gap * .014 * (1. - smooth(t, 1., 1.4, d)) + b * .03 + c * .006, spec=.4)
 def ab_point(quick=False):
     """The point itself, with the lake's bed round it, and the neck of land behind."""
-    st = .14 if quick else .075; L = Land((-14., 34., -13., 40.), st, ab_ground); d = ab_shore(L.X, L.Y); L.build("Point", material("Turf", ab_turf_), {"shore": np.clip(d, -9, 9)}); M = Land((33.8, 290., -45., 130.), 1.2, ab_ground); M.build("Neck", bpy.data.materials["Turf"], {"shore": np.clip(ab_shore(M.X, M.Y), -9, 9)}); said("point", L.Z.shape); return L
+    st = .14 if quick else .075; L = Land((-27., 34., -25., 47.), st, ab_ground); d = ab_shore(L.X, L.Y); L.build("Point", material("Turf", ab_turf_), {"shore": np.clip(d, -9, 9)}); M = Land((33.8, 290., -45., 130.), 1.2, ab_ground); M.build("Neck", bpy.data.materials["Turf"], {"shore": np.clip(ab_shore(M.X, M.Y), -9, 9)}); said("point", L.Z.shape); return L

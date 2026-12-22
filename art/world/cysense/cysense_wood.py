@@ -1,4 +1,39 @@
 # Standing cedars set back from the centre of the dive. A few great ones frame the wreck.
+def tuck(col, reach=3.1):
+    """Keeps the buttresses of a cedar to its own foot: past that they dive, instead of crossing the road at head height."""
+    for o in col.all_objects:
+        if o.type != "MESH": continue
+        v = np.zeros(len(o.data.vertices) * 3, "f4"); o.data.vertices.foreach_get("co", v); v = v.reshape(-1, 3); d = np.hypot(v[:, 0], v[:, 1])
+        v[:, 2] -= ss(reach - .7, reach + .9, d) * ss(6.5, 4., v[:, 2]) * 5.; o.data.vertices.foreach_set("co", v.ravel()); o.data.update()
+
+def near_cedar(at, size):
+    """The one at the left edge of the picture: every root goes into the bank before it reaches the road, and its low branches roof the view."""
+    col = treecol('sugi', 'hero', 1, seed=5, crown=.4, each=35 if QUICK else 66, spread=8.94)
+    # Turn it until no buttress of its own points at the road.
+    V = np.concatenate([np.array([v.co for v in o.data.vertices]) for o in col.all_objects if o.type == "MESH" and len(o.data.vertices) < 4_000_000]); V = V[(V[:, 2] > .55) & (V[:, 2] < 2.2)]
+    b = ((np.arctan2(V[:, 1], V[:, 0]) % math.tau) / math.tau * 72).astype(int) % 72; reach = np.zeros(72); np.maximum.at(reach, b, np.hypot(V[:, 0], V[:, 1])); reach = reach * (reach < 14)
+    turns = [max(reach[(j - s_) % 72] for j in range(-13, 15)) for s_ in range(72)]; best = int(np.argmin(turns)); NEAR_YAW = best / 72 * math.tau; said("Near cedar turned", round(NEAR_YAW, 2), "reach to the road", round(turns[best], 2), "worst", round(max(turns), 2))
+    # Whatever would still cross the wall goes underground there.
+    c, s_ = math.cos(NEAR_YAW), math.sin(NEAR_YAW)
+    for o in col.all_objects:
+        if o.type != "MESH": continue
+        v = np.zeros(len(o.data.vertices) * 3, "f4"); o.data.vertices.foreach_get("co", v); v = v.reshape(-1, 3); wx = at[0] + (v[:, 0] * c - v[:, 1] * s_) * size
+        v[:, 2] -= ss(-4.75, -3.5, wx) * ss(5., 3., v[:, 2]) * 3.; o.data.vertices.foreach_set("co", v.ravel()); o.data.update()
+    plant("Cedar by the wall", (at - UP * .75)[None], col, np.array([[0., 0., NEAR_YAW]]), np.array([size]), .003, .001, seed=1, tip=np.array([C_("#426241")]), root=np.array([C_("#101c19")]))
+    k = Works(92); r = k.r; P, R, L = [], [], []
+    for h, az, long, drop in ((7.5, .3, 5.1, 1.3), (6.9, -.02, 4.6, 1.3), (7.9, .72, 4.7, 1.), (6.5, -.42, 4., 1.25), (6.2, .5, 3.3, .8)):
+        t = np.linspace(0, 1, 18)[:, None]; w = np.cumsum(r.normal(0, .035, (18, 3)), 0); Q = pt(-7.24, -5.46, h) + xy(az) * (1.2 + long * t) + UP * (.3 * np.sin(t * 2.4) - drop * t ** 2) + w * t
+        k.tube(Q, .1 * (1 - t[:, 0]) ** .8 + .011, "#4d3322", 10, .1, kind="bark")
+        for i in range(4, 18):
+            for s in (-1, 1):
+                a = az + s * r.uniform(.45, 1.15); l = r.uniform(.5, 1.35) * (1.25 - i / 18); v = np.linspace(0, 1, 6)[:, None]; T = Q[i] + xy(a) * l * v - UP * (.35 * l * v ** 2) + r.normal(0, .015, (6, 3)) * v
+                k.path(T, .017, "#4a3221", 5, r1=.004, kind="bark")
+                for j in range(1, 6):
+                    for _ in range(2): P.append(T[j]); R.append((r.normal(0, .35), r.uniform(.1, .75), a + r.normal(0, .55))); L.append(r.uniform(.5, 1.05))
+        P.append(Q[-1]); R.append((0., .6, az)); L.append(1.2)
+    k.done("Low branches"); n = len(P); g = np.array([C_(x) for x in ("#4c6a3a", "#3f5c34", "#5a7440")])[r.integers(0, 3, n)] * r.uniform(.7, 1.25, (n, 1))
+    plant("Low sprays", np.array(P), boughs, np.array(R), np.array(L), .1, .03, seed=4, tip=g, root=g * .34)
+
 def plantation():
     r = np.random.default_rng(243)
     trees = [(-7.24,-5.46,1.02), (-6.04,5.71,1.06), (-10.3,10.6,1.19),
@@ -13,11 +48,13 @@ def plantation():
     X,Y,U = np.array(trees).T; A = bank.points(X,Y,-.42)
     # Sink the near roots into the torn bank. Keep the outer row out of the beck.
     A[:,2] = np.maximum(A[:,2],rz(Y)-.3)
+    near_cedar(A[0], U[0]); A, U, Y = A[1:], U[1:], Y[1:]
     lower = Y > -73
     for name,j,gap,spread in [("Trunks in cloud",~lower,.49,5.31),("Cedar gates",lower,.38,8.94)]:
         # An occasional last tier is jittered above the tip in the original sugi maker.
         with np.errstate(invalid="ignore"):
             obj=sugi(name,A[j],U[j],2,crown=gap,tip="#426241",root="#101c19",each=35 if QUICK else 66,spread=spread)
+            tuck(treecol('sugi','forest' if j.sum() > 12 else 'hero',min(int(j.sum()),3),2,crown=gap,each=35 if QUICK else 66,spread=spread))
         if obj and obj.data.attributes.get("size"):
             for a in obj.data.attributes["size"].data:
                 if not math.isfinite(a.value): a.value=1.
@@ -37,8 +74,6 @@ def plantation():
             yaw=r.uniform(-math.pi,math.pi) if p[1]>-70. else r.choice((.21,2.96))+r.uniform(-.45,.45)
             length=r.uniform(3.1,7.4) * (1. if p[1]>-70. else .63)
             P.append(p + UP*z); R.append((r.uniform(-.42,.42), r.uniform(-.19,.32),yaw)); scale.append(length)
-    for q,a,l in [(6.48,.24,4.11),(6.37,-.03,3.46),(5.85,-.32,2.79),(5.98,.75,3.26)]:
-        P.append(pt(-7.24,-5.46,q)); R.append((.04,.062,a)); scale.append(l*1.18)
     plant("Eaves of green",P,boughs,np.array(R),np.array(scale),.074,.016,
           tip=np.tile(C_("#45633d"),(len(P),1)),root=np.tile(C_("#16261d"),(len(P),1)))
 

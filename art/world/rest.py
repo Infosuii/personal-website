@@ -33,7 +33,7 @@ if REST == "home":
         t = s[k + 2]; q = (t / P_) % 1; g = ease((q - .1) / .08) * (1 - ease((q - .42) / .08)) + ease((q - .62) / .06) * (1 - ease((q - .9) / .06))      # two rests on open wings each time round
         home.append(frame_(F[HOLD], pos[k + 2], stance(vel[k + 2], acc[k + 2]), beat(t / P_ * 8) * (1 - g) + (GLIDE + (.03 * math.sin(t * math.tau / P_ * 3), 0, 0, 0)) * g, np.array(F[HOLD]["tail"]) + np.array([0, .06 * math.sin(math.tau * q * 2), .05 * g, 0])))
     F = home
-elif REST == "beacons":
+elif REST in ("beacons", "leave"):
     END = len(F) - 1; BACK = 16.8; P_ = 10.; n = int((P_ + .7 + .3) * FPS); T1 = P_ - BACK / FPS
     where = lambda i: (lambda j, u: seen(j) * (1 - u) + seen(min(END, j + 1)) * u)(int(i), i - int(i)); go = lambda i: (seen(i)[:3, 3] - seen(i - 2)[:3, 3]) / 2 * FPS
     A_, B_ = seen(END), where(END - BACK)
@@ -46,6 +46,13 @@ elif REST == "beacons":
         R = tidy(R * (1 - k0 - k1) + tidy(A_[:3, :3]) * k0 + tidy(B_[:3, :3]) * k1); g = ease((t - 1.6) / .5) * (1 - ease((t - 3.6) / .4)) + ease((t - 4.9) / .4) * (1 - ease((t - 6.9) / .4)); w = beat((END - 352) / 25 + t * (9 - BACK / 25) / T1)
         w = w * (1 - g) + GLIDE * g; w = w * (1 - k0) + np.array(F[END]["wing"]) * k0; tl = np.array(F[END]["tail"]) * (1 - ease(t / T1)) + np.array(F[int(END - BACK)]["tail"]) * ease(t / T1); more.append(frame_(F[END], path(t), R, w, tl))
     F = F + more
+    if REST == "leave":      # `--rest leave`: out of DOOMSDAY. Past the fire basket, up between the signal towers and into their smoke. Frames 989 to 1367.
+        LEAVE = 6.3; ts_ = [0, 1., 2.1, 3.2, 4.2, 5.2, LEAVE]; p0 = np.array(F[END]["cam"][12:15], float)
+        way = spline(ts_, [p0, (87.6, 7.2, 236.4), (86.6, 9.3, 252.), (90.2, 15.8, 273.), (94.6, 26., 291.), (94., 38.5, 310.), (88.5, 53., 331.)], np.zeros(3), np.array((-5., 13., 19.)))
+        turn3 = spline(ts_, [(8.285, 7.007, 0.), (9., 6.6, 0.), (18., 7.6, -3.), (21., 9.6, -4.4), (9., 4.6, 2.6), (-3., 3., 3.4), (5., 8.5, 0.)], np.zeros(3), np.zeros(3)); F = F[: END + 2 + int(LEAVE * FPS)]
+        for k in range(END + 1, len(F)):
+            t = min((k - END) / FPS, LEAVE); y_, p_, q_ = np.radians(turn3(t)); f_ = np.array((math.sin(y_) * math.cos(p_), math.sin(p_), math.cos(y_) * math.cos(p_))); r_ = np.array((-f_[2], 0., f_[0])); r_ /= np.linalg.norm(r_); u_ = np.cross(r_, f_)
+            r_, u_ = r_ * math.cos(q_) + u_ * math.sin(q_), u_ * math.cos(q_) - r_ * math.sin(q_); p = way(t); F[k] = {**F[k], "cam": [*r_, 0, *u_, 0, *-f_, 0, *p, 1]}
 if REST != "home":      # high over the towers the bird is a speck, so it is drawn larger the further it climbs away
     for i in range(335, len(F)): m = np.array(F[i]["eagle"], float).reshape(4, 4); m[:3, :3] *= 1 + .6 * ease((i - 334) / 50); F[i] = {**F[i], "eagle": m.ravel().tolist()}
 def rehang(h):
