@@ -1,0 +1,10 @@
+REGION = "t_make"; WIND = (.94, .34, 0.); import os, sys; HERE = os.path.dirname(os.path.abspath(__file__)); exec(compile(open(HERE + "/forge.py").read(), "forge.py", "exec"))
+light((-52, 24), "#ffd08a", 3., "#2f7cae", "#d8e3da", "#ffe0a0", fog="#b9c8d0", mist=(.0002, .006, 0.), cloud=(.5, .5, .8), exposure=.9, lamps=1.)
+mesh("Floor", [(-400, -200, 0), (400, -200, 0), (400, 900, 0), (-400, 900, 0)], [(0, 1, 2, 3)], material("Floor", lambda t: surface(t, (.12, .11, .09), .9)))
+p, log = pagoda("Pagoda"); p.location = (0, 170, 0); said("pagoda", len(p.data.polygons)); w = Works(); top = log[-1]["top"]
+hw = lambda z: np.interp(z, [f["z"] for f in log], [f["eave"] + 1. for f in log]); s = scaffold(w, hw, log[5]["z"], top + 6); c = w.done("Scaffold"); c.location = (0, 170, 0); people("Crew", s[::9] + (0, 170, 0)); said("scaffold", len(s))
+c, e = crane("Crane"); c.location = (4, 168, top + 1)
+k, zr = keep("Keep"); k.location = (78, 150, 0); k, zr = keep("Keep2", 24, 24, 4, tile=(.3, .05, .03)); k.location = (-80, 150, 0); said("keeps")
+people("Crowd", np.column_stack([np.linspace(-22, 22, 40), np.full(40, 60.), np.zeros(40)]), walkers); L = lamps("red"); string_of("String", [((-20, 58, 9), (22, 58, 9), 3.)], L)
+picture("Shot", "claudhino-board.webp", (30, 70, 8), -.2, 12.); cloth("Flag", np.stack([np.stack([np.full(24, x), np.full(24, 62.), np.linspace(14, 2, 24)], -1) for x in np.linspace(-30, -26, 8)], 1), np.linspace(0, 1, 8)[None], material("Silk", crest_("#a8201a", "#f0dfb8", 5)), .6)
+look((14, -30, 26), (6, 170, 64), 24); finish("t_make")

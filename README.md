@@ -86,6 +86,9 @@ CHROME_PATH=/path/to/chromium npm run stills
 
 Leave the name off to rebuild all of them. The scripts expect an NVIDIA card.
 
+I'm also rebuilding the island as filmed Blender scenes, in [`art/world`](art/world).
+`npm run dev:film` runs the site with the clips made so far.
+
 ## Gallery sources
 
 The project descriptions draw on my public [GitHub profile](https://github.com/Infosuii)

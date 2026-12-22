@@ -1,0 +1,6 @@
+REGION = "t_land"; import os, sys; HERE = os.path.dirname(os.path.abspath(__file__)); exec(compile(open(HERE + "/forge.py").read(), "forge.py", "exec"))
+light((-52, 20), "#ffd08a", 3.3, "#2f7cae", "#d8e3da", "#ffe0a0", fog="#b9c8d0", mist=(.00035, .006, 0.), cloud=(.5, .5, .8), exposure=.6)
+r = rock("Gorge", grass="#5b6a26"); y = np.linspace(-80, 900, 60); L, P, N = cliff("L", np.column_stack([-95 + 26 * np.sin(y / 120), y]), -4, lambda u: 210 + 40 * np.sin(u * 9), r, 1100, 300, 1, 1); R, P2, N2 = cliff("R", np.column_stack([110 + 22 * np.sin(y / 90 + 2), y]), -4, lambda u: 190 + 50 * np.sin(u * 7 + 2), r, 1100, 300, 2, -1)
+a = np.linspace(0, math.tau, 60)[:-1]; T, P3, N3 = cliff("T", np.column_stack([10 + 38 * np.cos(a), 330 + 34 * np.sin(a)]), -4, 95, r, 520, 220, 3, 1, closed=True); cap("Tc", P3, r, 5.)
+mass("Volcano", "volcano", (900, 6200, -60), 1150, 1500, massif("Vol", line=.5)); mass("Far", "range1", (-300, 3400, -120), 700, 520, massif("Ran", line=.8), 8)
+said("built"); look((0, -40, 40), (12, 330, 78), 24); finish("t_land")

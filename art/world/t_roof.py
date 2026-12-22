@@ -1,0 +1,5 @@
+REGION = "t_roof"; WIND = (.94, .34, 0.); import os, sys; HERE = os.path.dirname(os.path.abspath(__file__)); exec(compile(open(HERE + "/forge.py").read(), "forge.py", "exec"))
+light((-52, 30), "#ffd08a", 3., "#2f7cae", "#d8e3da", "#ffe0a0", fog="#b9c8d0", mist=(.0002, .006, 0.), cloud=(.5, .5, .8), exposure=.9, lamps=1.)
+mesh("Floor", [(-400, -200, 0), (400, -200, 0), (400, 900, 0), (-400, 900, 0)], [(0, 1, 2, 3)], material("Floor", lambda t: surface(t, (.12, .11, .09), .9)))
+b = Build(); b.fish = .8; b.box((0, 0, 4), (9, 7, 2), WHITE); stonebase(b, 11, 9, 0, 3); b.roof((0, 0, 5), 9, 7, 3.6, 1.6, None, TILE, .5); b.done("A").location = (-7, 26, 0); b = Build(); b.box((0, 0, 1.5), (8, 6, 3), STRAW); b.roof((0, 0, 3), 8, 6, 3.4, 1.1, None, STRAW, .6, .1, .5, 5); b.done("B").location = (8, 24, 0)
+look((0, 6, 5), (0, 26, 5.2), 26); finish("t_roof")

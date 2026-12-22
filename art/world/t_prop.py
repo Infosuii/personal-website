@@ -1,0 +1,6 @@
+REGION = "t_prop"; WIND = (.94, .34, 0.); import os, sys; HERE = os.path.dirname(os.path.abspath(__file__)); exec(compile(open(HERE + "/forge.py").read(), "forge.py", "exec"))
+light((-52, 34), "#ffd8a0", 3., "#2f7cae", "#d8e3da", "#ffe0a0", fog="#b9c8d0", mist=(.0002, .006, 0.), cloud=(.5, .5, .8), exposure=.9, lamps=1.)
+mesh("Floor", [(-400, -200, 0), (400, -200, 0), (400, 900, 0), (-400, 900, 0)], [(0, 1, 2, 3)], material("Floor", lambda t: surface(t, (.16, .14, .11), .9)))
+names = [n for n in KIT if n not in globals().get("DONE_", ())]; k = Works(1); pick = os.environ.get("PROPS", "").split(",") if os.environ.get("PROPS") else names; cols = int(os.environ.get("COLS", 11)); gap = float(os.environ.get("GAP", 1.05))
+for i, n in enumerate(pick): add(k, n, ((i % cols - (cols - 1) / 2) * gap, 4.5 + (i // cols) * gap * 1.25, .75 if n.startswith("lamp_") else 0), .35 if n not in ("write",) else 0.)
+k.done("Props"); print("props", len(pick), [n for n in pick][:80]); H = float(os.environ.get("EYE", 4.2)); look((0, -1.5, H), (0, 4.5 + (len(pick) - 1) // cols * gap * .55, .3), float(os.environ.get("LENS", 32))); finish("t_prop")

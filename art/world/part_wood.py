@@ -1,0 +1,65 @@
+
+# ================================================================ trees
+def foliage_(through=.45, snow=0., rough=.62, spec=.2, glow=0.):
+    def make(t):
+        o, d = attr(t, "own", out="Fac"), attr(t, "deep", out="Fac"); c = mix(t, smooth(t, 0., 1., d), inst(t, "root"), inst(t, "tip")) * (.6 + .75 * o) * (.82 + .36 * rnd(t))
+        if snow: z = node(t, "ShaderNodeNewGeometry", "True Normal", True).split()[2].abs(); c = mix(t, smooth(t, .95 - snow, 1.25 - snow, z * .75 + o * .5) * smooth(t, .15, .6, d), c, (.8, .86, .95))
+        return surface(t, c, rough, spec=spec, through=through, emit=c * glow if glow else None)
+    return make
+leafage, snowed, blossom = material("Leafage", foliage_()), material("Snowed", foliage_(.2, .55)), material("Blossom", foliage_(.6, 0., .7, .1))
+def leaves_(P, D, N, L, W, fold=.0):
+    """One four-cornered leaf per point, lying along D and facing N."""
+    P, D, N = (np.asarray(x, float) for x in (P, D, N)); D = D / (np.linalg.norm(D, axis=1)[:, None] + 1e-9); s_ = np.cross(D, N); s_ /= np.linalg.norm(s_, axis=1)[:, None] + 1e-9; n = len(P); L, W = (np.broadcast_to(np.asarray(x, float), (n,))[:, None] for x in (L, W)); m = P + D * L * .42; return np.stack([P, m + s_ * W / 2, P + D * L + UP * fold * -L, m - s_ * W / 2], 1)
+def leafmesh(name, Q, deep, mat, seed=0, col=None): n = len(Q); r = np.random.default_rng(seed); return mesh(name, Q.reshape(-1, 3), np.arange(n * 4).reshape(n, 4), mat, True, None, {"own": np.repeat(r.random(n), 4), "deep": np.repeat(np.broadcast_to(deep, (n,)), 4)}, col)
+def ball(n, r): v = r.normal(size=(n, 3)); return v / np.linalg.norm(v, axis=1)[:, None]
+def bend(P, n=24): P = np.asarray(P, float); l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; from_ = np.linspace(0, l[-1], n); k = np.array([np.interp(from_, l, P[:, i]) for i in range(3)]).T; [k.__setitem__(slice(1, -1), (k[:-2] + 2 * k[1:-1] + k[2:]) / 4) for _ in range(3)]; return k
+BARK, BARK2, GREYB = "#4a3527", "#6b4a35", "#6d655c"
+def matsu(name, h=12., seed=0, lean=.35, pads=13, col=None, fine=1., spread=1., bark_=BARK2, mat=None, down=0.):
+    """A wind-shaped pine: a leaning, crooked trunk with needles in flat, cloud-like pads. down hangs it over an edge."""
+    r = np.random.default_rng(seed); w = Works(seed); k = np.linspace(0, 1, 7); a0 = r.uniform(-.4, .4); x = lean * h * (k ** 1.3 + .22 * np.sin(k * 7 + r.uniform(0, 6)) * k); P = bend(np.column_stack([x * math.cos(a0), x * math.sin(a0) + .06 * h * np.sin(k * 5 + seed), h * (.86 * k - down * k ** 2)]), 40); w.tube(P, h * (.036 - .027 * np.linspace(0, 1, 40) ** .8), bark_, 14, .22, 5., .9, seed); Q, Dp = [], []
+    for i in range(pads):
+        t = (i + .6) / pads; j = int((.34 + .64 * t) * 39); c0 = P[j]; a = i * 2.39996 + r.uniform(-.3, .3); reach = h * spread * (.44 - .3 * t) * r.uniform(.7, 1.15); R = h * (.21 - .075 * t) * r.uniform(.85, 1.2) * (.6 + .4 * spread); c = c0 + np.array((math.cos(a) * reach, math.sin(a) * reach, h * r.uniform(.0, .09))) if i < pads - 1 else P[-1] + UP * h * .03; w.tube(bend([c0, (c0 + c) / 2 + UP * h * r.uniform(-.05, .03), c - UP * R * .16], 12), np.linspace(h * .013, h * .004, 12), bark_, 7, .15, 4., 0, i)
+        for q in range(5): b = r.uniform(0, math.tau); w.pole(c - UP * R * .16, c + np.array((math.cos(b), math.sin(b), .02)) * R * .62, h * .0035, bark_, h * .0015, 5)
+        n = int(300 * fine * (R / (.17 * h)) ** 2); q = np.sqrt(r.random(n)); b = r.uniform(0, math.tau, n); lobe = 1 + .18 * np.sin(b * 3 + i) + .1 * np.sin(b * 7 + i * 2); T = c + np.column_stack([np.cos(b) * q * R * lobe, np.sin(b) * q * R * lobe, R * .3 * (1 - q ** 2.2) + r.normal(0, .025 * R, n)]); m = 8; D = ball(n * m, r) * .75 + np.repeat(np.column_stack([np.cos(b) * q * .7, np.sin(b) * q * .7, np.full(n, .85)]), m, 0); Q.append(leaves_(np.repeat(T, m, 0), D, ball(n * m, r), h * .03 * r.uniform(.7, 1.25, n * m) / fine ** .3, h * .0036 / fine ** .4)); Dp.append(np.repeat(np.clip(.35 + .65 * (1 - q ** 2) + r.normal(0, .12, n), 0, 1), m))
+    return fuse(name, [w.done(name + " wood"), leafmesh(name + " needles", np.concatenate(Q), np.concatenate(Dp), mat or leafage, seed)], col)
+pines = collection("pads pines"); [matsu(f"Matsu {i}", 12, i + 3, l, 12, pines, .8) for i, l in enumerate((.28, .5, .12, .4))]
+def bough(name, L, col, mat=leafage, seed=0, droop=.32, dense=1.):
+    """A cedar's drooping branch, along +x."""
+    r = np.random.default_rng(seed); w = Works(seed); u = np.linspace(0, 1, 12); z = L * droop * (-(u ** 1.4) + .42 * u ** 4); P = np.column_stack([u * L, .04 * L * np.sin(u * 4 + seed), z]); w.tube(P, np.linspace(.018, .004, 12) * L, BARK, 6); T, D, Z = [], [], []
+    for i in range(int(30 * dense)):
+        t = r.uniform(.12, 1.); s_ = 1 if i % 2 else -1; c = np.array([np.interp(t, u, P[:, q]) for q in range(3)]); l = L * .36 * (1 - .62 * t) * r.uniform(.7, 1.2); d = np.array((.72, s_ * .75, -.12)); m = 11; v = np.linspace(.08, 1, m)[:, None]; T.append(c + d * l * v - UP * (.42 * l * v ** 1.8)); D.append(np.broadcast_to(d + (0, 0, -.35), (m, 3))); Z.append(np.linspace(.25, 1, m))
+    T, D, Z = (np.concatenate(x) for x in (T, D, Z)); m = 7; n = len(T) * m; Q = leaves_(np.repeat(T, m, 0) + r.normal(0, .012 * L, (n, 3)), np.repeat(D, m, 0) + ball(n, r) * .95, ball(n, r) + UP, L * r.uniform(.055, .1, n), L * .017); return fuse(name, [w.done(name + " wood"), leafmesh(name + " green", Q, np.repeat(Z, m) * r.uniform(.6, 1.05, n), mat, seed)], col)
+boughs, trunks, stumps = collection("boughs"), collection("trunks"), collection("stumps"); [bough(f"Bough {i}", 1., boughs, seed=i) for i in range(4)]
+def trunk_(name, h, R, col, seed=0, tint="#5a3f30", top=.16): w = Works(seed); r = np.random.default_rng(seed); z = np.r_[-3, np.linspace(0, 1, 70) ** 1.5 * h]; w.even = True; w.tube(np.column_stack([np.cumsum(r.normal(0, .012, 71)) * R, np.cumsum(r.normal(0, .012, 71)) * R, z]), R * np.interp(z, (0, h), (1, top)), tint, 72, .16, 7., 1.15, seed); return w.done(name, col)
+[trunk_(f"Trunk {i}", 62., 2.1, trunks, i + 1) for i in range(4)]
+def sugi(name, at, size=None, seed=0, crown=.42, tip="#3d5a34", root="#1c2b1c", each=70, spread=10.):
+    """Cedars six hundred years old. at is where they stand; size 1 is sixty metres."""
+    at = np.asarray(at, float).reshape(-1, 3); r = np.random.default_rng(seed); n = len(at); s_ = np.broadcast_to(r.uniform(.72, 1.15, n) if size is None else size, (n,)); stand(name, at, trunks, size=s_, seed=seed, tilt=r.normal(0, .012, (n, 3))); t = np.tile(np.linspace(0, 1, each), n) + r.uniform(-.01, .01, n * each); H = np.repeat(s_ * 62, each); z = H * (crown + (1 - crown) * t); P = np.repeat(at, each, 0) + np.column_stack([0 * z, 0 * z, z]); L = np.repeat(s_, each) * spread * (1 - t) ** .62 * r.uniform(.7, 1.15, n * each) + 1.2; c0, c1 = np.array(C_(tip)), np.array(C_(root)); k = np.repeat(r.uniform(.75, 1.3, n), each)[:, None]; return stand(name + " boughs", P, boughs, r.uniform(0, math.tau, n * each), L, tilt=np.column_stack([r.normal(0, .15, n * each), .05 + .28 * (1 - t) + r.normal(0, .1, n * each), 0 * t]), tip=c0 * k, root=c1 * k, seed=seed)
+def fir(name, h, wide, col, mat=snowed, tiers=17, seed=0):
+    r = np.random.default_rng(seed); w = Works(seed); w.pole((0, 0, -.5), (0, 0, h * .97), h * .017, BARK, h * .002, 7); Q, Z = [], []
+    for i in range(tiers):
+        t = i / tiers; z = h * (.1 + .88 * t); L = wide * (1 - t) ** .85 * r.uniform(.9, 1.1) + .02 * h; m = max(int(13 * (1 - t * .55)), 5)
+        for a in np.arange(m) / m * math.tau + r.uniform(0, 1): d = np.array((math.cos(a), math.sin(a), 0.)); s_ = np.array((-d[1], d[0], 0.)); l = L * r.uniform(.78, 1.12); v = np.linspace(.1, 1, 8); c = d * (v * l)[:, None] + UP * (z - l * (.2 * v + .32 * v ** 2 - .14 * v ** 4))[:, None]; e = np.r_[c, c]; g = np.r_[np.full(8, 1.), np.full(8, -1.)][:, None]; Q.append(leaves_(e, d * .75 + s_ * g * .8 - UP * .28, np.tile(UP, (16, 1)) + r.normal(0, .25, (16, 3)), l * .3 * (1.15 - np.r_[v, v] * .7), l * .13)); Z.append(np.r_[v, v])
+    return fuse(name, [w.done(name + " wood"), leafmesh(name + " green", np.concatenate(Q), np.concatenate(Z), mat, seed)], col)
+firs, greenfirs = collection("snowy firs"), collection("green firs"); [(fir(f"Fir {i}", 14 + 2 * i, 3.1 + .3 * (i % 2), firs, seed=i), fir(f"Green fir {i}", 14 + 2 * i, 3. + .4 * (i % 2), greenfirs, leafage, seed=i + 9)) for i in range(4)]
+def culm(name, col, h=14., n=1, leaves=420, leaf=.34, spread=.9, seed=0, r0=.055, near=False):
+    """Bamboo: one stem, or a clump of them, arching over under its own plume."""
+    r = np.random.default_rng(seed); w = Works(seed); Q, Z = [], []
+    for i in range(n):
+        H = h * r.uniform(.78, 1.12); a = r.uniform(0, math.tau); d = np.array((math.cos(a), math.sin(a), 0.)); b = np.array((*r.normal(0, spread, 2), 0.)) if n > 1 else np.zeros(3); u = np.linspace(0, 1, 150 if near else 26); P = b + d * (H * .24 * u ** 2.6)[:, None] + UP * (H * (u - .1 * u ** 5))[:, None]; g = np.array(C_("#7f9a3c")) * r.uniform(.7, 1.2); R = r0 * H / 14 * (1 - .8 * u ** 1.5)
+        if near: R = R * (1 + .2 * np.exp(-((u * 34) % 1 - .5) ** 2 / .003))
+        w.tube(P, R, g, 12 if near else 6); m = leaves; t = .3 + .7 * r.random(m) ** .75; c = np.column_stack([np.interp(t, u, P[:, q]) for q in range(3)]); a = r.uniform(0, math.tau, m); o = np.column_stack([np.cos(a), np.sin(a), r.uniform(-.1, .5, m)]) * (H * .12 * (1.15 - t) * r.uniform(.2, 1., m))[:, None]; k = 3; D = np.repeat(o / (np.linalg.norm(o, axis=1)[:, None] + 1e-6), k, 0) * .7 + ball(m * k, r) * .6 - UP * .55; Q.append(leaves_(np.repeat(c + o, k, 0), D, ball(m * k, r) + UP * .8, leaf * r.uniform(.7, 1.3, m * k), leaf * .17)); Z.append(np.repeat(np.clip(.2 + .9 * np.linalg.norm(o, axis=1) / (H * .1), 0, 1), k))
+    return fuse(name, [w.done(name + " stems"), leafmesh(name + " leaves", np.concatenate(Q), np.concatenate(Z), leafage, seed)], col)
+clumps, stems = collection("bamboo clumps"), collection("bamboo stems"); [culm(f"Clump {i}", clumps, 13, 6, 150, .5, 1.1, i) for i in range(4)]; [culm(f"Culm {i}", stems, 15, 1, 420, .3, seed=i + 20, r0=.07, near=True) for i in range(3)]
+def weeper(name, h=14., wide=11., strands=560, col=None, seed=0, bloom=.2, low=.6, limbs=11):
+    """A weeping cherry centuries old: limbs on a stooped trunk, and from every limb a curtain of flowers."""
+    r = np.random.default_rng(seed); w = Works(seed); k = np.linspace(0, 1, 8); P = bend(np.column_stack([h * .1 * np.sin(k * 4), h * .07 * np.sin(k * 5 + 2), h * .42 * k]), 40); w.tube(P, h * (.062 - .03 * np.linspace(0, 1, 40)), GREYB, 40, .3, 4., .95, seed); L_ = []
+    for i in range(limbs): a = i * 2.39996 + r.uniform(-.25, .25); e = wide * (.45 + .5 * ((i * .618) % 1)); top = h * r.uniform(.72, 1.); c = P[r.integers(26, 40)]; d = np.array((math.cos(a), math.sin(a), 0.)); B = bend([c, c + d * e * .22 + UP * (top - c[2]) * .6, c + d * e * .55 + UP * (top - c[2]) * .98, c + d * e * .85 + UP * (top - c[2]) * .86, c + d * e + UP * (top - c[2]) * .62], 26); w.tube(B, np.linspace(h * .02, h * .003, 26), GREYB, 9, .2, 4., 0, i); L_.append((B, d))
+    Q, Z, O = [], [], []
+    for i in range(strands):
+        B, d = L_[i % limbs]; t = r.uniform(.22, 1.) ** .8; c = B[int(t * 25)]; a = math.atan2(d[1], d[0]) + r.normal(0, 1.1); o = np.array((math.cos(a), math.sin(a), 0.)) * wide * r.uniform(.03, .16); l = min((c[2] - low) * r.uniform(.45, 1.02), h * .8); m = max(int(l / (bloom * .5)), 4); v = np.linspace(0, 1, m); S_ = c + o * (1 - np.exp(-v * 3.4))[:, None] + UP * (np.sin(v * 3.) * .05 * h * (1 - v) - l * v ** 1.35)[:, None]; w.pole(S_[:-1:4], S_[np.minimum(np.arange(0, m - 1, 4) + 4, m - 1)], h * .0011, GREYB, m=3); q = 3; n = m * q; keep = r.random(n) < .9; b = ball(n, r); T = np.repeat(S_, q, 0) + b * bloom * .55; Q.append(leaves_(T, ball(n, r) - UP * .25, b, bloom * r.uniform(.7, 1.25, n), bloom * .85)[keep]); Z.append(np.clip(.25 + .75 * np.repeat(v, q) + r.normal(0, .15, n), 0, 1)[keep]); O.append(np.repeat(v * l / h, q)[keep])
+    f = leafmesh(name + " flowers", np.concatenate(Q), np.concatenate(Z), blossom, seed); return (f, w.done(name + " wood")) if col is None else fuse(name, [f, w.done(name + " wood")], col)
+sakura = collection("sakura"); [broad(f"Sakura {i}", 7.5 + i * .6, 4.6 + .4 * i, sakura, leaves=6400, leaf=.24) for i in range(3)]
+def grow(name, at, col, tip, root=None, size=(.75, 1.25), vary=.22, lean=.06, shiver=.02, seed=0):
+    """Trees that move in the wind. tip and root are colours, or lists to choose from."""
+    at = np.asarray(at, float).reshape(-1, 3); n = len(at); r = np.random.default_rng(seed); pick_ = lambda c: np.array([C_(x) for x in ((c,) if isinstance(c, str) else c)])[r.integers(0, 1 if isinstance(c, str) else len(c), n)]; T = pick_(tip) * r.uniform(1 - vary, 1 + vary, (n, 1)); R_ = T * .4 if root is None else pick_(root); return plant(name, at, col, np.column_stack([r.normal(0, .03, n), r.normal(0, .03, n), r.uniform(0, math.tau, n)]), r.uniform(*size, n), lean, shiver, tip=T, root=R_, light=np.ones(n))
