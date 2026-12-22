@@ -1,0 +1,13 @@
+.signs { position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity .35s; }
+.signs[data-shown="true"] { opacity: 1; transition-duration: 1.1s; }
+.signs > * { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.signs[data-shown="true"] > :is(a, button) { pointer-events: auto; }
+.signs > button { padding: 0; border: 0; background: none; cursor: zoom-in; }
+.signs > button::after { content: ""; position: absolute; inset: -2.5%; box-shadow: 0 0 0 2px rgb(255 236 200 / .9), 0 0 34px 4px rgb(255 206 130 / .55); opacity: 0; transition: opacity .3s; }
+.signs > button:is(:hover, :focus-visible)::after { opacity: 1; }
+.signs > button:focus-visible { outline: none; }
+.signs > a { container-type: size; display: grid; place-items: center; color: #2b1d14; text-decoration: none; }
+.signs > a::before { content: ""; position: absolute; inset: 0; background: #ffd98c; mix-blend-mode: soft-light; opacity: 0; transition: opacity .35s; }
+.signs > a:hover::before, .signs > a[data-lit="true"]::before { opacity: 1; }
+.signs b { position: relative; writing-mode: vertical-rl; white-space: nowrap; font: 650 min(56cqw, 9.6cqh)/1 var(--font-heading); font-variant-numeric: lining-nums; transition: color .3s; }
+.signs > a:hover b, .signs > a[data-lit="true"] b { color: #a8201a; }

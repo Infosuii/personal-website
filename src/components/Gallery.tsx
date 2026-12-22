@@ -105,8 +105,8 @@ export function Dialog({ title, className, close, children, step }: {
   );
 }
 
-export function Gallery({project,close}: {project:Project; close:()=>void}) {
-  const [slide, setSlide] = useState(0);
+export function Gallery({project,close,first=0}: {project:Project; close:()=>void; first?:number}) {
+  const [slide, setSlide] = useState(first);
   const [view, setView] = useState<"still" | "zoom" | "clip">("still");
   const count = project.slides.length;
   const { src: image, caption, video } = project.slides[slide];

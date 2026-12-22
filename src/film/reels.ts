@@ -4,6 +4,7 @@ import home from "./clips/home.mp4?url";
 import homeStill from "./clips/home.webp?url";
 import beacons from "./clips/beacons.mp4?url";
 import beaconsStill from "./clips/beacons.webp?url";
+import type { Quad } from "./lay";
 
 export type Clip = {
   src: string;
@@ -22,6 +23,8 @@ export type Rest = {
   perform: number;
   /** `from` is how far through that a tag appears, and `at` where it points in the picture. */
   labels: { text: string; note?: string; strong?: boolean; from: number; at: [x: number, y: number] }[];
+  /** What can be pressed, by its corners in the picture. `pic` is a file in public/work without its ending, and opens the gallery there. A strip belongs to that row of the list, and strip 0 stays blank. */
+  signs?: { at: Quad; pic?: string; strip?: number }[];
 };
 export type Flight = {
   clip: Clip;
@@ -43,5 +46,16 @@ export const rests: Record<string, Rest> = {
     labels: ladder.map(([text, note], i) => ({ text, note, strong: i === 4, from: (timing.lit[i] - timing.land) / (done - timing.land), at: timing.pins[i] as [number, number] })),
   },
 };
+type Marks = Record<string, number[][]>;
+/** A stop that is one still picture so far. Blender writes down where its framed pictures, strips and names are. */
+export function still(src: string, marks: Marks, look: Pick<Rest, "words" | "mist"> & Partial<Rest>): Rest {
+  const all = Object.entries(marks), named = all.filter(([n]) => n.startsWith("tag "));
+  return {
+    clip: { src }, keep: [.6, .5], perform: 2.5,
+    labels: named.map(([n, [p]], i) => ({ text: n.slice(4), from: .15 + .6 * i / named.length, at: [p[0], p[1]] })),
+    signs: all.filter(([n]) => !n.startsWith("tag ")).map(([n, p]) => ({ at: p.map(([x, y]) => [x, y]) as Quad, ...(n.startsWith("strip") ? { strip: +n.slice(5) } : { pic: n }) })),
+    ...look,
+  };
+}
 /** Keyed by where they leave from. */
 export const flights: Record<string, Flight> = { home: { clip: { src: flight }, land: timing.land, done, meets: 15.267, step: timing.step, page: timing.page, view: timing.view, dusk: [.44, .58] } };

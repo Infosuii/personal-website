@@ -13,8 +13,8 @@ export type Stop = { id: string; name: string; shore: string; light: boolean; pr
 export const stops: Stop[] = [
   { id: "home", name: "Start", shore: "home", light: false },
   ...main.map(p => ({ id: p.id, name: p.title, shore: p.shore!, light: !!shores[p.shore!].dark, project: p })),
-  ...(!film && projects.length ? [{ id: "more", name: "More", shore: "college", light: false }] : []),
-  ...(film ? [] : [{ id: "about", name: "About", shore: "about", light: false }]),
+  ...(projects.length && (!film || filmed.includes("college")) ? [{ id: "more", name: "More", shore: "college", light: false }] : []),
+  ...(film && !filmed.includes("about") ? [] : [{ id: "about", name: "About", shore: "about", light: false }]),
 ];
 export const grove = stops.findIndex(s => s.id === "more");
 /** One strip of paper each. The first is blank, kept for a project that isn't ready yet. */

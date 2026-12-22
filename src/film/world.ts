@@ -5,6 +5,7 @@ import type { View } from "../island/world";
 import { picture } from "./picture";
 import { fetched, layer, Player, type Layer } from "./player";
 import { flights, rests, type Clip, type Flight } from "./reels";
+import { seen } from "./seen";
 
 /** The same island, filmed. Each stop is a loop and each flight a clip, and this keeps them in step with the page. */
 export class World {
@@ -177,6 +178,8 @@ export class World {
     this.sway.lerp({ x: still ? 0 : view.pointer?.x ?? 0, y: still ? 0 : view.pointer?.y ?? 0 }, approach(2.4, dt));
     const wide = this.aspect / (16 / 9), room = .972, x = room * Math.min(1, wide), y = room * Math.min(1, 1 / wide);
     film.uFit.value.set(x, y, clamp(this.keep.x - x / 2, .014, .986 - x) + this.sway.x * .011, clamp(this.keep.y - y / 2, .014, .986 - y) + this.sway.y * .009);
+    seen.fit = film.uFit.value;
+    seen.strip = view.focus ?? -1;
     const { top, under } = this.player;
     film.uTop.value = top?.texture ?? null;
     film.uUnder.value = under?.texture ?? null;

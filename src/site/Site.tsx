@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpRight, CirclePlay, Images, Mail, Pause, Play, ScanSearch } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { Gallery } from "../components/Gallery";
 import { profile, type Project } from "../projects";
 import { about, Email } from "./about";
@@ -13,6 +13,9 @@ import { AboutNotes, Notes } from "./Notes";
 import { Seal } from "./Seal";
 import { Slides, type Driver } from "./slides";
 import { address, grove, others, spot, stops, strips, type Spot } from "./stops";
+
+/** Only the filmed version has things in its picture to press. */
+const Signs = import.meta.env.MODE === "film" ? lazy(() => import("../film/Signs")) : undefined;
 
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const plainClick = (e: MouseEvent) => !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
@@ -100,7 +103,7 @@ export function Site() {
   const [failed, setFailed] = useState(false);
   const [paused, setPaused] = useState(false);
   const [reduce, setReduce] = useState(calm);
-  const [gallery, setGallery] = useState<Project | null>(null);
+  const [gallery, setGallery] = useState<Project | null>(null), slide = useRef(0);
   const [index, setIndex] = useState(false);
   const [labels, setLabels] = useState<{ text: string; note?: string; strong?: boolean }[][]>([]);
   const [opened, setOpened] = useState(false);
@@ -236,6 +239,8 @@ export function Site() {
         {(labels[stop] ?? []).map((l, i) => <span key={`${stop}-${i}`} data-strong={l.strong}><em><b>{l.text}</b>{l.note && <i>{l.note}</i>}</em></span>)}
       </div>
 
+      {Signs && ready && !failed && <Suspense><Signs key={here.shore} shore={here.shore} shown={shown && !ink} project={here.project} others={others} open={n => { slide.current = n; setGallery(here.project!); }} visit={(e, p) => travel(e, { pick: p })}/></Suspense>}
+
       <header className="bar" inert={!ready}>
         <a href="#home" className="brand" aria-label="Om Dhande, home" onClick={e => travel(e, { stop: 0 })}><Crest/><span data-shown={stop > 0 && !moving}>Om Dhande</span></a>
         <nav aria-label="Main">
@@ -261,7 +266,7 @@ export function Site() {
         </div>
       </section>
 
-      {here.project && <Lead key={here.id} project={here.project} shown={shown} look={look} open={() => setGallery(here.project!)}/>}
+      {here.project && <Lead key={here.id} project={here.project} shown={shown} look={look} open={() => { slide.current = 0; setGallery(here.project!); }}/>}
       {here.project?.technical && <Notes key={`${here.id}-notes`} project={here.project} shown={read && settled} close={close}/>}
 
       {stop === grove && <section className="page" data-scroll data-shown={shown && !chosen} inert={!shown || !!chosen} aria-labelledby="more-title">
@@ -277,7 +282,7 @@ export function Site() {
           </ol>
         </div>
       </section>}
-      {chosen && <Other key={chosen.id} project={chosen} shown={shown} open={() => setGallery(chosen)} back={e => travel(e, {})}/>}
+      {chosen && <Other key={chosen.id} project={chosen} shown={shown} open={() => { slide.current = 0; setGallery(chosen); }} back={e => travel(e, {})}/>}
 
       {here.id === "about" && <section className="page" data-scroll data-shown={shown} inert={!shown} aria-labelledby="about-title">
         <div className="story">
@@ -308,7 +313,7 @@ export function Site() {
         {/* On a slow line there is something to read, and a way on, before the island is ready. */}
         <p className="wait" inert={ready}><b>Om Dhande</b><a href={cvPath}>CV</a><a href={profile}>GitHub</a><a href={linkedIn}>LinkedIn</a><a href={`mailto:${email}`}>Email</a></p></div>}
       <span className="sr-only" role="status">{!ready ? "Loading" : moving ? "" : read ? "Write-up open" : chosen?.title ?? (stop ? here.project?.title ?? here.name : "Om Dhande")}</span>
-      {gallery && <Gallery project={gallery} close={() => setGallery(null)}/>}
+      {gallery && <Gallery project={gallery} first={slide.current} close={() => setGallery(null)}/>}
       {index && <Index current={chosen?.id ?? here.id} close={() => setIndex(false)} select={p => { setIndex(false); visit(spot(`#${p.id}`)); }}/>}
     </main>
   );
