@@ -35,7 +35,7 @@ def cliff_face():
     k.done("Cliff stair"); c.up("Crew banners")
     # maples rooted in the ledges, each with a lamp under it
     spots_, out = nose.spots(26 // (2 if QUICK else 1), lambda x, y, z: (z > 14) & (z < 66) & (y < -6) & (x < 90), seed=12, flat=.6)
-    if len(spots_): stand("Cliff maples", spots_ - UP * .3, treecol("mapletree", "forest", 3, 5), yaw=r.uniform(0, 6.28, len(spots_)), size=r.uniform(.42, .8, len(spots_)), seed=6); far_lamps += [p + np.array((*o[:2], 0.)) * 1.6 + UP * .8 for p, o in zip(spots_[:12], out[:12])]
+    if len(spots_): stand("Cliff maples", spots_ - UP * .3, treecol("mapletree", "hero", 2, 5), yaw=r.uniform(0, 6.28, len(spots_)), size=r.uniform(.42, .8, len(spots_)), seed=6); far_lamps += [p + np.array((*o[:2], 0.)) * 1.6 + UP * .8 for p, o in zip(spots_[:12], out[:12])]
     glows("Cliff light", far_lamps, 420., "#ffac5e", .35)
     # moonlight finds the rock, the town warms its foot
     for o in (gp_wash("Moon on the lookout rock", (-34, -168, 104), (50, -20, 56), 46., 46., 430000., "#6fa9d8"), gp_wash("Town glow on the rock", (47, -72, 10), (50, -22, 22), 26., 10., 9000., "#ff9a55")):

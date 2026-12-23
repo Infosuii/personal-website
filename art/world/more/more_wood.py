@@ -100,7 +100,8 @@ def copses():
     grow("Light catchers",P[clear(P,5.,12)],groves,["#27833a","#3a9135","#75a832","#1a7640"],
          "#15372d",(.57,1.24),lean=.052,shiver=.012,seed=221)
     x,y = np.array([(-57,141),(-59,99),(-31.4,123),(6,174),(13,72),(-31,34),
-                    (-46,198),(25,113),(-71,154),(-12,223)]).T
+                    (-46,198),(25,113),(-71,154)]).T
+    grow("Maple by the great fall",xy(np.array([-12.6]),np.array([223.]),-.25),treecol('mapletree','forest' if quick else 'hero',1,7),["#ffb21f"],"#a8481a",(.46,.47),seed=8)
     grow("Flecks of yellow",xy(x,y,-.29),groves,["#f5b526","#dfd136"],"#746120",(.68,1.09),seed=630)
     # Cushion growth in damp fissures, thicker below the fall line.
     x,y = scatter(3400 if quick else 7900,(-89,58,22,238),
