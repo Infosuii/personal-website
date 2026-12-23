@@ -82,7 +82,7 @@ flight([
 # out of Jane's slate-blue dusk, and at the end the rain turns to snow until there is nothing else
 veil([(1,"#4c6875",.034),(8,"#547480",.012),(17,None,.0075),(29,None,.0044),(43,None,.0019),(58,None,None),(438,None,None),(453,"#8fa6b8",.0012),(464,"#c2d0e0",.009),(473,"#dde6f4",.07),(480,"#dde6f4",.4)])
 for n_ in ("Blue silver", "Low scud", "A cold break", "Understory rain"):
-    if bpy.data.materials.get(n_): fade(bpy.data.materials[n_], ((1, 1.), (442, 1.), (465, 0.)))
+    if bpy.data.materials.get(n_): fade(bpy.data.materials[n_], ((1, 0.), (4, 0.), (12, 1.), (442, 1.), (465, 0.)))
 for f,density in ((1,.38),(16,.042),(36,.014),(79,.009),(105,.00038),(141,0.),(345,0.),(404,.00017),(448,.00013),(464,.025),(480,.45)):
     u = dial["haze"].outputs[0]; u.default_value=density; u.keyframe_insert("default_value",frame=f)
 finish("cysense")
