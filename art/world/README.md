@@ -24,6 +24,10 @@ flight: it arrives, rests for 7.5 seconds and leaves into the weather the next p
   cuts the loops and flights. `legs.mjs` writes down where the camera is during each flight, and
   `publish.sh` puts everything where the site looks for it. `follow.sh` does all three by itself
   as soon as a clip has its frames.
+- `near.sh` draws how close everything is, which lets the page lean a picture in depth and paint it in
+  ink. Rain, snow, petals and birds stay out of it, because they have moved on by the time anyone looks.
+- `skies.mjs` notes how bright the sky is behind the menu all along each flight. The page switches the
+  menu between light and dark words by it.
 - `apple.sh` makes a second copy of every clip in HEVC, for Safari on Macs that can't play AV1.
 
 The scripts expect to sit next to `data/`, baked land and models exported from the site, which is
