@@ -17,7 +17,7 @@ fx, fy = np.meshgrid([-9000., 9000.], [-3000., 9500.]); skin("Lake floor", np.st
 
 # ---------------------------------------------------------------- the far shores
 near_ = set(S.objects); ab_volcano((-500, 6900, -40), heading(*DAWN)); ab_farland(QUICK); ab_woods(QUICK); ab_places(QUICK)
-g = torii("Far gate", 14, 13); g.location = (-27, 168, 0); ab_dawn([o for o in S.objects if o not in near_ and o.type == "MESH"], DAWN, "#ff8a86", 11.)
+g = torii("Far gate", 14, 13); g.location = (-17.5, 168, 0); ab_dawn([o for o in S.objects if o not in near_ and o.type == "MESH"], DAWN, "#ff8a86", 11.)
 
 # ---------------------------------------------------------------- the cherry, pruned so that the mountain is seen through it
 def screen(P): d = P[:, 1] - EYE[1]; return .5 + (P[:, 0] - EYE[0]) / np.maximum(d, .1) / (36 / LENS), d
