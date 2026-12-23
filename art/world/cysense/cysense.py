@@ -44,6 +44,7 @@ load_place("board")
 load_place("gang")
 glowball("Alarm", WARN, 118, "#ff1408", .16)
 load_place("tea")
+load_place("ropes")
 load_place("rain")
 
 # From the cloud to the saddle, then the climbing turn into snow.

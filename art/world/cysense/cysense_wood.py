@@ -49,6 +49,7 @@ def plantation():
     # Sink the near roots into the torn bank. Keep the outer row out of the beck.
     A[:,2] = np.maximum(A[:,2],rz(Y)-.3)
     near_cedar(A[0], U[0]); A, U, Y = A[1:], U[1:], Y[1:]
+    global CEDARS; CEDARS = np.column_stack([A, U])
     lower = Y > -73
     close = (Y > -104) & (Y < -50) & (np.abs(X[1:]-rx(Y)) < 13)      # the camera comes down between these, so they are the detailed kind
     for name,j,gap,spread in [("Trunks in cloud",~lower&~close,.49,5.31),("Cedar gates",lower&~close,.38,8.94),
