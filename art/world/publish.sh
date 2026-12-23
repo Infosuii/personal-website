@@ -9,4 +9,5 @@ for i in "${!order[@]}"; do a=${order[$i]}; b=${order[$((i + 1))]}
 done
 start && for f in home.mp4 home.webp home-beacons.mp4 beacons.mp4 beacons.webp; do put "$web/again/$f" "$to/$f"; done
 have='"home", "beacons"'; for r in "${order[@]:1}"; do s=${S[$r]}; [ -s "$to/$s.webp" ] && [ -s "$to/$s.json" ] && have="$have, \"$s\""; done
+node skies.mjs      # the menu goes by how bright the sky behind it is
 sed -i "s/filmed: readonly string\[\] = \[.*\]/filmed: readonly string[] = [$have]/" "$to/../on.ts"; tail -n 1 "$to/../on.ts"; du -sh "$to" | cut -f1

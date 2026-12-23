@@ -2,6 +2,7 @@ import timing from "./clips/home-beacons.json" with { type: "json" };
 import homeStill from "./clips/home.webp?url";
 import beaconsStill from "./clips/beacons.webp?url";
 import type { Quad } from "./lay";
+import { turns, type Turn } from "./menu";
 
 export type Clip = {
   src: string;
@@ -43,6 +44,8 @@ export type Flight = {
   seconds?: number;
   /** Where along the way the light goes, as places on the page: still day, and gone. */
   dusk?: [day: number, night: number];
+  /** When the menu changes between light and dark words, by the sky behind it. */
+  menu?: Turn[];
 };
 
 const files = import.meta.glob<string>("./clips/*.{mp4,webp}", { eager: true, query: "?url", import: "default" });
@@ -82,7 +85,7 @@ function place(shore: string, look: Pick<Rest, "words" | "mist"> & Partial<Rest>
 }
 const places: Record<string, Pick<Rest, "words" | "mist"> & Partial<Rest>> = {
   scaffold: { words: "light", mist: [.07, .12, .24] },
-  capital: { words: "dark", mist: [.95, .9, .87] },
+  capital: { words: "dark", mist: [.95, .9, .87], veil: [.33, .22] },
   terraces: { words: "light", mist: [.13, .08, .2] },
   riders: { words: "light", mist: [.04, .08, .09], veil: [.33, 0, .47] },
   peaks: { words: "light", mist: [.04, .09, .14] },
@@ -96,4 +99,6 @@ export const flights: Record<string, Flight> = {};
 for (const path of Object.keys(files)) {
   const name = path.slice(8, -4), t = notes[`./clips/${name}.json`] as Timing | undefined, src = path.endsWith(".mp4") ? film(name) : undefined;
   if (src && t?.page) flights[name] = name === "home-beacons" ? { clip: { src }, land: timing.land, done, meets: 15.267, step: timing.step, page: timing.page, view: timing.view, dusk: [.44, .58] } : { clip: { src }, ...t, done: t.land + 2.5, meets: t.land };
+  const f = flights[name], [a, b] = name.split("-").map(shore => rests[shore]);
+  if (f && a && b) f.menu = turns(name, f.land, s => { const i = Math.min(f.page.length - 1, s / f.step), k = Math.floor(i); return f.page[k] + ((f.page[k + 1] ?? f.page[k]) - f.page[k]) * (i - k); }, a, b);
 }

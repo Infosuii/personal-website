@@ -2,7 +2,7 @@ import { launch, Spring } from "../island/guide";
 import type { World as Island } from "../island/world";
 import type { Driver } from "./slides";
 
-export type State = { stop: number; moving: boolean; ink: boolean; read: boolean; ready: boolean; revealing?: boolean; dusk?: boolean };
+export type State = { stop: number; moving: boolean; ink: boolean; read: boolean; ready: boolean; revealing?: boolean; dusk?: boolean; sky?: boolean };
 export type Cue = { label: number; x: number; y: number; show: number; lane?: number };
 
 /** What a journey needs from the world, whether it is drawn live or played from film. */
@@ -13,6 +13,8 @@ type World = Pick<Island, "cut" | "resize" | "tone" | "gust" | "seconds" | "ease
   flies?(from: number, to: number): boolean;
   /** Whether it is dark enough on the way there that words over the picture have to be light. */
   dusk?(page: number): boolean;
+  /** The same for the menu, which has the sky behind it. */
+  sky?(): boolean | undefined;
 };
 
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -122,7 +124,7 @@ export class Journey implements Driver {
     this.pace.set(0);
     this.beat.time = this.beat.frames = 0;
     this.wheel.lock = performance.now() + 420;
-    this.set({ stop: this.goal, moving: false, dusk: undefined });
+    this.set({ stop: this.goal, moving: false, dusk: undefined, sky: undefined });
   }
 
   onWheel(e: WheelEvent) {
@@ -177,7 +179,7 @@ export class Journey implements Driver {
     }
     const rest = Math.round(this.page), { ink, read, moving } = this.state;
     this.world.render({ dt, page: this.page, goal: this.goal, stage: this.stage, pointer: this.pointer, still: this.still, veil: .68, ink, read, focus: this.strip });
-    if (moving) this.set({ dusk: this.world.dusk?.(this.page) });
+    if (moving) this.set({ dusk: this.world.dusk?.(this.page), sky: this.world.sky?.() });
     if (this.state.revealing && this.world.uncovered) this.set({ revealing: false });
     this.onCues(this.world.labels(rest).map(({ lane }, label) => {
       const at = this.world.project(rest, label);

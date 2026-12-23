@@ -231,8 +231,9 @@ export function Site() {
     return () => removeEventListener("keydown", key);
   }, [gallery, index, read, ready, chosen, visit, last]);
 
+  const lit = ready && !ink && !read, light = lit && (state.dusk ?? here.light), sky = lit ? state.sky : undefined;
   return (
-    <main className="site" data-tone={ready && !ink && !read && (state.dusk ?? here.light) ? "light" : "dark"} data-ready={ready} data-opened={opened} data-moving={moving} data-read={read} data-look={ink || read ? "ink" : "colour"} data-failed={failed} data-shore={here.shore}>
+    <main className="site" data-tone={light ? "light" : "dark"} data-ready={ready} data-opened={opened} data-moving={moving} data-read={read} data-look={ink || read ? "ink" : "colour"} data-failed={failed} data-shore={here.shore}>
       <canvas ref={canvas} aria-hidden="true" onClick={() => driver.current?.gust()}/>
       {failed && <img key={here.shore + (ink || read)} className="still" src={`/stills/${here.shore}${ink || read ? "-ink" : ""}.webp`} alt=""/>}
       <div className="pins" ref={pins} aria-hidden="true">
@@ -241,7 +242,7 @@ export function Site() {
 
       {Signs && ready && !failed && <Suspense><Signs key={here.shore} shore={here.shore} shown={shown} project={here.project} others={others} open={n => { slide.current = n; setGallery(here.project!); }} visit={(e, p) => travel(e, { pick: p })}/></Suspense>}
 
-      <header className="bar" inert={!ready}>
+      <header className="bar" data-tone={sky === undefined || sky === light ? undefined : sky ? "light" : "dark"} inert={!ready}>
         <a href="#home" className="brand" aria-label="Om Dhande, home" onClick={e => travel(e, { stop: 0 })}><Crest/><span data-shown={stop > 0 && !moving}>Om Dhande</span></a>
         <nav aria-label="Main">
           <button type="button" aria-haspopup="dialog" aria-keyshortcuts="/" title="Search projects (/)" onClick={() => setIndex(true)}>Projects</button>

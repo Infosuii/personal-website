@@ -37,6 +37,12 @@ html:has(.site), body:has(.site) { overflow: hidden; height: 100%; overscroll-be
 .site header.bar { top: 0; }
 .site header.bar::before { content: ""; position: absolute; inset: 0 0 -1.6rem; z-index: -1; background: linear-gradient(rgb(var(--ground) / .72), rgb(var(--ground) / .42) 50%, transparent); opacity: 0; transition: opacity .8s; pointer-events: none; }
 .site[data-tone="light"] header.bar::before, .site[data-look="ink"]:not([data-read="true"]) header.bar::before { opacity: 1; }
+/* On a flight the menu goes by the sky right behind it. */
+.site header.bar { color: rgb(var(--words)); transition: opacity .8s, color .6s; }
+.site header.bar[data-tone="light"] { --words: 255 243 230; --ground: 30 15 17; }
+.site header.bar[data-tone="dark"] { --words: 24 26 24; --ground: 243 238 227; }
+.site header.bar[data-tone="light"]::before { opacity: 1; }
+.site header.bar[data-tone="dark"]::before { opacity: 0; }
 
 .site footer.bar { bottom: 0; }
 .site .brand { display: flex; align-items: center; gap: .8rem; font: 500 1.45rem/1 var(--font-heading); letter-spacing: -.01em; }

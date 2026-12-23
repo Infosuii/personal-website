@@ -133,6 +133,11 @@ export class World {
     return mix(a.ember ? 1 : 0, b.ember ? 1 : 0, smooth(from, to, t));
   }
   dusk(page: number) { const { t, a, b } = this.between(page); return (t < .51 ? a : b).words === "light"; }
+  /** Whether the menu needs light words at this moment of the flight. It takes a moment to change, so it looks ahead. */
+  sky() {
+    const menu = this.leg < 0 ? undefined : this.flight(this.leg)?.menu, now = (this.flying[this.leg]?.video?.currentTime ?? 0) + .3;
+    return menu?.filter(([from]) => from <= now).at(-1)?.[1];
+  }
   gust() {}
   ease() {}
   seconds(k: number) { return this.flight(k)?.seconds ?? 11.5; }
@@ -241,7 +246,8 @@ export class World {
     film.uMix.value = this.player.mix;
 
     const flying = goal !== page, quiet = flying ? 1 - smooth(0, .12, t) * (1 - smooth(.86, 1, t)) : 1;
-    const d = smooth(.45, .75, t), [reach, menu, bare] = [0, 1, 2].map(i => { const [x, y] = [a, b].map(({ veil: v = [.33, 0] }) => v[i] ?? v[0] + .04); return mix(x, y, d); });
+    // The mist behind the menu changes over in the thick of the flight, before the words' own.
+    const d = smooth(.45, .75, t), [reach, menu, bare] = [0, 1, 2].map(i => { const [x, y] = [a, b].map(({ veil: v = [.33, 0] }) => v[i] ?? v[0] + .04); return mix(x, y, i === 1 ? smooth(.4, .58, t) : d); });
     if (read) look.uVeil.value.set(.985, .7, .16, menu);
     else look.uVeil.value.set((ink ? Math.min(.96, view.veil * 1.75) : view.veil) * quiet, ink ? bare : reach, ink ? .28 : .4, menu);
     look.uVeilColor.value.set(mix(a.mist[0], b.mist[0], d), mix(a.mist[1], b.mist[1], d), mix(a.mist[2], b.mist[2], d));
