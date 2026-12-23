@@ -151,7 +151,7 @@ def drifting(name, n, col, velocity, box=(60, 60, 36), tints=((1, 1, 1),), size=
     if floor is not None: k = k * smooth(g.t, floor, floor + .3, g.pos.split()[2])
     if spin: turn = g.at("turn", "FLOAT_VECTOR") * (T * spin + ph)
     else: q_ = Vector(velocity).to_track_quat("-Z", "Y").to_euler(); turn = vec(g.t, *q_)
-    g.dress(col, g.at("kind", "INT"), turn, k); return g.on(o)
+    g.dress(col, g.at("kind", "INT"), turn, k); o["passing"] = 1; return g.on(o)
 
 # ================================================================ birds
 def birds(name, n, at, heading_, speed=9., span=1.1, form="vee", color="#e9e6df", dark="#1c1c22", beat=9., seed=0, spread=(14, 5, 5), lap=60., glide=.0):
@@ -161,4 +161,4 @@ def birds(name, n, at, heading_, speed=9., span=1.1, form="vee", color="#e9e6df"
     for i in range(n):
         k = span * r.uniform(.85, 1.15); s_ = (i + 1) // 2 * (1 if i % 2 else -1); c = (rt * s_ * span * 1.9 - fw * abs(s_) * span * 1.6 + r.uniform(-.4, .4, 3) * span) if form == "vee" else r.normal(0, 1, 3) * spread; c = np.array(at) + c; V.append(c + (np.outer(q[:, 0], rt) + np.outer(q[:, 1], fw) + np.outer(q[:, 2], UP)) * k); F += [tuple(v + i * len(q) for v in g) for g in f]; W.append(np.abs(q[:, 0]) * k); Pn.append(np.full(len(q), r.uniform(0, math.tau))); Ti.append(np.abs(q[:, 0]))
     d = bpy.data.meshes.new(name); d.from_pydata(np.concatenate(V).tolist(), [], F); d.materials.append(material(name, lambda t: surface(t, mix(t, smooth(t, .55, .8, attr(t, "tipness", out="Fac")), C_(color), C_(dark)), .7, spec=.2, through=.3))); o = bpy.data.objects.new(name, d); S.collection.objects.link(o); tag(o, "wing", np.concatenate(W)); tag(o, "phase", np.concatenate(Pn)); tag(o, "tipness", np.concatenate(Ti)); g = Geo(name); T, w, ph = g.T, g.at("wing"), g.at("phase"); fl = (T * beat + ph - w * (1.1 / span)).sin(); go = ((T * speed) * (1. / lap)).fract() * lap - lap / 2
-    g.move(offset=vec(g.t, *(float(v) for v in fw)) * go + vec(g.t, 0., 0., fl * w * .62 * (1. - glide) + w * .12 + (T * beat + ph + 1.57).sin() * -.05 * span)); return g.on(o)
+    g.move(offset=vec(g.t, *(float(v) for v in fw)) * go + vec(g.t, 0., 0., fl * w * .62 * (1. - glide) + w * .12 + (T * beat + ph + 1.57).sin() * -.05 * span)); o["passing"] = 1; return g.on(o)

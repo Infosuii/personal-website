@@ -23,7 +23,7 @@ def sheets():
     a, b = bike_lamp, HIT; d = b - a; L = np.linalg.norm(d); d /= L; r = np.random.default_rng(9); n = 900; t = r.uniform(.03, 1, n) ** .6; e = frame(d, .3)[:, :2].T; w = np.sqrt(r.random(n)) * (.05 + 1.0 * t); th = r.uniform(0, math.tau, n)
     P = a + d * (t * L)[:, None] + (e[0] * np.cos(th)[:, None] + e[1] * np.sin(th)[:, None]) * w[:, None]
     lamps_at = [(WARN, .75, 260), (by_board(-1.68, -.5, 1.8), .6, 150), (by_board(1.5, -.5, 1.8), .6, 150), (pt(.8, -2.64, 1.9), .6, 150)]
-    P = np.concatenate([P] + [c + r.normal(0, s, (m, 3)) * (1, 1, .9) for c, s, m in lamps_at]); o = dots("Rain in the light", P); tag(o, "phase", r.random(len(P))); tag(o, "kind", r.integers(0, 9, len(P)), "INT"); g = Geo("Rain in the light"); T = g.T; ph = g.at("phase")
+    P = np.concatenate([P] + [c + r.normal(0, s, (m, 3)) * (1, 1, .9) for c, s, m in lamps_at]); o = dots("Rain in the light", P); o["passing"] = 1; tag(o, "phase", r.random(len(P))); tag(o, "kind", r.integers(0, 9, len(P)), "INT"); g = Geo("Rain in the light"); T = g.T; ph = g.at("phase")
     f = (T * 9. + ph).fract(); g.move(offset=vec(g.t, (f - .5) * -.32, (f - .5) * -.14, (f - .5) * -1.35)); q = Vector((-3., -1.3, -12.6)).to_track_quat("-Z", "Y").to_euler(); g.dress(bit("streak", lit, 1.5), g.at("kind", "INT"), tuple(q), (f * 3.14159).sin() * .42); g.on(o)
 
 def crown_bits():
@@ -39,12 +39,12 @@ def crown_bits():
 
 def splashes(name, P, size, seed=1, rate=3.1):
     r = np.random.default_rng(seed); n = len(P); o = dots(name, P); tag(o, "phase", r.random(n)); tag(o, "size", r.uniform(*size, n)); tag(o, "kind", r.integers(0, 9, n), "INT"); tag(o, "pace", r.uniform(.8, 1.25, n))
-    g = Geo(name); f = (g.T * rate * g.at("pace") + g.at("phase")).fract(); s = g.at("size") * smooth(g.t, .62, .5, f); u = (f * 1.75).sat(); g.dress(splash_col, g.at("kind", "INT"), (0., 0., 0.), vec(g.t, s * (.35 + .75 * u), s * (.35 + .75 * u), s * (u * 3.14159).sin() * 1.15)); return g.on(o)
+    g = Geo(name); f = (g.T * rate * g.at("pace") + g.at("phase")).fract(); s = g.at("size") * smooth(g.t, .62, .5, f); u = (f * 1.75).sat(); g.dress(splash_col, g.at("kind", "INT"), (0., 0., 0.), vec(g.t, s * (.35 + .75 * u), s * (.35 + .75 * u), s * (u * 3.14159).sin() * 1.15)); o["passing"] = 1; return g.on(o)
 
 def drips():
     r = np.random.default_rng(12); P = np.repeat(drip_roots, 5, 0) + r.normal(0, .02, (len(drip_roots) * 5, 3)); eaves = np.stack([by_board(x, -.8, 2.03) for x in np.linspace(-2., 2., 70)]); E_ = np.repeat(eaves, 3, 0) + r.normal(0, .012, (210, 3))
     log = np.r_[P, E_]; c = collection("Drops"); b, q = ball_(6, 8); b = b * (1, 1, 1.5); b[:, 2] += np.maximum(b[:, 2], 0) ** 2 * 1.4; mesh("Drop", b * .016, q, water_("Hanging water", "#eefafa", .8, .06), True, where=c)
-    o = dots("Drops falling", log); tag(o, "phase", r.random(len(log))); tag(o, "far", np.r_[np.maximum(P[:, 2] - RZ, .1), np.full(210, 2.)]); g = Geo("Drops falling"); f = (g.T * .85 + g.at("phase")).fract(); d = (f * f) * 6.4
+    o = dots("Drops falling", log); o["passing"] = 1; tag(o, "phase", r.random(len(log))); tag(o, "far", np.r_[np.maximum(P[:, 2] - RZ, .1), np.full(210, 2.)]); g = Geo("Drops falling"); f = (g.T * .85 + g.at("phase")).fract(); d = (f * f) * 6.4
     g.move(offset=vec(g.t, f * -.1, f * -.04, d * -1.)); g.dress(c, g.at("phase") * 0., (0., 0., 0.), smooth(g.t, .0, .12, f) * smooth(g.t, .06, -.02, d - g.at("far"))); g.on(o)
 
 splash_col = crown_bits()

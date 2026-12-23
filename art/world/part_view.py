@@ -42,10 +42,13 @@ def how_near(path, w=960):
     r, v, im, c = S.render, S.view_layers[0], S.render.image_settings, S.cycles; was = (S.compositing_node_group, r.resolution_x, r.resolution_y, c.samples, c.use_denoising, r.use_motion_blur, im.file_format, r.filepath)
     t = bpy.data.node_groups.new("Near", "CompositorNodeTree"); t.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor"); a = t.nodes.new("CompositorNodeRLayers"); b = t.nodes.new("NodeGroupOutput"); v.use_pass_z = True
     t.links.new(a.outputs["Depth"], b.inputs[0]); S.compositing_node_group = t; r.resolution_x, r.resolution_y = w, w * 9 // 16; c.samples = 1; c.use_denoising = r.use_motion_blur = False; im.file_format = "OPEN_EXR"; im.color_depth = "32"; r.filepath = path + ".exr"
+    gone = [o for o in S.objects if o.get("passing") and not o.hide_render]                      # rain, snow, petals and birds have moved on by the time anybody looks
+    for o in gone: o.hide_render = True
     bpy.ops.render.render(write_still=True); i = bpy.data.images.load(path + ".exr"); x, y = i.size; q = np.empty(x * y * 4, "f4"); i.pixels.foreach_get(q); k = 1 / np.maximum(q.reshape(y, x, 4)[::-1, :, 0], .05); bpy.data.images.remove(i); os.remove(path + ".exr"); top = np.percentile(k, 99)
     k = np.clip(k / top, 0, 1) ** .5                      # the eye wants more depth in the middle distance than strict perspective gives
     def slide(k, f, n): e = np.pad(k, n, "edge"); return f([e[u:u + y, s:s + x] for u in range(2 * n + 1) for s in range(2 * n + 1)], axis=0)
     k = slide(k, np.max, 2); k = slide(slide(k, np.mean, 2), np.mean, 3)     # edges belong to whatever is in front, and fade softly
+    for o in gone: o.hide_render = False
     with open(path + ".pgm", "wb") as f: f.write(b"P5 %d %d 255\n" % (x, y)); f.write((k * 255).astype("u1").tobytes())
     S.compositing_node_group, r.resolution_x, r.resolution_y, c.samples, c.use_denoising, r.use_motion_blur, im.file_format, r.filepath = was; bpy.data.node_groups.remove(t)
     return (lambda sx, sy: round(float(k[min(max(int(sy * y), 0), y - 1), min(max(int(sx * x), 0), x - 1)]), 3)), 1 / float(top)

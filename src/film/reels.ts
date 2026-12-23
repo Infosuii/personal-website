@@ -85,8 +85,8 @@ function place(shore: string, look: Pick<Rest, "words" | "mist"> & Partial<Rest>
 }
 const places: Record<string, Pick<Rest, "words" | "mist"> & Partial<Rest>> = {
   scaffold: { words: "light", mist: [.07, .12, .24] },
-  capital: { words: "dark", mist: [.95, .9, .87], veil: [.33, .22] },
-  terraces: { words: "light", mist: [.13, .08, .2] },
+  capital: { words: "dark", mist: [.95, .9, .87], veil: [.33, .22, .45] },
+  terraces: { words: "light", mist: [.13, .08, .2], veil: [.33, 0, .5] },
   riders: { words: "light", mist: [.04, .08, .09], veil: [.33, 0, .47] },
   peaks: { words: "light", mist: [.04, .09, .14] },
   college: { words: "dark", mist: [.9, .94, .88], veil: [.52, .8] },
