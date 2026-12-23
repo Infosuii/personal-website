@@ -17,5 +17,5 @@ for name, per, kind, tint, seed in (("Hill asters", 1.7, "aster", ("#efe9f6", "#
     p, d = acre(per, 0, 20); p = p[hr.random(len(p)) < np.clip((drift_(p, 4.5, seed) * .7 + drift_(p, 1.6, seed + 1) * .3 - .6) * 9, 0, 1)]; set_(name, p, wild[kind], 1.05 * hr.uniform(.8, 1.2, len(p)), hue(len(p), *tint), lean=.12, shiver=.04)
 said("hill", grass_, red_n, n, "plumes")
 # Its near side lies in its own shadow. The open sky behind the eye fills that in, until the day goes.
-fill_ = spot("Sky on the hill", (36, -226, 62), (46, -286, 12), 46000., "#ffe6cc", 70.); fill_.visible_camera = fill_.visible_glossy = False
-for f, k in ((1, .75), (200, 1.), (380, 1.), (470, 0.)): fill_.data.energy = 46000. * k; fill_.data.keyframe_insert("energy", frame=f)
+fill_ = spot("Sky on the hill", (36, -226, 62), (46, -286, 12), 105000., "#fff0dc", 70.); fill_.visible_camera = fill_.visible_glossy = False
+for f, k in ((1, .75), (200, 1.), (380, 1.), (470, 0.)): fill_.data.energy = 105000. * k; fill_.data.keyframe_insert("energy", frame=f)
