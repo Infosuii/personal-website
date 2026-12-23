@@ -31,6 +31,21 @@
 .exhibit .points p { margin-top: .35rem; }
 .exhibit .stack { margin-top: 2.4rem; }
 
+/* About */
+.exhibit:has(.me) .haze::after { background: linear-gradient(100deg, rgb(var(--mist) / .84) 25%, rgb(var(--mist) / .7)); }
+.exhibit .tale:has(.me) { width: 100%; padding-right: var(--edge); }
+.exhibit .me { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(3rem, 6.5vw, 8rem); align-items: start; }
+.exhibit .card { position: sticky; top: 0; }
+.exhibit .card .email { margin-top: 2rem; }
+.exhibit .card .stack { display: flex; gap: 1.8rem; margin-top: 1rem; }
+.exhibit .card .stack .plain { margin-left: 0; }
+.exhibit .life { padding-top: 1.9rem; }
+.exhibit .life .sections { display: grid; grid-template-columns: 1fr 1fr; gap: 2.2rem 3rem; margin: 0; }
+.exhibit .life .sections p { margin-top: .4rem; max-width: 30em; text-wrap: pretty; }
+.exhibit .life .sections a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .22em; }
+.exhibit .life .sections a:hover { color: var(--strong); }
+.exhibit .life .second { margin: 3.4rem 0 1.8rem; padding-top: 2.6rem; border-top: 1px solid rgb(var(--words) / .24); font-size: clamp(1.9rem, 2.9vw, 3.8rem); }
+
 /* The pictures */
 .exhibit .stage { position: absolute; inset: 6.6rem var(--edge) 6.8rem min(47vw, 55rem); display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 1.1rem; }
 .exhibit .plate { position: relative; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; }
@@ -52,6 +67,9 @@
 
 @media (max-width: 900px) {
   .exhibit .tale { width: 100%; padding: calc(6rem + 44vh) var(--edge) 9rem; -webkit-mask: linear-gradient(transparent calc(5rem + 40vh), #000 calc(5rem + 44vh)); mask: linear-gradient(transparent calc(5rem + 40vh), #000 calc(5rem + 44vh)); }
+  .exhibit .tale:has(.me) { padding-top: 7.4rem; -webkit-mask: linear-gradient(transparent 4.6rem, #000 7rem); mask: linear-gradient(transparent 4.6rem, #000 7rem); }
+  .exhibit .me { grid-template-columns: 1fr; }
+  .exhibit .card { position: static; }
   .exhibit .stage { inset: 5.6rem var(--edge) auto; height: 40vh; }
   .exhibit .caption { display: none; }
 }

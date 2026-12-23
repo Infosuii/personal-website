@@ -1,6 +1,9 @@
 import { ArrowLeft, ArrowUpRight, Play } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import type { Project } from "../projects";
+import { about, Email } from "../site/about";
+import { cvPath, linkedIn } from "../site/Mobile";
+import { Blocks } from "../site/Notes";
 import { corners, lay, type Quad } from "./lay";
 import { rests } from "./reels";
 import "./exhibit.css";
@@ -11,17 +14,21 @@ const LEAN = .34;
 const ease = (t: number) => t < .5 ? 8 * t ** 4 : 1 - (-2 * t + 2) ** 4 / 2;
 const area = ([a, b, , d]: Quad) => Math.abs((b[0] - a[0]) * (d[1] - a[1]) - (d[0] - a[0]) * (b[1] - a[1]));
 
-/** A project up close. Its framed picture comes off the board in the scene while the camera leans in, and the write-up opens beside it. On the way back it hangs itself up again. */
-export default function Exhibit({ project, shore, shown, first, settle, close, zoom }: {
-  project: Project; shore: string; shown: boolean;
-  /** The picture someone pressed in the scene, if any. */
-  first: () => number | undefined;
+type Slides = Project["slides"];
+type View = {
+  shore: string; shown: boolean;
   /** Told when it has opened, and when it begins to close. */
   settle: (open: boolean) => void;
-  close: (e?: MouseEvent) => void; zoom: (slide: number) => void;
-}) {
+  close: (e?: MouseEvent) => void;
+  /** The picture someone pressed in the scene, if any. */
+  first?: () => number | undefined;
+  zoom?: (slide: number) => void;
+};
+
+/** Something up close. The camera leans in, the scene goes out of focus, and the words open in front of it. A picture that hangs in the scene comes off its board, and hangs itself up again on the way back. */
+function Board({ id, back, slides, shore, shown, first, settle, close, zoom, children }: View & { id: string; back?: string; slides: Slides; children: ReactNode }) {
   const box = useRef<HTMLElement>(null), tale = useRef<HTMLDivElement>(null), at = useRef(0);
-  const t = project.technical!, { slides } = project, { signs, mist, still } = rests[shore];
+  const { signs, mist, still } = rests[shore];
   const sign = useCallback((src: string) => signs?.find(s => s.pic && src.endsWith(`/${s.pic}.webp`)), [signs]);
   /** The biggest of the pictures that hang in the scene comes first. It is fetched ahead, and the others once the view opens. */
   const lead = useMemo(() => {
@@ -32,7 +39,7 @@ export default function Exhibit({ project, shore, shown, first, settle, close, z
 
   useEffect(() => {
     if (shown === (phase === "open" || phase === "opening")) return;
-    if (shown) { setAll(true); if (phase === "closed") setNow(first() ?? lead); } else settle(false);
+    if (shown) { setAll(true); if (phase === "closed") setNow(first?.() ?? lead); } else settle(false);
     setClip(false);
     setPhase(shown ? "opening" : "closing");
   }, [shown, phase, lead, first, settle]);
@@ -97,20 +104,15 @@ export default function Exhibit({ project, shore, shown, first, settle, close, z
 
   const { caption, video } = slides[now] ?? {};
   return (
-    <article className="exhibit" ref={box} data-phase={phase} inert={!shown} aria-labelledby={`${project.id}-notes`} style={{ "--mist": mist.map(n => Math.round(n * 255)).join(" ") } as CSSProperties}>
+    <article className="exhibit" ref={box} data-phase={phase} inert={!shown} aria-labelledby={`${id}-notes`} style={{ "--mist": mist.map(n => Math.round(n * 255)).join(" ") } as CSSProperties}>
       <div className="haze" aria-hidden="true">{all && still && <img src={still} alt="" draggable={false}/>}</div>
       <div className="tale" ref={tale} data-scroll tabIndex={-1}>
-        <button type="button" className="plain" onClick={close}><ArrowLeft size={17} aria-hidden="true"/> Back to {project.title}</button>
-        <h2 id={`${project.id}-notes`}>How {project.title} works</h2>
-        <p className="intro">{t.intro}</p>
-        <ol className="steps">{t.flow.map(s => <li key={s.title}><h3>{s.title}</h3><p>{s.text}</p></li>)}</ol>
-        <dl className="facts">{t.facts.map(f => <div key={f.label}><dt>{f.label}</dt><dd>{f.value}</dd></div>)}</dl>
-        <div className="points">{t.sections.map(s => <section key={s.title}><h3>{s.title}</h3><p>{s.text}</p></section>)}</div>
-        <p className="stack">Built with {t.stack}. <a className="plain" href={project.url}>{project.linkLabel ?? "Read the code"} <ArrowUpRight size={15} aria-hidden="true"/></a></p>
+        <button type="button" className="plain" onClick={close}><ArrowLeft size={17} aria-hidden="true"/> Back{back && ` to ${back}`}</button>
+        {children}
       </div>
       {slides.length > 0 && <div className="stage">
         <div className="plate">
-          {slides.map((s, i) => (all || i === lead) && <img key={s.src} data-now={i === now && !clip} src={s.src} alt={i === now ? s.caption : ""} aria-hidden={i !== now} draggable={false} onClick={() => zoom(i)}/>)}
+          {slides.map((s, i) => (all || i === lead) && <img key={s.src} data-now={i === now && !clip} src={s.src} alt={i === now ? s.caption : ""} aria-hidden={i !== now} draggable={false} onClick={() => zoom?.(i)}/>)}
           {clip && video && <video key={video} src={video} autoPlay controls playsInline aria-label={caption}/>}
           {video && !clip && <button type="button" className="play" onClick={() => setClip(true)}><Play size={16} fill="currentColor" strokeWidth={0} aria-hidden="true"/> Play the clip</button>}
         </div>
@@ -122,5 +124,42 @@ export default function Exhibit({ project, shore, shown, first, settle, close, z
         </div>
       </div>}
     </article>
+  );
+}
+
+/** A project: how it works on the left, its pictures on the right. */
+export default function Exhibit({ project, ...view }: View & { project: Project }) {
+  const t = project.technical!;
+  return (
+    <Board id={project.id} back={project.title} slides={project.slides} {...view}>
+      <h2 id={`${project.id}-notes`}>How {project.title} works</h2>
+      <p className="intro">{t.intro}</p>
+      <ol className="steps">{t.flow.map(s => <li key={s.title}><h3>{s.title}</h3><p>{s.text}</p></li>)}</ol>
+      <dl className="facts">{t.facts.map(f => <div key={f.label}><dt>{f.label}</dt><dd>{f.value}</dd></div>)}</dl>
+      <div className="points">{t.sections.map(s => <section key={s.title}><h3>{s.title}</h3><p>{s.text}</p></section>)}</div>
+      <p className="stack">Built with {t.stack}. <a className="plain" href={project.url}>{project.linkLabel ?? "Read the code"} <ArrowUpRight size={15} aria-hidden="true"/></a></p>
+    </Board>
+  );
+}
+
+const none: Slides = [];
+/** About: who I am stays on the left, and the rest scrolls past on the right. */
+export function Me({ visit, ...view }: View & { visit: (e: MouseEvent, id: string) => void }) {
+  return (
+    <Board id="about" slides={none} {...view}>
+      <div className="me">
+        <div className="card">
+          <h2 id="about-notes">A bit more about me</h2>
+          <p className="intro">{about.intro}</p>
+          <Email/>
+          <p className="stack"><a className="plain" href={cvPath} target="_blank" rel="noopener">CV <ArrowUpRight size={15} aria-hidden="true"/></a><a className="plain" href={linkedIn}>LinkedIn <ArrowUpRight size={15} aria-hidden="true"/></a></p>
+        </div>
+        <div className="life">
+          <Blocks list={about.blocks} visit={visit}/>
+          <h2 className="second">How this site works</h2>
+          <Blocks list={about.site} visit={visit}/>
+        </div>
+      </div>
+    </Board>
   );
 }

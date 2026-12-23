@@ -46,25 +46,6 @@ def home_bench():
     k.done("Bench with tea")
     p = lie(5.55, 10.75); o = Works(22); add(o, "parasol", (0, 0, 0), .3, 1.12); o.done("Red umbrella", at=p - UP * .1, yaw=.2).rotation_euler = (.11, .16, .2)
 
-def plaque():
-    """The picture of the maker, as a votive board under a small shingled roof."""
-    x, y, yaw = 4.28, 7.2, -.42; at = np.array((x, y, gz(x, y))); w = 1.28; h = w * 863 / 1220; k = Twn(23)
-    with k.here(at, yaw):
-        for e in (-1, 1):
-            X = e * (w / 2 + .15); th_stone(k, (X, 0, .02), (.27, .26, .22), "#85867c", .2, .3, 8, .06, 30 + e); th_beam(k, (X, 0, .04), (X, 0, 1.92), .085, .085, "#6b4327", .012); th_beam(k, (X, -.24, 1.86), (X, .24, 1.86), .05, .07, "#5b3820", .007)
-            th_box(k, (X, 0, .17), (.096, .096, .05), "#8a6a34", bev=.003, kind="metal")
-        for z in (.56, 1.78): th_beam(k, (-w / 2 - .3, 0, z), (w / 2 + .3, 0, z), .055, .085, "#5b3820", .009)
-        c = np.linspace(-w / 2, w / 2, 7); k.box(np.column_stack([(c[1:] + c[:-1]) / 2, 0 * c[1:] + .02, 0 * c[1:] + 1.17]), (w / 6 - .004, .022, 1.14), "#9a6f47", kind="planks")
-        for (a, b, ww, hh) in ((0, 1.17 + h / 2 + .035, w + .12, .05), (0, 1.17 - h / 2 - .035, w + .12, .05)): th_box(k, (a, -.022, b), (ww, .04, hh), "#3a2115", bev=.006, kind="lacquer")
-        for s in (-1, 1): th_box(k, (s * (w / 2 + .035), -.022, 1.17), (.05, .04, h + .07), "#3a2115", bev=.006, kind="lacquer"); [th_box(k, (s * (w / 2 + .035), -.044, 1.17 + t * (h / 2 + .035)), (.07, .006, .07), "#d1a24a", bev=.002, kind="metal") for t in (-1, 1)]
-        for s, a in ((-1, 0.), (1, math.pi)):
-            with k.here((0, s * .36, 1.92), a): S_ = twn_slope(.36, .2, w / 2 + .42, hollow=.05, sag_=.01, seed=3 + s, uneven=.004); twn_shakes(k, S_, "#8d6e55", .1, .11, .38, .16); twn_under(k, S_, 1., "#5b3820", .2, .03, True)
-        th_cane(k, (-w / 2 - .47, 0, 2.15), (w / 2 + .47, 0, 2.15), .024, "#b49a58", .021)
-        # small bells and wish papers tied along the lower rail
-        for i, x_ in enumerate(np.linspace(-w / 2 + .06, w / 2 - .06, 7)):
-            c_ = ("#c9281c", "#f4ead6", "#e6b34a", "#f2b7c4")[i % 4]; k.path([(x_, -.03, .53), (x_ + .004, -.036, .48)], .003, "#c9281c", 5, kind="rope"); th_box(k, (x_ + .004, -.036, .42 - .008 * (i % 3)), (.034, .003, .1), c_, .1 * (-1) ** i, kind="paper", bev=.0006)
-    k.done("Plaque under its roof"); f = turn(yaw - math.pi / 2); picture("bio-0", "bio-0.webp", at + UP * 1.17 + f * .012, yaw, w, glow=.16, frame=None)
-
 def pier():
     """Planks worn silver, posts with rope round them, and everything a fisherman leaves lying."""
     A, B = np.array((3.05, 10.5, .56)), np.array((1.55, 18.6, .56)); d = (B - A) / np.linalg.norm(B - A); e = np.array((d[1], -d[0], 0.)); L = np.linalg.norm(B - A); yaw = math.atan2(d[1], d[0]); k = Twn(24); r = k.r
@@ -108,7 +89,7 @@ def stone_things():
 def spring():
     """Grass with flowers in it, irises at the water, and pink drifts of petals under the tree."""
     r = np.random.default_rng(28); near_path = lambda x, y: np.min([np.hypot(x - a, y - b) for a, b in ((1.55, 3.3), (2.05, 4.35), (2.75, 5.3), (3.1, 6.45), (3.05, 7.65), (3.35, 8.75), (2.95, 9.75))], 0)
-    busy = lambda x, y: (near_path(x, y) < .5) | ((abs(x - 4.55) < 1.15) & (abs(y - 9.75) < .75)) | (np.hypot(x - 4.28, y - 7.2) < .22) | (np.hypot(x - AB_TREE[0], y - AB_TREE[1]) < 1.9) | (np.hypot(x - 7.1, y - 8.3) < .55)
+    busy = lambda x, y: (near_path(x, y) < .5) | ((abs(x - 4.55) < 1.15) & (abs(y - 9.75) < .75)) | (np.hypot(x - AB_TREE[0], y - AB_TREE[1]) < 1.9) | (np.hypot(x - 7.1, y - 8.3) < .55)
     ok = lambda x, y: (ab_shore(x, y) > 1.12) & ~busy(x, y)
     carpet("Bank", ground, 'meadow', seed=9, box=(.4, 11.5, 1.2, 14.5), density=1.6, ok=ok, step=.055, litter=None, tip="#a9c052", root="#33502a")
     carpet("Bank we land on", ground, 'meadow', seed=12, box=(-6.5, 13., -13., 1.4), density=.8, ok=ok, step=.075, tip="#a9c052", root="#33502a")
@@ -139,4 +120,4 @@ def birds_home():
     birds("Cranes over the lake", 5, (-62, 210, 34), 74., 7.5, 2.3, "vee", color="#fbf7f2", dark="#26242a", beat=1.5, spread=5., lap=80)
     birds("Swallows by the cherry", 9, (4, 30, 9), 250., 9., .34, "flock", color="#2a2f45", dark="#11131d", beat=6., spread=7., lap=22)
 
-home_bench(); plaque(); pier(); stone_things(); said("home"); spring(); birds_home(); said("spring")
+home_bench(); pier(); stone_things(); said("home"); spring(); birds_home(); said("spring")

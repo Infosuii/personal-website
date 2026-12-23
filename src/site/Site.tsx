@@ -18,6 +18,7 @@ import { address, grove, others, spot, stops, strips, type Spot } from "./stops"
 const Signs = import.meta.env.MODE === "film" ? lazy(() => import("../film/Signs")) : undefined;
 /** A project up close, in the filmed version. ?view=paper shows the older view on paper, to compare. */
 const Exhibit = import.meta.env.MODE === "film" && new URLSearchParams(location.search).get("view") !== "paper" ? lazy(() => import("../film/Exhibit")) : undefined;
+const Me = import.meta.env.MODE === "film" && Exhibit ? lazy(() => import("../film/Exhibit").then(m => ({ default: m.Me }))) : undefined;
 
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const plainClick = (e: MouseEvent) => !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
@@ -304,7 +305,7 @@ export function Site() {
           </div>
         </div>
       </section>}
-      {here.id === "about" && <AboutNotes shown={read && settled} close={close} visit={(e, id) => travel(e, spot(`#${id}`))}/>}
+      {here.id === "about" && (Me && !failed ? ready && <Suspense><Me shore={here.shore} shown={read && settled} settle={setLaid} close={close} visit={(e, id) => travel(e, spot(`#${id}`))}/></Suspense> : <AboutNotes shown={read && settled} close={close} visit={(e, id) => travel(e, spot(`#${id}`))}/>)}
 
       <p className="skip" data-shown={moving} aria-hidden="true">Scroll again to skip</p>
       <footer className="bar" inert={!ready}>

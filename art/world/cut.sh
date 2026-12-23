@@ -40,6 +40,7 @@ case $1 in
   flight) flight "$2" "$3" "$2-$3";;
   home) between crew/intro/film-home 91 631; one crew/intro/film-home-all 91 541 home; pic crew/intro/film-home-all/0091.png "$NEW/home.webp";;
   beacons) between crew/intro/film-beacons 989 1589; between crew/intro/film-flight 929 989; for k in $(seq 929 988); do ln -f "crew/intro/film-flight-all/0$k.png" "crew/intro/film-beacons-all/0$k.png"; done; one crew/intro/film-beacons-all 929 661 beacons; pic crew/intro/film-beacons-all/0947.png "$NEW/beacons.webp";;
+  guess) . ./whole.sh; grep -hv '^#\|^end\|--step 1' films.txt films2.txt | while read -r r a b _ out _; do { [ -n "$r" ] && whole "$r" "${out:-film}" "$a" "$b" && between "crew/$r/${out:-film}" "$a" "$b"; } < /dev/null || true; done; exit 0;;       # the frames in between for every film that is finished
   frames) between "crew/$2" "$3" "$4";;                                       # any stretch of a folder, such as more/film 1 201
   first) between crew/intro/film-flight 1 989; one crew/intro/film-flight-all 31 959 home-beacons;;
 esac

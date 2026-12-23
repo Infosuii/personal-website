@@ -14,3 +14,9 @@
 [data-look="ink"] .signs > button::after { box-shadow: 0 0 0 2px #1d1b18; }
 [data-look="ink"] .signs > a::before { background: #a8201a; mix-blend-mode: multiply; }
 [data-look="ink"] .signs > a:is(:hover, [data-lit="true"]) b { color: #f4efe3; }
+
+/* A breath of the sky's own colour behind the words, so that they stay easy to read over a busy picture. */
+.site .page:not(.opening) .story { position: relative; }
+.site .page:not(.opening) .story::before { content: ""; position: absolute; z-index: -1; inset: -6rem -9rem -8rem calc(-1 * var(--edge) - 7rem); background: radial-gradient(closest-side at 47% 52%, rgb(var(--ground) / .58), rgb(var(--ground) / .5) 38%, rgb(var(--ground) / .24) 68%, rgb(var(--ground) / .06) 88%, transparent); opacity: 0; transition: opacity .5s; pointer-events: none; }
+.site .page[data-shown="true"] .story::before { opacity: 1; transition-duration: 1.4s; }
+.site[data-look="ink"] .page .story::before { display: none; }

@@ -4,9 +4,7 @@ cd "$(dirname "$0")"; W=$PWD; P=$HOME/.local/opt/blender-5.3.1-linux-x64/5.3/pyt
 say() { echo "$(date +%H:%M) $*"; }
 free() { awk '/MemAvailable/{print int($2/1048576)}' /proc/meminfo; }
 long() { $P -c "import glide; print(len(glide.ways('$1')['$2']))"; }
-whole() { # PLACE FOLDER FIRST LAST: every odd frame is drawn, the film has been looked through for places where a guess would smear (weak.sh), and the frames ordered for those are drawn as well
-  local d="crew/$1/$2" k r a b c o more; for ((k = $3; k <= $4; k += 2)); do [ -s "$d/$(printf %04d "$k").png" ] || return 1; done; [ -s "$d-weak.npy" ] || return 1
-  while read -r r a b c o more; do [ "$r/$o" = "$1/$2" ] || continue; for ((k = a; k <= b; k++)); do [ -s "$d/$(printf %04d "$k").png" ] || return 1; done; done < extra.txt; }
+. ./whole.sh
 way() { whole "$1" "way-$2" 1 "$(long "$1" "$2")"; }
 count() { ls "$1" 2>/dev/null | grep -c '^[0-9]*\.[a-z]*$'; }
 ready() {

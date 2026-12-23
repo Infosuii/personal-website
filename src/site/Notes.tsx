@@ -38,7 +38,7 @@ export function Notes({ project, shown, close }: { project: Project; shown: bool
   );
 }
 
-const Blocks = ({ list, visit }: { list: Block[]; visit: (e: MouseEvent, id: string) => void }) => (
+export const Blocks = ({ list, visit }: { list: Block[]; visit: (e: MouseEvent, id: string) => void }) => (
   <div className="sections">
     {list.map(b => <section key={b.title}><h3>{b.title}</h3><p>{b.text.map((t, i) => typeof t === "string" ? t : <a key={i} href={`#${t.id}`} onClick={e => visit(e, t.id)}>{t.text}</a>)}</p></section>)}
   </div>
