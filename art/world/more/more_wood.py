@@ -97,12 +97,13 @@ def copses():
             lambda x,y: ((x>12)|(x<-55)|(y>196))&(land.at(x,y)>1)&offroad(x,y)&
             gardenwall(x,y)&(grade(x,y)<1.6),323)
     P = xy(x,y,-.46)
-    grow("Light catchers",P[clear(P,5.,12)],groves,["#27833a","#3a9135","#75a832","#1a7640"],
+    grow("Light catchers",P[clear(P,9.5,22)],groves,["#27833a","#3a9135","#75a832","#1a7640"],
          "#15372d",(.57,1.24),lean=.052,shiver=.012,seed=221)
     x,y = np.array([(-57,141),(-59,99),(-31.4,123),(6,174),(13,72),(-31,34),
                     (-46,198),(25,113),(-71,154)]).T
-    grow("Maple by the great fall",xy(np.array([-12.6]),np.array([223.]),-.25),treecol('mapletree','forest' if quick else 'hero',1,7),["#ffb21f"],"#a8481a",(.46,.47),seed=8)
-    grow("Flecks of yellow",xy(x,y,-.29),groves,["#f5b526","#dfd136"],"#746120",(.68,1.09),seed=630)
+    maples_ = treecol('mapletree','forest' if quick else 'hero',2,5)
+    stand("Flecks of red and gold",xy(x,y,-.29),maples_,r.uniform(0,2*pi,len(x)),r.uniform(.62,.92,len(x)),seed=630)
+    stand("Maple by the great fall",xy(np.array([-12.6]),np.array([223.]),-.25),maples_,1.2,.47,seed=8)
     # Cushion growth in damp fissures, thicker below the fall line.
     x,y = scatter(3400 if quick else 7900,(-89,58,22,238),
         lambda x,y: (land.at(x,y)>-.08)&(grade(x,y)>.24)&gardenwall(x,y)&offroad(x,y),109)
@@ -211,3 +212,38 @@ def along_the_way():
     q = fbm2(x/6,y/6,3,77)>.16
     grow("Flowers by the way",P[q][::3],plants('clover',3,2),["#fff4d2","#ffd45c","#ff9ab0"],"#3f6b2a",(1.2,2.3),seed=303)
 along_the_way()
+
+# The lawn between the library and its path, stones along that path, and long grass down every bank by the water.
+def close_ground():
+    under = lambda x,y: np.maximum(np.abs(x+45)-9.4, np.abs(y-130)-6.5)
+    x,y = scatter(2500 if quick else 9000,(-64,-26,110,148),
+                  lambda x,y: (under(x,y)>.1)&(np.abs(land.at(x,y)-10.8)<1.)&(land.sample(paths,x,y)<.3)&(grade(x,y)<1.3),72)
+    grow("Lawn by the library",xy(x,y,-.04),tufts,["#7fb33f","#a3cc52","#639a3a","#b7c25c"],"#47752f",(.35,.8),lean=.07,shiver=.025,seed=73)
+    q = fbm2(x/4,y/4,3,78) > .2
+    grow("Clover by the library",xy(x[q],y[q],-.03)[::2],plants('clover',3,2),["#fff4d2","#ffd45c","#ffb3c4"],"#3f6b2a",(.9,1.8),seed=74)
+    x,y = scatter(1500 if quick else 7000,(-64,-10,70,166),
+                  lambda x,y: (land.sample(paths,x,y)>.12)*(1.-.86*land.sample(paths,x,y)),75)
+    r = np.random.default_rng(76)
+    n = len(x)
+    stand("Stones along the path",xy(x,y,-.004),_gr_stonecol('granite',4),r.uniform(-pi,pi,n),.02+.11*r.random(n)**2.2,seed=77)
+    x,y = scatter(3500 if quick else 15000,(-66,24,34,120),
+                  lambda x,y: (land.at(x,y)>.1)&(grade(x,y)>.2)&(grade(x,y)<2.8)&offroad(x,y)&(field(x,y)>-.5)&(bed(x,y)>.4)&
+                  (np.max(np.abs(boardxy(x,y)),0)>18.7)&(plot(x,y,-45,130,12.7,9.18)>0),79)
+    grow("Bank grass",xy(x,y,-.07),tufts,["#74b03c","#9ccb4c","#5c9c3c","#b4c456"],"#4a7a30",(.45,1.1),lean=.1,shiver=.03,seed=80)
+    said("grass by the library and the water", n, len(x))
+close_ground()
+
+# The bank between the chess court and the pond lies in the shade when we fly past it: two stone lanterns, white irises and ferns in their light.
+def shady_bank():
+    k = Works(91)
+    for x,y,h in ((-39.9,76.6,.92),(-40.3,72.9,.78)):
+        at = xy(np.array(x),np.array(y),-.05)
+        toro(k,at,h,9.)
+        glowball("Bank lantern",tuple(at+UP*h*1.75),120,"#ffb765",.16)
+    k.done("Lanterns on the shady bank")
+    x,y = scatter(420,(-44,-36,69,81),lambda x,y: (land.at(x,y)>.25)&(np.hypot(x+39.9,y-76.6)>.7)&(np.hypot(x+40.3,y-72.9)>.7)&(np.max(np.abs(boardxy(x,y)),0)>19.3),92)
+    P = xy(x,y,-.05)
+    grow("White irises on the bank",P[::2],plants('iris',3,4),["#ffffff","#d9d2ff","#f7f3ff"],"#5c9148",(.8,1.25),seed=93)
+    grow("Ferns on the bank",P[1::2],plants('fern',3,4),["#6fae45","#8cc25a"],"#335f2c",(.7,1.3),seed=94)
+    spot("Sky on the shady bank",(-46,71,15),(-39,76,1.5),700,"#d6e8ff",7.).visible_glossy = False
+shady_bank()
