@@ -9,7 +9,20 @@ from Python.
 - `t_*.py` draw one family of models each, for checking them on their own.
 - `world.py` is the first filmed flight, from Home to DOOMSDAY. `r.sh` renders on the graphics
   card, one scene at a time. `cpu.sh` and `draw.sh` draw quick previews on the processor.
-- `fill.sh`, `join60.sh` and `web.sh` turn rendered frames into 60 fps clips for the site.
+- `fill.sh`, `join60.sh` and `web.sh` made the clips of that first flight.
+
+Each other project has a folder of its own (`claudhino`, `gambit`, ...) with one scene and one
+flight: it arrives, rests for 7.5 seconds and leaves into the weather the next place begins in.
+
+- `try.sh` and `audit.sh` draw quick pictures along a flight and print how fast the camera turns
+  and what it passes closest to. `strip.sh` lays out the finished frames.
+- `films.sh` works through the list in `films.txt`, and picks up where it stopped. It draws every
+  other frame at 1920 x 1080. Only the camera's own movement blurs: blurring every leaf made the
+  card re-sort the whole scene for each frame, which took longer than drawing it.
+- `cut.sh` fills in the other frames with [RIFE](https://github.com/nihui/rife-ncnn-vulkan) and
+  cuts the loops and flights. `legs.mjs` writes down where the camera is during each flight, and
+  `publish.sh` puts everything where the site looks for it. `follow.sh` does all three by itself
+  as soon as a clip has its frames.
 
 The scripts expect to sit next to `data/`, baked land and models exported from the site, which is
 too big for the repository. `npm run dev:film` opens the site with the filmed clips in place.

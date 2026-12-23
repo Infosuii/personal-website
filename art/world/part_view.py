@@ -110,5 +110,14 @@ def finish(region):
             for F in range(F0, F0 + 8, 2):
                 i = 1 + (F - 1) * .4; k = time.time(); S.frame_set(int(i), subframe=i - int(i)); a_ = time.time(); mark.clear(); S.render.filepath = f"{SHOP}/out/{region}/pace-{blur}.jpg"; bpy.ops.render.render(write_still=True); e_ = time.time()
                 said("pace", blur, F, f"frame_set {a_ - k:.1f}", *[f"{n}@{t - a_:.1f}" for n, t in sorted(mark.items(), key=lambda q: q[1])], f"all {e_ - a_:.1f}")
+    if "pick" in args:                                                         # pick FRAME "x,y;x,y": what is at these places in the picture (0 to 1 from the top left), one thing behind the other
+        f_, spots = int(args[args.index("pick") + 1]), args[args.index("pick") + 2]; S.frame_set(f_); dg = bpy.context.evaluated_depsgraph_get(); c_ = S.camera.evaluated_get(dg); M_ = c_.matrix_world; tr, br, bl, tl = [Vector(v) for v in c_.data.view_frame(scene=S)]
+        for x, y in [[float(v) for v in q.split(",")] for q in spots.split(";")]:
+            d = (M_.to_3x3() @ (tl + (tr - tl) * x + (bl - tl) * y)).normalized(); p = M_.translation.copy(); got = []
+            for _ in range(6):
+                hit, q, n, i, ob, mw = S.ray_cast(dg, p, d)
+                if not hit: got.append("sky"); break
+                m = ob.evaluated_get(dg).data.materials if ob.type == "MESH" else []; got.append(f"{ob.name} [{', '.join(k.name for k in m if k)[:36]}] root {[round(v, 1) for v in mw.translation]} hit {[round(v, 1) for v in q]} {(q - M_.translation).length:.1f} m"); p = q + d * .05
+            said("pick", f_, (x, y), " > ".join(got))
     if "save" in args:
         os.makedirs(f"{SHOP}/shores", exist_ok=True); S.frame_set(240); json.dump(corners, open(f"{SHOP}/shores/{region}.json", "w"), default=lambda v: [float(q) for q in v] if hasattr(v, "__len__") else float(v)); bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=f"{SHOP}/shores/{region}.blend", compress=True); said("saved", region)

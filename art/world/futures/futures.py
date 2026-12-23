@@ -35,7 +35,7 @@ def drift(x,y):
     comb = fbm2(a/8,b/.88,4,35)
     dust = fbm2(a/23,b/5.8,4,31)*.62 + comb*.49 + fbm2(a/2.7,b/.34,3,32)*.16
     return .135*ss(.015,.48,dust-.235+.59*ss(-2.2,-.4,L.at(x,y)))-.032
-for name, box, step in (("Near", (-60, 44, 4, 74), .4 if QUICK else .18), ("Far", (-250, 130, -60, 260), 2.4 if QUICK else 1.2)):
+for name, box, step in (("Near", (-60, 44, 4, 74), .4 if QUICK else .18), ("Far", (-250, 130, -60, 260), 2.4 if QUICK else .48)):
     D = Land(box, step, drift); near = name == "Near"; hole = (D.X > -57.4) & (D.X < 41.4) & (D.Y > 6.6) & (D.Y < 71.4); D.Z = np.where(hole & (not near), -1.5, D.Z); D.build(name + " drifts", snow)
     I = Land(box, step * 2, lambda x, y: 0 * x - (0. if near else .02)); I.build(name + " ice", bpy.data.materials.get("Ice") or material("Ice", ice_()), {"dust": ss(-.05, .02, drift(I.X, I.Y)) * .75}, None if near else ~((I.X > -54) & (I.X < 38) & (I.Y > 10) & (I.Y < 68)))
 bank = wind_bank(L)

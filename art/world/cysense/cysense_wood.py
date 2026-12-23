@@ -50,7 +50,11 @@ def plantation():
     A[:,2] = np.maximum(A[:,2],rz(Y)-.3)
     near_cedar(A[0], U[0]); A, U, Y = A[1:], U[1:], Y[1:]
     lower = Y > -73
-    for name,j,gap,spread in [("Trunks in cloud",~lower,.49,5.31),("Cedar gates",lower,.38,8.94)]:
+    close = (Y > -104) & (Y < -50) & (np.abs(X[1:]-rx(Y)) < 13)      # the camera comes down between these, so they are the detailed kind
+    for name,j,gap,spread in [("Trunks in cloud",~lower&~close,.49,5.31),("Cedar gates",lower&~close,.38,8.94),
+                              ("Trunks beside the way down",~lower&close,.49,5.31),("Gates beside the way down",lower&close,.38,8.94)]:
+        said(name, int(j.sum()))
+        if not j.any(): continue
         # An occasional last tier is jittered above the tip in the original sugi maker.
         with np.errstate(invalid="ignore"):
             obj=sugi(name,A[j],U[j],2,crown=gap,tip="#426241",root="#101c19",each=35 if QUICK else 66,spread=spread)
