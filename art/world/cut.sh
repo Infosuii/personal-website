@@ -16,8 +16,8 @@ between() { # FOLDER FIRST LAST: every frame from FIRST to LAST in FOLDER-all. F
 export SVT_LOG=1; AV=(-c:v libsvtav1 -preset "$PRE" -crf "$CRF" -g 60 -svtav1-params tune=0:film-grain=0 -pix_fmt yuv420p10le -color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv -movflags +faststart); TO="scale=out_color_matrix=bt709:out_range=tv,format=yuv420p10le"
 go() { nice -n 8 ffmpeg -y -v error "$@"; }
 one() { go -framerate 60 -start_number "$2" -i "$1/%04d.png" -frames:v "$3" -vf "$TO" "${AV[@]}" "$4"; }                       # FOLDER FIRST COUNT OUT
-two() { local d=${FADE:-.5}; go -framerate 60 -start_number "$2" -t "$(bc -l <<< "$3/60")" -i "$1/%04d.png" -framerate 60 -start_number "$5" -t "$(bc -l <<< "$6/60")" -i "$4/%04d.png" \
-  -filter_complex "[0]format=gbrp[a];[1]format=gbrp[b];[a][b]xfade=transition=fade:duration=$d:offset=$(bc -l <<< "$3/60-$d"),$TO" "${AV[@]}" "$7"; }    # A FIRST COUNT, B FIRST COUNT, OUT
+two() { local d=${FADE:-0.5}; go -framerate 60 -start_number "$2" -t "$(bc -l <<< "$3/60")" -i "$1/%04d.png" -framerate 60 -start_number "$5" -t "$(bc -l <<< "$6/60")" -i "$4/%04d.png" \
+  -filter_complex "[0]format=gbrp[a];[1]format=gbrp[b];[a][b]xfade=transition=fade:duration=$d:offset=$(printf %.4f "$(bc -l <<< "$3/60-$d")"),$TO" "${AV[@]}" "$7"; }    # A FIRST COUNT, B FIRST COUNT, OUT
 pic() { go -i "$1" -frames:v 1 -c:v libwebp -quality 88 "$2"; }
 arrive() { between "crew/$1/film" 1 435; }; leave() { if [ "$1" = intro ]; then between crew/intro/film-leave 989 1367; else between "crew/$1/film" 823 1199; fi; }
 case $1 in
