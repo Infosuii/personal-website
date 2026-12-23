@@ -9,4 +9,4 @@ exec flock "$ONE" systemd-run --user --scope --quiet -p MemoryMax="${CAP:-9}G" -
     --dev-bind /dev/nvidia-uvm /dev/nvidia-uvm --dev-bind /dev/nvidia-uvm-tools /dev/nvidia-uvm-tools --tmpfs /tmp --tmpfs /home --tmpfs /var --bind "$O" "$O" \
     --ro-bind "$HOME/.local/opt" "$HOME/.local/opt" --ro-bind "$W" "$W" --ro-bind "$P" "$P" --bind "$d" "$d" --ro-bind "$L" "$L" --chdir "$d" \
     --setenv FORGE "$W" --setenv SHOP "$d" --setenv GPU_LOCK "$L" --setenv PATH "$(dirname "$(readlink -f "$HOME/.local/bin/blender")"):/usr/bin" \
-    timeout "${LIMIT:-900}" blender -b --factory-startup --python-exit-code 1 -P "$s" -- "$@"
+    timeout "${LIMIT:-900}" blender -b --factory-startup ${BL:-} --python-exit-code 1 -P "$s" -- "$@"

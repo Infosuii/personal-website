@@ -19,8 +19,8 @@ export type Rest = {
   /** Shown until the clip has loaded. It is the clip's first picture. */
   still?: string;
   clip: Clip; words: "light" | "dark"; mist: [r: number, g: number, b: number];
-  /** How far the mist behind the words reaches across the picture, and how thick it is behind the menu. */
-  veil?: [reach: number, menu: number];
+  /** How far the mist behind the words reaches across the picture, how thick it is behind the menu, and how far the bare paper reaches in ink. */
+  veil?: [reach: number, menu: number, ink?: number];
   /** Which part of the picture to keep when the window is a different shape. */
   keep: [x: number, y: number];
   /** Seconds the scene takes to come to life when it is cut to. */
@@ -80,7 +80,7 @@ const places: Record<string, Pick<Rest, "words" | "mist"> & Partial<Rest>> = {
   scaffold: { words: "light", mist: [.07, .12, .24] },
   capital: { words: "dark", mist: [.95, .9, .87] },
   terraces: { words: "light", mist: [.13, .08, .2] },
-  riders: { words: "light", mist: [.04, .08, .09] },
+  riders: { words: "light", mist: [.04, .08, .09], veil: [.33, 0, .47] },
   peaks: { words: "light", mist: [.04, .09, .14] },
   college: { words: "dark", mist: [.9, .94, .88], veil: [.44, .8] },
   about: { words: "dark", mist: [.97, .9, .9], veil: [.33, .55] },

@@ -11,3 +11,6 @@
 .signs > a:hover::before, .signs > a[data-lit="true"]::before { opacity: 1; }
 .signs b { position: relative; writing-mode: vertical-rl; white-space: nowrap; font: 650 min(56cqw, 9.6cqh)/1 var(--font-heading); font-variant-numeric: lining-nums; transition: color .3s; }
 .signs > a:hover b, .signs > a[data-lit="true"] b { color: #a8201a; }
+[data-look="ink"] .signs > button::after { box-shadow: 0 0 0 2px #1d1b18; }
+[data-look="ink"] .signs > a::before { background: #a8201a; mix-blend-mode: multiply; }
+[data-look="ink"] .signs > a:is(:hover, [data-lit="true"]) b { color: #f4efe3; }

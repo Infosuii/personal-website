@@ -239,7 +239,7 @@ export function Site() {
         {(labels[stop] ?? []).map((l, i) => <span key={`${stop}-${i}`} data-strong={l.strong}><em><b>{l.text}</b>{l.note && <i>{l.note}</i>}</em></span>)}
       </div>
 
-      {Signs && ready && !failed && <Suspense><Signs key={here.shore} shore={here.shore} shown={shown && !ink} project={here.project} others={others} open={n => { slide.current = n; setGallery(here.project!); }} visit={(e, p) => travel(e, { pick: p })}/></Suspense>}
+      {Signs && ready && !failed && <Suspense><Signs key={here.shore} shore={here.shore} shown={shown} project={here.project} others={others} open={n => { slide.current = n; setGallery(here.project!); }} visit={(e, p) => travel(e, { pick: p })}/></Suspense>}
 
       <header className="bar" inert={!ready}>
         <a href="#home" className="brand" aria-label="Om Dhande, home" onClick={e => travel(e, { stop: 0 })}><Crest/><span data-shown={stop > 0 && !moving}>Om Dhande</span></a>

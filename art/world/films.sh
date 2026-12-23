@@ -12,7 +12,7 @@ while :; do
     busy=1; [[ "$more" = *--fps* ]] || more="--fps 60 $more"; [[ "$more" = *--step* ]] || more="--step 2 $more"
     until [ "$(awk '/MemAvailable/{print int($2/1048576)}' /proc/meminfo)" -ge $(( ${cap:-11} * 4 / 5 )) ]; do sleep 3; done; echo "$(date +%H:%M) $id: $n frames to draw"
     # shellcheck disable=SC2086
-    CAP=${cap:-11} ./box.sh "crew/$r" "$r.py" film "$a" "$b" --w "${W:-1600}" --s "${N:-32}" --out "$out" $more >> "$logs/$r.log" 2>&1 < /dev/null
+    CAP=${cap:-11} ./box.sh "crew/$r" "$r.py" film "$a" "$b" --w "${W:-1920}" --s "${N:-32}" --out "$out" $more >> "$logs/$r.log" 2>&1 < /dev/null
     m=$(left "$r" "$a" "$b" "$out" "$step"); echo "$(date +%H:%M) $id: $m left"; [ "$m" -ge "$n" ] && { fails[$id]=$((${fails[$id]:-0} + 1)); sleep 20; }; break
   done < "$list"
   [ -z "$busy" ] && { grep -q '^end' "$list" && { echo "$(date +%H:%M) all filmed"; exit 0; }; sleep 10; }
