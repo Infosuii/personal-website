@@ -59,7 +59,7 @@ html:has(.site), body:has(.site) { overflow: hidden; height: 100%; overscroll-be
 .site h1 { font-size: clamp(3.8rem, 7.6vw, 10rem); position: relative; width: max-content; }
 .site h2 { font-size: clamp(3.4rem, 7vw, 9rem); }
 .site .seal { position: absolute; left: calc(100% + .16em); top: .02em; width: .3em; height: .31em; color: var(--strong); }
-.site .line { max-width: 29em; margin-top: 1.5em; text-wrap: pretty; }
+.site .line { max-width: 29em; margin-top: 1.5em; text-wrap: balance; }
 .site .result { margin-top: 1.7em; display: grid; gap: .3em; }
 .site .result strong { font: 500 clamp(1.9rem, 2.9vw, 3.9rem)/1.05 var(--font-heading); letter-spacing: -.015em; color: var(--strong); }
 .site .result span { max-width: 26em; }

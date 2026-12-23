@@ -15,7 +15,8 @@ Each other project has a folder of its own (`claudhino`, `gambit`, ...) with one
 flight: it arrives, rests for 7.5 seconds and leaves into the weather the next place begins in.
 
 - `try.sh` and `audit.sh` draw quick pictures along a flight and print how fast the camera turns
-  and what it passes closest to. `strip.sh` lays out the finished frames.
+  and what it passes closest to. `pick.sh` draws single frames of the film at full size while
+  the film itself is running, and `strip.sh` lays out the finished ones.
 - `films.sh` works through the list in `films.txt`, and picks up where it stopped. It draws every
   other frame at 1920 x 1080. Only the camera's own movement blurs: blurring every leaf made the
   card re-sort the whole scene for each frame, which took longer than drawing it.
@@ -23,6 +24,7 @@ flight: it arrives, rests for 7.5 seconds and leaves into the weather the next p
   cuts the loops and flights. `legs.mjs` writes down where the camera is during each flight, and
   `publish.sh` puts everything where the site looks for it. `follow.sh` does all three by itself
   as soon as a clip has its frames.
+- `apple.sh` makes a second copy of every clip in HEVC, for Safari on Macs that can't play AV1.
 
 The scripts expect to sit next to `data/`, baked land and models exported from the site, which is
 too big for the repository. `npm run dev:film` opens the site with the filmed clips in place.
