@@ -47,9 +47,9 @@ def route():
         (105,(-11,22,29), 43,-17,18,-2),
         (117,(-3.1,6,43), 21,-19,18,1.4),
         (130,(-.57,.22,45.35), 5,-16.6,19,1),
-        (150,(-.026,-.022,45.02), .28,-15.62,focal,0),
+        (150,eye,az,-dip,focal,0),
         (240,eye,az,-dip,focal,0),
-        (330,(.023,-.017,45.009), -.24,-15.57,focal,0),
+        (330,eye,az,-dip,focal,0),
         (344,(-.98,2.6,45.18), -4,-21,19,-1),
         (355,(-4.2,16,36), -8,-28,18,-2.5),
         (369,(-9,43,16), -6,-20,19,2),
@@ -169,10 +169,7 @@ build("wishes")
 
 # Joins. Out of green light at the start; at the end the gorge fills with blossom that glows pink.
 def joins():
-    pale, rose = [C_(c) for c in ("#cfeec6", "#ffa3bc")]; calm = C_("#97bbba"); fog = [s for s in dial["fog"].inputs][:3]; hz = dial["haze"].outputs[0]
-    for f, c in ((1, pale), (18, pale), (30, calm), (436, calm), (452, rose), (480, rose)):
-        for s, x in zip(fog, c): s.default_value = float(x) * (1.15 if c is rose else 1.) * .9; s.keyframe_insert("default_value", frame=f)
-    for f, d in ((1, .09), (9, .03), (19, .004), (32, .0001), (440, .0001), (455, .004), (467, .035), (480, .3)): hz.default_value = d; hz.keyframe_insert("default_value", frame=f)
+    veil([(1, "#b9dbb0", .09), (9, "#b9dbb0", .03), (18, "#b9dbb0", .004), (32, None, .0001), (440, None, .0001), (453, "#f3b9bd", .002), (463, "#ffc6c6", .024), (471, "#ffcfca", .26), (477, "#ffcfca", 2.2), (480, "#ffcfca", 3.)], fog="#8fb1b0")
     x, y = scatter(360 if quick else 900, (-44, 8, 176, 262), lambda x, y: (land.at(x, y) > .4) & (np.abs(x-river(y)[0]) < river(y)[1]*1.4+9) & (np.abs(x-river(y)[0]) > river(y)[1]*.55) & (grade(x, y) < 1.7), 411)
     P = xy(x, y, -.3); P = P[clear(P, 5.6, 11)][:95]; t = np.array([C_(c) for c in ("#ffd3df", "#ffb7cb", "#ffeef1", "#f79fbc")])[np.random.default_rng(3).integers(0, 4, len(P))]
     if len(P): plant("Cherries of the upper river", P, treecol('sakura', 'forest', 3, 5), np.column_stack([np.random.default_rng(4).normal(0, .05, (len(P), 2)), np.random.default_rng(5).uniform(0, 6.28, len(P))]), np.random.default_rng(6).uniform(.6, 1.05, len(P)), .012, .014, seed=7, tip=t, root=t*.7)

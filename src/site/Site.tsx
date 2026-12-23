@@ -164,7 +164,7 @@ export function Site() {
       // Without a graphics card every frame is a wait, so show the scenes as pictures.
       if (world.software) setReduce(true);
       j.setStill(calm() || world.software);
-      await world.warm(n => { progress.current = Math.max(progress.current, n); });
+      await world.warm(n => { progress.current = Math.max(progress.current, n); }, j.page);
       if (signal.aborted) return;
       listen(j);
       addEventListener("resize", () => j.resize(), on);

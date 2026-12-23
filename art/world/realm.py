@@ -296,7 +296,10 @@ hooks.append(evening)
 def leaving(i, t_, dusk):
     """On the way out of DOOMSDAY the smoke of the five fires thickens until nothing else is left, glowing like embers."""
     if REST != "leave": return
-    s = (i - END) / FPS; k = float(ss(3.9, 6.2, s)); c = (.34, .075, .03)
+    s = (i - END) / FPS; k = float(ss(3.4, 5.6, s)); c = (.2, .034, .018)
     for j, s_ in enumerate(dial["fog"].inputs): s_.default_value = s_.default_value * (1 - k) + c[j] * k
-    dial["haze"].outputs[0].default_value += .0035 * float(ss(3.4, 5.1, s)) + .03 * float(ss(4.9, 5.8, s)) + .4 * float(ss(5.5, 6.25, s))
+    dial["haze"].outputs[0].default_value += .0035 * float(ss(3.4, 5.1, s)) + .03 * float(ss(4.7, 5.6, s)) + .9 * float(ss(5.1, 6.1, s))
+    out_ = float(ss(4.9, 6.1, s))                                                       # the sky and the sun go under too
+    for n in ("glow", "discColor", "horizon", "zenith", "above", "cloudLit", "cloudDark"):
+        for j, s_ in enumerate(dial[n].inputs): s_.default_value = s_.default_value * (1 - out_) + (0. if n in ("glow", "discColor") else c[j]) * out_
 hooks.append(leaving)

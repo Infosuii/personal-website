@@ -1,0 +1,8 @@
+#!/bin/bash
+# publish.sh: puts every finished clip, still and camera path where the site finds them. The site calls the places by their shores.
+cd "$(dirname "$0")"; to=$(cd ../../src/film/clips && pwd); web=out/web; declare -A S=([intro]=beacons [claudhino]=scaffold [gambit]=capital [jane]=terraces [cysense]=riders [futures]=peaks [more]=college [about]=about); order=(intro claudhino gambit jane cysense futures more about)
+put() { [ -s "$1" ] && ! cmp -s "$1" "$2" && cp "$1" "$2" && echo "${2##*/}"; }
+for i in "${!order[@]}"; do a=${order[$i]}; b=${order[$((i + 1))]}
+  [ "$a" != intro ] && for e in .webp .json -near.webp .mp4; do put "$web/$a$e" "$to/${S[$a]}$e"; done
+  [ -n "$b" ] && [ -s "$web/$a-$b.mp4" ] && for e in .mp4 .json; do put "$web/$a-$b$e" "$to/${S[$a]}-${S[$b]}$e"; done
+done; du -sh "$to" | cut -f1

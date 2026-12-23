@@ -11,6 +11,18 @@ def light(sky, key="#ffd08a", power=3., zenith="#2f7cae", horizon="#d8e3da", glo
     c = np.array(C_(key)); m = c.max(); sun.data.color = c / m; sun.data.energy = power * math.pi * m; sun.data.angle = math.radians(soft); sun.rotation_mode = "QUATERNION"; sun.rotation_quaternion = Vector(d).to_track_quat("Z", "Y")
     dial["haze"].outputs[0].default_value = haze; lamp_on.outputs[0].default_value = lamps; starlight.outputs[0].default_value = stars; S.view_settings.exposure = exposure
 clock_ = dial["time"].outputs[0].driver_add("default_value").driver; clock_.expression = "frame/24"
+def veil(steps, fog=None):
+    """The whole picture sinks into one colour, or comes out of it. steps: (frame, colour or None for the place's own light, haze or None for its own)."""
+    names = ("fog", "horizon", "zenith", "glow", "cloudLit", "cloudDark", "discColor"); hz = dial["haze"].outputs[0]; calm = float(hz.default_value); own = {n: [float(s_.default_value) for s_ in dial[n].inputs][:3] for n in names}
+    if fog: own["fog"] = list(C_(fog))
+    for f, c, h in steps:
+        for n in names:
+            for s_, x in zip(dial[n].inputs, own[n] if c is None else (0., 0., 0.) if n in ("glow", "discColor") else C_(c)): s_.default_value = float(x); s_.keyframe_insert("default_value", frame=f)
+        hz.default_value = calm if h is None else h; hz.keyframe_insert("default_value", frame=f)
+def fade(mat, keys):
+    """Lets a material come and go. keys: (frame, how much of it is there)."""
+    t = mat.node_tree; o = next(n for n in t.nodes if n.type == "OUTPUT_MATERIAL"); was = o.inputs[0].links[0].from_socket; x = t.nodes.new("ShaderNodeMixShader"); t.links.new(t.nodes.new("ShaderNodeBsdfTransparent").outputs[0], x.inputs[1]); t.links.new(was, x.inputs[2]); t.links.new(x.outputs[0], o.inputs[0])
+    for f, k in keys: x.inputs[0].default_value = k; x.inputs[0].keyframe_insert("default_value", frame=f)
 def spot(name, at, to, power, color="#ffb060", size=2., cone=None, tall=None):
     """A lamp the size of a window or a fire, so that its shadows stay soft."""
     l = bpy.data.lights.new(name, "SPOT" if cone else "AREA"); l.energy = power; l.color = C_(color); o = bpy.data.objects.new(name, l); S.collection.objects.link(o); o.location = at; o.rotation_mode = "QUATERNION"; o.rotation_quaternion = (Vector(at) - Vector(to)).to_track_quat("Z", "Y")

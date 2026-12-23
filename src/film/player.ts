@@ -24,9 +24,10 @@ export class Layer {
     this.texture.colorSpace = T.NoColorSpace;
     this.texture.minFilter = this.texture.magFilter = T.LinearFilter;
     // A still is drawn larger than most windows, so it needs smaller copies of itself to stay clean.
-    this.texture.generateMipmaps = !!near;
+    const still = !this.video && !!near;
+    this.texture.generateMipmaps = still;
+    if (still) this.texture.minFilter = T.LinearMipmapLinearFilter;
     if (near) {
-      this.texture.minFilter = T.LinearMipmapLinearFilter;
       this.near = new T.Texture(near as unknown as HTMLImageElement);
       this.near.flipY = this.near.generateMipmaps = false;
       this.near.minFilter = this.near.magFilter = T.LinearFilter;
@@ -73,8 +74,8 @@ const ready = (v: HTMLVideoElement) => new Promise<void>((yes, no) => {
 });
 
 export async function layer(clip: Clip, blob: Blob): Promise<Layer> {
-  const picture = (b: Blob) => createImageBitmap(b, { imageOrientation: "flipY" });
-  if (blob.type.startsWith("image/")) return new Layer(clip, await picture(blob), clip.near ? await picture(await fetched(clip.near)) : undefined);
+  const picture = (b: Blob) => createImageBitmap(b, { imageOrientation: "flipY" }), near = clip.near ? await picture(await fetched(clip.near)) : undefined;
+  if (blob.type.startsWith("image/")) return new Layer(clip, await picture(blob), near);
   const url = URL.createObjectURL(blob), open = async () => {
     const v = document.createElement("video");
     v.muted = v.playsInline = true;
@@ -82,7 +83,7 @@ export async function layer(clip: Clip, blob: Blob): Promise<Layer> {
     v.src = url;
     if (clip.from) v.currentTime = clip.from;
     await ready(v);
-    return new Layer(clip, v);
+    return new Layer(clip, v, near);
   };
   const first = await open();
   if (clip.loop) { first.twin = await open(); first.twin.twin = first; }

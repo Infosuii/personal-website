@@ -57,6 +57,13 @@ def finish(region):
     said(region, len(S.objects), "objects", f"{n_:,} instances, {tris / 1e6:.0f} M faces drawn")
     if "--cpu" in args: S.cycles.device = "CPU"; S.cycles.denoising_use_gpu = False; S.render.threads_mode = "FIXED"; S.render.threads = opt("--threads", 12)
     if "path" in args: check_flight()
+    if "track" in args:                                                        # where the camera is in every frame, in the page's own axes: position, turn, lens. A scene with nothing but the camera answers at once
+        T = bpy.data.scenes.new("Track"); T.collection.objects.link(cam); T.camera = cam; rows = []; turn_ = Euler((-math.pi / 2, 0, 0)).to_quaternion(); last = None
+        for F in range(S.frame_start, S.frame_end + 1):
+            T.frame_set(F); o = cam.evaluated_get(T.view_layers[0].depsgraph); M = o.matrix_world; at = M.translation; q = turn_ @ M.to_quaternion(); e = 2 * o.data.lens / o.data.sensor_width
+            if last and q.dot(last) < 0: q.negate()
+            last = q.copy(); rows.append([round(float(v), 5) for v in (at.x, at.z, -at.y, q.x, q.y, q.z, q.w, e, e * 16 / 9)])
+        bpy.data.scenes.remove(T); os.makedirs(f"{SHOP}/out/{region}", exist_ok=True); json.dump(rows, open(f"{SHOP}/out/{region}/track.json", "w")); said("track", len(rows), rows[0][:3], rows[-1][:3])
     if "still" in args:
         tag = opt("--tag", "still"); os.makedirs(f"{SHOP}/out/{region}", exist_ok=True); fr = [int(a) for a in args[args.index("still") + 1:] if a.isdigit() and args[args.index(a) - 1][:2] != "--"] or [240]
         for F in fr[:12]:
@@ -82,7 +89,7 @@ def finish(region):
             k = time.time(); bpy.ops.render.render(write_still=True); said("drawn", tag, f"{time.time() - k:.0f}s"); door and door.close()
         S.camera = cam
     if "film" in args:                                                         # film A B [--step 2 --fps 60 --w 1600 --s 32]: frames A to B of the finished film; frames that exist are skipped, so it can be stopped and started
-        a, b = [int(v) for v in args[args.index("film") + 1:args.index("film") + 3]]; gap, rate = opt("--step", 2), opt("--fps", 60); folder = f"{SHOP}/film"; os.makedirs(folder, exist_ok=True)
+        a, b = [int(v) for v in args[args.index("film") + 1:args.index("film") + 3]]; gap, rate = opt("--step", 2), opt("--fps", 60); folder = f"{SHOP}/" + opt("--out", "film"); os.makedirs(folder, exist_ok=True)
         im = S.render.image_settings; im.file_format = "PNG"; im.color_mode = "RGB"; im.color_depth = "8"; im.compression = 30; S.render.motion_blur_shutter = opt("--blur", .12) * 24 / rate
         for F in range(a, b + 1, gap):
             path = f"{folder}/{F:04d}.png"

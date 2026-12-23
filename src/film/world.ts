@@ -12,9 +12,13 @@ export class World {
   readonly software: boolean;
   readonly effects: ReturnType<typeof picture>;
   private readonly player = new Player();
-  private readonly resting: Layer[] = [];
-  private readonly flying: Layer[] = [];
-  private readonly layers: Layer[] = [];
+  /** The first picture of every stop. They are small and always at hand. */
+  private readonly stills: Layer[] = [];
+  /** The loops and flights next to the stop on screen. The others are closed until somebody comes near them. */
+  private readonly loops: (Layer | undefined)[] = [];
+  private readonly flying: (Layer | undefined)[] = [];
+  private readonly coming = new Map<string, Promise<Blob>>();
+  private around = -1;
   private readonly noise = new T.WebGLRenderTarget(256, 256, { depthBuffer: false, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
   /** The flight on screen, by the stop it left. It outlasts the landing, until the scene has finished coming to life. */
   private leg = -1;
@@ -24,6 +28,7 @@ export class World {
   private readonly sway = new T.Vector2();
   private readonly keep = new T.Vector2(.5, .5);
   private aspect = 16 / 9;
+  private room = 0;
   private gone = false;
 
   static async create(canvas: HTMLCanvasElement, shores: string[], _strips: string[], progress: (n: number) => void = () => {}) {
@@ -44,31 +49,59 @@ export class World {
   }
   private readonly renderer: T.WebGLRenderer;
 
-  private flight(i: number): Flight | undefined { return flights[this.shores[i]]; }
+  private flight(i: number): Flight | undefined { return flights[`${this.shores[i]}-${this.shores[i + 1]}`]; }
 
-  /** Loads the scenes first and gives the flights a few seconds more. Late ones turn up while the first page is read. */
-  async warm(progress: (n: number) => void = () => {}) {
-    const blobs = new Map<string, Promise<Blob>>(), sofar = new Map<string, number>();
-    const load = (clip: Clip) => {
-      if (!blobs.has(clip.src)) blobs.set(clip.src, fetched(clip.src, n => {
-        sofar.set(clip.src, n);
-        progress(.1 + .85 * [...sofar.values()].reduce((a, b) => a + b, 0) / blobs.size);
-      }));
-      return blobs.get(clip.src)!.then(blob => layer(clip, blob)).then(l => { if (this.gone) l.dispose(); else this.layers.push(l); return l; });
-    };
-    const rest = async (s: string, i: number) => {
-      const loop = await load(rests[s].clip), still = this.resting[i];
-      this.resting[i] = loop;
-      if (still && this.player.top === still) this.player.show(loop, .8);
-    };
-    const scenes = this.shores.map(async (s, i) => { const { still } = rests[s]; if (still) this.resting[i] = await load({ src: still }); else await rest(s, i); });
-    const loops = this.shores.map((s, i) => rests[s].still ? rest(s, i) : undefined);
-    const paths = this.shores.map(async (_, i) => { const f = this.flight(i); if (f && i < this.shores.length - 1) this.flying[i] = await load(f.clip); });
-    await Promise.all(scenes);
-    const late = Promise.all([...paths, ...loops]).catch(error => console.info("Some film didn't load, so stills and page turns stand in for it.", error));
-    await Promise.race([late, new Promise(r => setTimeout(r, 6000))]);
-    for (const l of this.layers) this.renderer.initTexture(l.texture);
+  private resting(i: number) { return this.loops[i] ?? this.stills[i]; }
+
+  /** Loads the pictures first and gives the film around the first stop a few seconds more. The rest turns up while the page is read. */
+  async warm(progress: (n: number) => void = () => {}, start = 0) {
+    let got = 0;
+    await Promise.all(this.shores.map(async (s, i) => {
+      const { still, clip } = rests[s], picture = still ? { src: still, near: clip.near } : clip;
+      this.stills[i] = await this.open(picture);
+      progress(.1 + .4 * ++got / this.shores.length);
+    }));
+    await Promise.race([this.tend(start, n => progress(.5 + .5 * n)), new Promise(r => setTimeout(r, 6000))]);
     progress(1);
+  }
+
+  private async open(clip: Clip, progress?: (n: number) => void) {
+    const blob = this.coming.get(clip.src) ?? fetched(clip.src, progress);
+    this.coming.set(clip.src, blob);
+    try {
+      const l = await layer(clip, await blob);
+      if (this.gone) l.dispose(); else this.renderer.initTexture(l.texture);
+      return l;
+    } finally { this.coming.delete(clip.src); }
+  }
+
+  /** Keeps the film around a stop open, what is needed first at the front, and lets go of the rest. */
+  private async tend(k: number, progress: (n: number) => void = () => {}) {
+    this.around = k;
+    const { loops, flying } = this, near = (i: number) => Math.abs(i - this.around) < 2;
+    const wanted = ([[loops, k], [flying, k], [loops, k + 1], [loops, k - 1], [flying, k + 1]] as const)
+      .map(([shelf, i]) => ({ shelf, i, clip: shelf === flying ? i < this.shores.length - 1 ? this.flight(i)?.clip : undefined : rests[this.shores[i]]?.still ? rests[this.shores[i]].clip : undefined }))
+      .filter(w => w.clip);
+    for (const shelf of [loops, flying]) shelf.forEach((l, i) => {
+      if (!l || near(i) || [l, l.twin].some(x => x && (x === this.player.top || x === this.player.under))) return;
+      shelf[i] = undefined;
+      l.twin?.dispose();
+      l.dispose();
+    });
+    let done = 0;
+    for (const { shelf, i, clip } of wanted) {
+      // Somebody moved on, and a newer call looks after the new place.
+      if (this.gone || this.around !== k) return;
+      if (!shelf[i]) try {
+        const l = await this.open(clip!, n => progress((done + n) / wanted.length));
+        if (this.gone || shelf[i] || !near(i)) { l.twin?.dispose(); l.dispose(); }
+        else {
+          shelf[i] = l;
+          if (shelf === loops && this.player.top === this.stills[i]) this.player.show(l, .8);
+        }
+      } catch (error) { console.info("Some film didn't load, so a still or a page turn stands in for it.", error); }
+      progress(++done / wanted.length);
+    }
   }
 
   resize(w: number, h: number, dpr: number) {
@@ -84,20 +117,25 @@ export class World {
 
   cut(page: number) {
     this.leg = this.alive = -1;
-    this.player.show(this.resting[page], 0);
+    this.player.show(this.resting(page), 0);
   }
 
   tone(i: number) { return rests[this.shores[i]].words; }
   labels(i: number): { text: string; note?: string; strong?: boolean; lane?: number }[] { return rests[this.shores[i]].labels; }
+  /** The stops on either side of a place on the page, and how far between them it is. */
+  private between(page: number) {
+    const k = Math.max(0, Math.min(this.shores.length - 2, Math.floor(page)));
+    return { k, t: page - k, a: rests[this.shores[k]], b: rests[this.shores[Math.min(k + 1, this.shores.length - 1)]], f: this.flight(k) };
+  }
   /** How far the light has gone, from 0 by day to 1 when everything glows red. */
   private glow(page: number) {
-    const k = Math.min(this.shores.length - 2, Math.floor(page)), f = this.flight(Math.max(0, k));
-    return f ? smooth(f.dusk[0], f.dusk[1], page - k) : 0;
+    const { t, a, b, f } = this.between(page), [from, to] = f?.dusk ?? [.44, .58];
+    return mix(a.ember ? 1 : 0, b.ember ? 1 : 0, smooth(from, to, t));
   }
-  dusk(page: number) { return this.glow(page) > .5; }
+  dusk(page: number) { const { t, a, b } = this.between(page); return (t < .51 ? a : b).words === "light"; }
   gust() {}
   ease() {}
-  seconds(_: number) { return 11.5; }
+  seconds(k: number) { return this.flight(k)?.seconds ?? 11.5; }
   perform(i: number) { return rests[this.shores[i]].perform; }
   /** How alive the scene is, when film rather than a clock decides. */
   act(i: number) {
@@ -127,22 +165,23 @@ export class World {
 
   private fly(view: View) {
     const { page, goal } = view, k = Math.floor(Math.min(page, goal) + 1e-6);
-    if (goal > page && this.leg !== k && this.flying[k]) {
+    const off = this.flying[k];
+    if (goal > page && this.leg !== k && off) {
       this.leg = k;
       this.alive = -1;
-      this.flying[k].rewind();
-      this.player.show(this.flying[k], .35);
+      off.rewind();
+      this.player.show(off, .35);
     }
     if (this.leg < 0) return;
-    const f = this.flight(this.leg)!, v = this.flying[this.leg].video!;
+    const f = this.flight(this.leg)!, v = this.flying[this.leg]!.video!;
     if (page < this.leg + 1) {
       // The film sets the pace. Only a stutter that lasts pulls the two apart.
-      const off = v.currentTime - this.due(f, page - this.leg);
-      if (Math.abs(off) > 1) v.currentTime = this.due(f, page - this.leg);
-      v.playbackRate = Math.abs(off) > .2 ? 1 - Math.sign(off) * .06 : Math.abs(off) < .06 ? 1 : v.playbackRate;
+      const late = v.currentTime - this.due(f, page - this.leg);
+      if (Math.abs(late) > 1) v.currentTime = this.due(f, page - this.leg);
+      v.playbackRate = Math.abs(late) > .2 ? 1 - Math.sign(late) * .06 : Math.abs(late) < .06 ? 1 : v.playbackRate;
     } else {
       v.playbackRate = 1;
-      const next = this.resting[this.leg + 1];
+      const next = this.resting(this.leg + 1);
       if (v.ended || v.currentTime >= (f.meets ?? v.duration - .75)) { this.alive = this.leg + 1; this.leg = -1; this.player.show(next, .7); }
     }
   }
@@ -150,10 +189,10 @@ export class World {
   /** The filmed camera, so ink keeps to the ground as the picture moves. */
   private aim(page: number) {
     const own = this.leg < 0 ? rests[this.shores[Math.round(page)]].view : undefined;
-    if (own) { this.effects.reach.value = own[11]; this.point(own); return; }
-    const k = Math.min(this.shores.length - 2, Math.floor(page)), f = this.flight(Math.max(0, k));
+    if (own) { this.effects.reach.value = own[11] ?? 1; this.point(own); return; }
+    const { f } = this.between(page);
     if (!f) return;
-    const v = this.leg >= 0 ? this.flying[this.leg].video : undefined, at = v ? v.currentTime / f.step : page > 0 ? f.view.length - 1 : 0;
+    const v = this.leg >= 0 ? this.flying[this.leg]?.video : undefined, at = v ? v.currentTime / f.step : page > 0 ? f.view.length - 1 : 0;
     const i = Math.min(f.view.length - 2, Math.floor(at)), t = clamp(at - i), a = f.view[i], b = f.view[i + 1];
     this.point(a.map((x, j) => mix(x, b[j], t)));
   }
@@ -177,8 +216,9 @@ export class World {
     if (turn.z < 1) turn.z = still ? 1 : Math.min(1, turn.z + dt / (turn.w ? .78 : 1.22));
     this.fly(view);
     this.player.update(dt, still);
+    if (this.around !== goal) void this.tend(goal);
 
-    const k = Math.floor(page), t = page - k, a = rests[this.shores[k]], b = rests[this.shores[Math.min(k + 1, this.shores.length - 1)]], s = smooth(.2, .8, t);
+    const { t, a, b } = this.between(page), s = smooth(.2, .8, t);
     // Fill the window and keep a sliver spare, so the picture can lean towards the pointer.
     this.keep.set(mix(a.keep[0], b.keep[0], s), mix(a.keep[1], b.keep[1], s));
     this.sway.lerp({ x: still ? 0 : view.pointer?.x ?? 0, y: still ? 0 : view.pointer?.y ?? 0 }, approach(2.4, dt));
@@ -186,7 +226,9 @@ export class World {
     film.uFit.value.set(x, y, clamp(this.keep.x - x / 2, .014, .986 - x) + this.sway.x * .011, clamp(this.keep.y - y / 2, .014, .986 - y) + this.sway.y * .009);
     // Close things slide a little further than the rest, and never quite stop: a still picture has room in it too.
     const now = shared.uTime.value, drift = still ? 0 : .1;
-    film.uLean.value.set(-(this.sway.x + Math.sin(now * .23) * drift) * .0105, -(this.sway.y + Math.sin(now * .31 + 1.) * drift) * .0075);
+    // A flight has no room to lean in, so the picture straightens up before it sets off.
+    this.room += ((this.player.top?.video && (!this.player.top.near || goal !== page) ? 0 : 1) - this.room) * approach(goal !== page ? 9 : 1.6, dt);
+    film.uLean.value.set(-(this.sway.x + Math.sin(now * .23) * drift) * .0105, -(this.sway.y + Math.sin(now * .31 + 1.) * drift) * .0075).multiplyScalar(this.room);
     seen.fit = film.uFit.value;
     seen.lean = film.uLean.value;
     seen.strip = view.focus ?? -1;
@@ -211,7 +253,7 @@ export class World {
   dispose() {
     this.gone = true;
     this.player.dispose();
-    for (const l of this.layers) { l.twin?.dispose(); l.dispose(); }
+    for (const l of [...this.stills, ...this.loops, ...this.flying]) { l?.twin?.dispose(); l?.dispose(); }
     this.effects.dispose();
     this.noise.dispose();
     this.renderer.dispose();

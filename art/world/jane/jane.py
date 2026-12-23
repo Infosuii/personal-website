@@ -16,13 +16,14 @@ def bank(y, e): x = mid(y) + e * half(y); return np.where((e > 0) & (np.asarray(
 # ---------------------------------------------------------------- hour: violet dusk, a huge moon half behind the volcano
 MOON, R_MOON, VOLC = (4., 7.9), .15, 11.2                                                  # azimuth and height of the moon, its radius, azimuth of the summit
 light(MOON, "#cdb0ff", 1.3, "#1d1656", "#7a2f92", "#ff7a62", "#6250b8", "#2a1638", "#3a2058", "#e87aa8", "#1d123c", (-.01, "#ff9a78", .9), (1.7, 8., .72), (.0011, .018, 0.), (.2, .5, .0), exposure=.84, stars=1.2, lamps=1., soft=18.); weather(moss=.25)
+MOON_ON = []
 def heavens():
     """The moon with its seas, reddened where it sinks into the haze, and long torn bands of cloud in front of it."""
-    t = W.node_tree; c = E(t, seen.inputs[0].links[0].from_socket, True); q = now(t); d = node(t, "ShaderNodeTexCoord", "Generated", True).unit(); m = heading(*MOON); right = np.array((m[1], -m[0], 0.)); right /= np.linalg.norm(right); up = np.cross(right, m); v3 = lambda a: tuple(float(x) for x in a); x, y = d.dot(v3(right)) * (1 / R_MOON), d.dot(v3(up)) * (1 / R_MOON); front = d.dot(v3(m)).gt(0.); rr = (x * x + y * y) ** .5
+    t = W.node_tree; c = E(t, seen.inputs[0].links[0].from_socket, True); q = now(t); d = node(t, "ShaderNodeTexCoord", "Generated", True).unit(); m = heading(*MOON); right = np.array((m[1], -m[0], 0.)); right /= np.linalg.norm(right); up = np.cross(right, m); v3 = lambda a: tuple(float(x) for x in a); x, y = d.dot(v3(right)) * (1 / R_MOON), d.dot(v3(up)) * (1 / R_MOON); on_ = t.nodes.new("ShaderNodeValue"); on_.outputs[0].default_value = 1.; MOON_ON.append(on_.outputs[0]); seen_ = E(t, on_.outputs[0]); front = d.dot(v3(m)).gt(0.) * seen_; rr = (x * x + y * y) ** .5
     p = vec(t, x, y, 3.7); w = noise(t, p, 1.6, 4, .6, 1); n1, n2 = noise(t, p + (w - .5) * .55, 1.35, 6, .56), noise(t, p + (w - .5) * .3, 5.2, 6, .66); sea = smooth(t, .49, .6, n1) * (.75 + .5 * n2); pit = cellular(t, p + (w - .5) * .1, 5.5); ray = (1. - smooth(t, .03, .12, pit)) * .22
     face = mix(t, (sea * .62).sat(), (1.25, .97, .7), (.82, .55, .43)) * (.8 + .4 * n2) + vec(t, ray, ray * .9, ray * .75); face = face * mix(t, smooth(t, -1.05, .75, y), (1.02, .47, .34), (1., .98, .95)) * (1. - .22 * rr ** 5.); glossy = node(t, "ShaderNodeLightPath", "Is Glossy Ray"); c = mix(t, (1. - smooth(t, .992, 1.004, rr)) * front, c, face * mix(t, glossy, (1., 1., 1.), (.5, .3, .34)))
     ax, az_, el = d.split(); A = ax * (1. / az_.max(.05)); T = q["time"] * .004; s = vec(t, A * 1.5 + T, el * 13., 0.); warp = noise(t, s, .9, 4, .6, 1); b1 = noise(t, s + (warp - .5) * .7, 1.25, 9, .64); b2 = noise(t, s + (warp - .5) * .7 + (0., .16, 0.), 1.25, 6, .6)
-    where = smooth(t, .02, .07, el) * (1. - smooth(t, .34, .62, el)); body = smooth(t, .52, .72, b1) * where; near = (1. - smooth(t, .6, 3.4, rr)) * front; rim = smooth(t, .0, .1, b1 - b2 + .015); lit = mix(t, near, mix(t, rim, (.045, .022, .1), (.2, .055, .2)), mix(t, rim, (.3, .07, .16), (1.5, .52, .34))); c = mix(t, body * mix(t, near, (.62, .62, .62), (.8, .8, .8)).split()[0] * az_.gt(0.), c, lit); put(t, seen.inputs[0], c)
+    where = smooth(t, .02, .07, el) * (1. - smooth(t, .34, .62, el)) * seen_; body = smooth(t, .52, .72, b1) * where; near = (1. - smooth(t, .6, 3.4, rr)) * front; rim = smooth(t, .0, .1, b1 - b2 + .015); lit = mix(t, near, mix(t, rim, (.045, .022, .1), (.2, .055, .2)), mix(t, rim, (.3, .07, .16), (1.5, .52, .34))); c = mix(t, body * mix(t, near, (.62, .62, .62), (.8, .8, .8)).split()[0] * az_.gt(0.), c, lit); put(t, seen.inputs[0], c)
 heavens()
 mass("Volcano", "volcano", (9000 * math.sin(math.radians(VOLC)), 9000 * math.cos(math.radians(VOLC)), -80), 1500, 2250, massif("Vol", "#1a102e", "#2b1842", "#a77fb4", line=.62, blend=.16, blush="#ffb0a0", side=(-.6, .7, .3)), 0., 2)
 
@@ -32,7 +33,7 @@ def paving_(t):
     """Stone and trodden earth, damp, warm where the shops spill their light."""
     P, up = where_(t); g = noise(t, P, .35, 5, .6); f = noise(t, P, 5., 4, .65); d = cellular(t, P * (1., .55, 1.), 1.1, "DISTANCE_TO_EDGE"); j = smooth(t, .0, .05, d); c = mix(t, g, (.05, .042, .045), (.13, .11, .105)) * (.55 + .45 * j) * (.7 + .6 * f); return pbr(t, c, .5 + .35 * g, f * .01 + j * .015, spec=.4)
 paving = material("Paving", paving_)
-for e in (-1, 1): y = np.unique(np.r_[np.linspace(-420, MOUTH, 300), DOCK[0] - .01, DOCK[0] + .01, DOCK[1] - .01, DOCK[1] + .01]); x = bank(y, e); skin(f"Ground{e}", np.stack([np.stack([x + e * u, y, y * 0 + QUAY + .02 * u / 900], -1) for u in (0, 6., 40., 900.)], 1), paving, {}, e < 0, smooth_=False)
+for e in (-1, 1): y = np.unique(np.r_[np.linspace(-420, MOUTH, 300), DOCK[0] - .01, DOCK[0] + .01, DOCK[1] - .01, DOCK[1] + .01]); x = bank(y, e); skin(f"Ground{e}", np.stack([np.stack([x + e * u, y, y * 0 + QUAY + .02 * u / 900], -1) for u in (0, 6., 40., 206.)], 1), paving, {}, e < 0, smooth_=False)
 def quays():
     """Fitted stone from the mud to the kerb, a course of long blocks on top."""
     k = Works(8)
@@ -78,6 +79,7 @@ def streets(seed=4):
                 out.append((x, yy, QUAY + .1, -e * math.pi / 2 * face - t_ + (0 if face > 0 else 0), i, r.uniform(.96, 1.08)))
     return np.array(out)
 H = streets(); stand("Town", H[:, :3], town, yaw=H[:, 3], size=H[:, 5], kind=H[:, 4].astype(int)); said("town", len(H))
+part("jane_fields.py")
 for i, (x, y) in enumerate([(bank(y, e) + e * 2.6, y) for e in (-1, 1) for y in (np.arange(-92, 250, 10.) if e > 0 else np.r_[np.arange(-92, 4, 10.), np.arange(104, 250, 14.)])]): glowball(f"Street {i}", (float(x), float(y), QUAY + 2.7), 150, "#ff9a4c", .3)
 
 # ---------------------------------------------------------------- the great roof on the right, the tea house over our heads
@@ -97,7 +99,13 @@ def aim(at, az, pitch, lens, roll=0.): d = heading(az, pitch); look(at, tuple(np
 V = lambda at, az, pitch, far=60.: tuple(np.array(at, float) + heading(az, pitch) * far)
 shot = opt("--shot", "fly")
 if shot == "fly":
-    flight([(1, (-78, -262, 150), V((-78, -262, 150), 24, -24), 24), (14, (-72, -246, 138), V((-72, -246, 138), 24, -27), 24), (40, (-46, -178, 66), V((-46, -178, 66), 24, -22), 24), (62, (-24, -112, 14), V((-24, -112, 14), 19, -7), 23, -3), (78, (-9.6, -76, 5.2), V((-9.6, -76, 5.2), 12, 0), 22, -2), (100, (-1.6, -36, 4.), V((-1.6, -36, 4.), 5, 1), 22, 1), (118, (.4, -7.4, 3.5), V((.4, -7.4, 3.5), 0, 3.4), 22, 0), (127, (1.1, 1.9, 3.6), V((1.1, 1.9, 3.6), -1.4, 3.), 22.6, 0), (137, (2.1, 6.4, 8.), V((2.1, 6.4, 8.), -3., 0.), 24.4, 0), (150, (3., 7.6, 14.1), V((3., 7.6, 14.1), -4, -2.7), 26, 0), (240, REST, V(REST, -4, -2.8), 26, 0), (330, (3.4, 9.6, 14.5), V((3.4, 9.6, 14.5), -3.6, -3), 26, 0),
-            (352, (2.6, 22, 11), V((2.6, 22, 11), -3, -7), 25, 0), (374, (.4, 58, 4.4), V((.4, 58, 4.4), -2, -1), 23, 2), (392, (-2., 100, 4.), V((-2., 100, 4.), -5, 2), 22, 3), (410, (-8, 142, 7), V((-8, 142, 7), -8, 8), 22, 4), (428, (-19, 190, 27), V((-19, 190, 27), -5, 8), 23, 3), (446, (-27, 246, 45), V((-27, 246, 45), 3, 0), 24, -2), (462, (-26, 308, 50), V((-26, 308, 50), 5, -3), 24, -1), (480, (-22, 392, 48), V((-22, 392, 48), 5, -2), 24, 0)], marks=[("arrive", 1), ("rest", 150), ("leave", 330)])
+    v = lambda f, p, az, el, lens=24., roll=0.: (f, p, V(p, az, el), lens, roll); rest_ = V(REST, -4, -2.8)
+    flight([v(1, (-168, -300, 158), 52, -19, 24, 2), v(20, (-138, -262, 140), 44, -23, 23.6, -1.5), v(33, (-101, -221, 104), 24, -22.5, 23, -5.5), v(46, (-60, -176, 62), 8, -17, 22.6, -3.5), v(57, (-31, -133, 28), 14, -11, 22.4, 2.5), v(68, (-19, -100, 11.6), 25, -4, 22, 5.),
+            v(80, (-9.8, -73, 5.4), 14, .5, 22, -2.5), v(91, (-4.6, -52, 4.), 0, 1.8, 22, -4.), v(103, (-1.6, -30, 3.7), 7, 1.6, 22, 2.5), v(116, (.2, -9.4, 3.5), 5, 3.4, 22, 2.), v(127, (1.1, 1.2, 4.), -3.4, 3.2, 22.6, -1.6), v(138, (2.4, 5.6, 9.2), -6.4, -.2, 24.4, -1.), (150, REST, rest_, 26, 0),
+            (240, REST, rest_, 26, 0), (330, REST, rest_, 26, 0),
+            v(345, (3., 14, 13.), -2, -4.5, 25.4, .6), v(360, (2.2, 34, 7.6), 4, -3, 24, 2.4), v(374, (.6, 60, 4.3), 7, 0, 23, 2.), v(388, (-2., 92, 4.2), -5, 3, 22.4, -3.4), v(402, (-9, 126, 7.), -15, 6.5, 22, -4.4), v(415, (-19, 160, 17.), -5, 6, 22, 3.), v(428, (-25, 196, 33), 13, 1.5, 22.6, 6.),
+            v(441, (-28, 236, 47), 19, -3, 23, 2.4), v(454, (-22, 284, 53), 6, -3.6, 23.6, -4.), v(467, (-8, 332, 52), -1, -1.6, 24, -2.), v(480, (-2, 380, 50), 1, -.6, 24, 0)], every=3, marks=[("arrive", 1), ("rest", 150), ("leave", 330)])
+    veil([(1, "#7d4a92", .02), (10, "#7d4a92", .0085), (22, "#7d4a92", .0016), (40, None, None), (446, None, None), (458, "#5d4a72", .003), (468, "#465064", .022), (475, "#3a4a56", .2), (480, "#3a4a56", 1.)])
+    for f, k in ((1, 0.), (12, 0.), (34, 1.), (447, 1.), (466, 0.)): MOON_ON[0].default_value = k; MOON_ON[0].keyframe_insert("default_value", frame=f)
 if shot == "b": aim(REST, -4., -2.8, 26.)
 finish("jane")

@@ -118,7 +118,7 @@ export class World {
   }
 
   /** Draws every stop and the middle of every flight once behind the loading screen, then times the frames to pick a level of detail. */
-  async warm(progress: (n: number) => void) {
+  async warm(progress: (n: number) => void, _start?: number) {
     const t0 = performance.now(), times: Record<string, number> = {};
     const gl = this.renderer.getContext(), pixel = new Uint8Array(4), frame = () => new Promise(requestAnimationFrame);
     const last = this.stops.length - 1, spots: number[] = [];

@@ -53,6 +53,7 @@ elif REST in ("beacons", "leave"):
         for k in range(END + 1, len(F)):
             t = min((k - END) / FPS, LEAVE); y_, p_, q_ = np.radians(turn3(t)); f_ = np.array((math.sin(y_) * math.cos(p_), math.sin(p_), math.cos(y_) * math.cos(p_))); r_ = np.array((-f_[2], 0., f_[0])); r_ /= np.linalg.norm(r_); u_ = np.cross(r_, f_)
             r_, u_ = r_ * math.cos(q_) + u_ * math.sin(q_), u_ * math.cos(q_) - r_ * math.sin(q_); p = way(t); F[k] = {**F[k], "cam": [*r_, 0, *u_, 0, *-f_, 0, *p, 1]}
+        json.dump({"cam": [[round(float(v), 5) for v in F[k]["cam"]] for k in range(END, len(F))], "proj": [round(float(v), 5) for v in F[END]["proj"]], "fps": FPS}, open(os.environ.get("SHOP", HERE) + "/out/leave.json", "w"))      # the page wants to know where the camera goes
 if REST != "home":      # high over the towers the bird is a speck, so it is drawn larger the further it climbs away
     for i in range(335, len(F)): m = np.array(F[i]["eagle"], float).reshape(4, 4); m[:3, :3] *= 1 + .6 * ease((i - 334) / 50); F[i] = {**F[i], "eagle": m.ravel().tolist()}
 def rehang(h):
