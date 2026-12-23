@@ -11,19 +11,32 @@ from Python.
   card, one scene at a time. `cpu.sh` and `draw.sh` draw quick previews on the processor.
 - `fill.sh`, `join60.sh` and `web.sh` made the clips of that first flight.
 
-Each other project has a folder of its own (`claudhino`, `gambit`, ...) with one scene and one
-flight: it arrives, rests for 7.5 seconds and leaves into the weather the next place begins in.
+Each other project has a folder of its own (`claudhino`, `gambit`, ...) with one scene and three
+films: the way in, 7.5 seconds at rest, and the way out.
 
+- `ways_calm.py` says how the camera travels: where it goes, what it looks at and when. `glide.py`
+  turns that into one position per frame and prints the speed and the turning of every flight. The
+  pace to match is Home to DOOMSDAY, at about 13 metres a second and 20 degrees a second.
+- `part_guide.py` builds what the camera follows. It is different on each flight: embers, a paper
+  plane, a maple leaf, a river lantern, a red umbrella, the wind and a paper crane.
+- `joins.py` paints how one place becomes the next, and no two flights do it the same way: an ember
+  burns through the picture, the camera climbs out of the clouds, a carved model turns into the real
+  city, and so on. What it flies through on the way is filmed separately in `passage/`.
+- `draft.sh` draws every eighth frame of a flight, and `draft-cut.sh` makes a moving draft of it
+  with its transition. `draft-page.sh` puts the drafts on the page.
 - `try.sh` and `audit.sh` draw quick pictures along a flight and print how fast the camera turns
   and what it passes closest to. `pick.sh` draws single frames of the film at full size while
   the film itself is running, and `strip.sh` lays out the finished ones.
-- `films.sh` works through the list in `films.txt`, and picks up where it stopped. It draws every
-  other frame at 1920 x 1080. Only the camera's own movement blurs: blurring every leaf made the
-  card re-sort the whole scene for each frame, which took longer than drawing it.
+- `films.sh` works through the lists that `plan.py` writes, and picks up where it stopped. It draws
+  every other frame at 2560 x 1440. It won't add to a folder whose scripts have changed since its
+  first frame, because two versions of a model in one film show as a jump. Only the camera's own
+  movement blurs: blurring every leaf made the card re-sort the whole scene for each frame, which
+  took longer than drawing it.
 - `cut.sh` fills in the other frames with [RIFE](https://github.com/nihui/rife-ncnn-vulkan) and
-  cuts the loops and flights. `legs.mjs` writes down where the camera is during each flight, and
-  `publish.sh` puts everything where the site looks for it. `follow.sh` does all three by itself
-  as soon as a clip has its frames.
+  cuts every clip twice: a light copy for the repository, and one that is all but indistinguishable
+  from the frames. That one is far too large for git, so it lives with a release in parts of 24 MB,
+  and `npm run film -- fetch` gets it. `legs.mjs` writes down where the camera is during each
+  flight, and `publish.sh` puts everything where the site looks for it.
 - `near.sh` draws how close everything is, which lets the page lean a picture in depth and paint it in
   ink. Rain, snow, petals and birds stay out of it, because they have moved on by the time anyone looks.
 - `skies.mjs` notes how bright the sky is behind the menu all along each flight. The page switches the

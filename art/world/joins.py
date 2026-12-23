@@ -144,9 +144,9 @@ def passage(name, i, w):
     return read(f"{HERE}/crew/passage/{name}/{min(have, key=lambda k: abs(k - i)):04d}.png", w)
 def over(pic, L): return pic * (1 - L[..., 3:4]) + L[..., :3]
 def layer(name, i, w, edge=1.):
-    """One frame of a film with a clear ground, its colour already multiplied by how much of it is there."""
+    """One frame of a film with a clear ground. What reads the file has already multiplied its colour by how much of it is there."""
     a = np.clip(passage(name, i, w), 0, 1)
-    if not edge: return np.concatenate([a[..., :3] * a[..., 3:4], a[..., 3:4]], -1)
+    if not edge: return a
     k = blur(a[..., 3], max(2, round(w / 640))); return np.concatenate([a[..., :3] * (k / np.maximum(a[..., 3], .02)).clip(0, 1.6)[..., None], k[..., None]], -1)
 def clouds_ready(h, w, J): x, y = field(h, w); return dict(y=y, soft_=cloud(h, w, 1.6, 3, .5, 21), w=w)
 def clouds(a, b, t, j, J, R):

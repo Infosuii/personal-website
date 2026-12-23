@@ -187,5 +187,10 @@ def bough_ahead():
     import glide; W_ = glide.ways("more")["out"]; J_ = glide.plans()["JOINS"]["more-about"]; i = len(W_) - J_["a"] + J_["turn"]; M_ = glide.turned(W_)[0][i]; s = float(np.linalg.norm(W_[i, :3] - W_[i - 6, :3]) * 10) / 2.75; r_, u_, f_ = M_[:, 0], M_[:, 1], -M_[:, 2]; at = W_[i, :3] - s * (.06 * r_ + 3.32 * f_)
     with bpy.data.libraries.load(f"{FORGE}/crew/passage/thicket.blend", link=False) as (there, here): here.collections = ["Thicket"]
     o = bpy.data.objects.new("Bough ahead", None); o.instance_type = "COLLECTION"; o.instance_collection = here.collections[0]; S.collection.objects.link(o); o.matrix_world = Matrix([(*(s * np.array((r_[k], f_[k], u_[k]))).tolist(), float(at[k])) for k in range(3)] + [(0, 0, 0, 1)]); said("the bough ahead, scale", round(s, 2))
-joins(); bough_ahead()
+def bough_light():
+    """In the thick of the blossom no sun gets through, so a soft light goes with the camera."""
+    import glide; W_ = glide.ways("more")["out"]; J_ = glide.plans()["JOINS"]["more-about"]; i = len(W_) - J_["a"] + J_["turn"]; M_ = glide.turned(W_)[0]; s = float(np.linalg.norm(W_[i, :3] - W_[i - 6, :3]) * 10) / 2.75
+    L_ = bpy.data.lights.new("In the blossom", "POINT"); L_.color = (1., .74, .76); L_.shadow_soft_size = .4 * s; L_.use_shadow = False; o = bpy.data.objects.new(L_.name, L_); S.collection.objects.link(o)
+    for k in range(i - 96, len(W_), 6): F_ = 330.2 + k * .4; o.location = W_[k, :3] + s * (.55 * M_[k][:, 1] + .35 * M_[k][:, 2]); o.keyframe_insert("location", frame=F_); L_.energy = 26. * s * s * float(np.clip((k - i + 90) / 80., 0, 1) ** 2); L_.keyframe_insert("energy", frame=F_)
+joins(); bough_ahead(); bough_light()
 finish("more")
