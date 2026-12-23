@@ -79,9 +79,9 @@ def shafts(name, n, seed=0):
     for j in range(3): t = j * math.tau / 3 + r.uniform(0, 1, n); s = np.cross(d, UP); s /= np.linalg.norm(s, axis=1)[:, None]; e = s * np.cos(t)[:, None] + np.cross(d, s) * np.sin(t)[:, None]; [k._add(np.stack([B - d * .22, B - d * .2 + e * .034, B - d * .05 + e * .036, B - d * .03], 1), np.array([(0, 1, 2, 3)]), tint * r.uniform(.8, 1.15, (n, 1)), 0., False, None, (9., 9., 9.), "straw")]
     return k.done(name)
 def camp():
-    """Behind the fire: a drum, a table with the map still on it, spears in their rack, a line of shields, and the long curtain that closes the camp off."""
+    """Behind the fire, right of where the page has its words: a drum, a table with the map still on it, spears in their rack, a line of shields, and the long curtain that closes the camp off."""
     k = Twn(71); r = k.r; spots_ = []; put_ = lambda name, px, far, turn=0., size=1., clear=1.2: (lambda q: (k.set(name, q[0], q[1] + turn, size), spots_.append((q[0][:2], clear)), q)[2])(seen_(px, far))
-    put_("wardrum", .782, 25., .3, 1.25, 1.6); put_("wardrum", .322, 33., -.35, 1.2, 1.6); q, y = put_("maptable", .862, 27.5, .15, 1.15, 2.); [k.set("stool", q + np.array((math.cos(y + a) * 1.25, math.sin(y + a) * 1.25, 0)), y + a + math.pi / 2, 1.05) for a in (.2, 2.6, 4.4)]; put_("signalfan", .828, 26.6, .4, 1.1, .8)
+    put_("wardrum", .782, 25., .3, 1.25, 1.6); q, y = put_("maptable", .862, 27.5, .15, 1.15, 2.); [k.set("stool", q + np.array((math.cos(y + a) * 1.25, math.sin(y + a) * 1.25, 0)), y + a + math.pi / 2, 1.05) for a in (.2, 2.6, 4.4)]; put_("signalfan", .828, 26.6, .4, 1.1, .8)
     # the curtain, in three stretches between lacquered posts, with the ring on every cloth
     line = [seen_(px, far)[0] for px, far in ((.985, 37.), (.93, 43.), (.86, 46.5), (.79, 47.5), (.72, 46.5))]
     for n, (a, b) in enumerate(zip(line[:-1], line[1:])):
@@ -97,7 +97,7 @@ def camp():
     for x in np.linspace(-1.1, 1.1, 9): yari(k, at_(x + r.normal(0, .02), -.12, .05), (r.normal(0, .012) - s * .05, r.normal(0, .012) + c * .05), 4.1 + r.normal(0, .06), LACQ if r.random() < .7 else "#17141a")
     for i, px in enumerate(np.linspace(.655, .735, 6)): q, y = seen_(px, 34. + (i % 2) * .5); tate(k, q, y + r.normal(0, .06), -.12, ("#1d1a20", LACQ)[i % 2], ("@stars", RINGED)[i % 2], 1.55, .58); spots_.append((q[:2], .7))
     q, y = put_("bt_bale", .905, 28.6, .1, 1.1, 1.4); [k.set("bt_bale", q + np.array(p), y + t, 1.1) for p, t in (((.1, .75, 0), .2), ((.05, .4, .46), .15))]; put_("twn_rainbarrels", .752, 30., 0., 1., .8)
-    for px, far in ((.838, 29.5), (.955, 33.), (.748, 40.), (.335, 36.)): q, y = seen_(px, far); k.path([q - UP * .3, q + UP * 2.5, q + np.array((.0, .0, 2.75)) - (*(axes[395][0][:2] * .45), 0)], .035, "#1c1512", 7); twn_hung(k, "crest", q + UP * 2.68 - (*(axes[395][0][:2] * .43), 0), 60., 1.5, .12)
+    for px, far in ((.838, 29.5), (.955, 33.), (.748, 40.), (.418, 36.)): q, y = seen_(px, far); k.path([q - UP * .3, q + UP * 2.5, q + np.array((.0, .0, 2.75)) - (*(axes[395][0][:2] * .45), 0)], .035, "#1c1512", 7); twn_hung(k, "crest", q + UP * 2.68 - (*(axes[395][0][:2] * .43), 0), 60., 1.5, .12)
     # a broken spear with a torn pennant, close by
     q, y = seen_(.962, 10.6); d = unit_(np.array((-.22 * math.cos(y), -.22 * math.sin(y), 1.))); k.path([q - UP * .3, q + d * 1.2, q + d * 2.55], .024, LACQ, 9); [k.beam(q + d * 2.5, q + d * (2.62 + .1 * j) + r.normal(0, .02, 3), .012, .008, "#b98c5a", kind="wood") for j in range(5)]; e = -axes[395][0] * (1, 1, 0) * .9 + np.array((0, 0, -.12)); u, v = np.meshgrid(np.linspace(0, 1, 26), np.linspace(0, 1, 11)); tear = 1 - .3 * np.abs(np.sin(v * 9.4)) - .12 * np.sin(v * 23); k.hang(q + d * (2.42 - v[..., None] * .62) + e * (u * tear * 1.)[..., None] - UP * (.22 * (u * tear) ** 2)[..., None], u ** 1.1 * .6, "#a8150e", [(RINGED, -.14, .31, .36, BONE_)])
     k.done("Camp"); clearing(spots_); shafts("Spent arrows", 34, 9)
