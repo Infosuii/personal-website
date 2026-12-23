@@ -29,7 +29,7 @@ def fly(way, rest, out):
     P, L = through(pts); m = len(P); gap = L / (m - 1); P = iron(P, way.get("iron", .06 * L) / gap); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; L = s[-1]; k = s / L
     q = np.exp(np.interp(k, *np.log(np.array(way.get("quick", ((0, 1), (1, 1))), float) + [[1e-12, 0]]).T[[0, 1]])) if False else np.interp(k, *np.array(way.get("quick", ((0, 1.), (1, 1.))), float).T); q = iron(q, .07 * m)
     clock = np.r_[0, np.cumsum(np.diff(s) / ((q[1:] + q[:-1]) / 2))]; t = np.arange(n) / RATE; T = t[-1]; e = way.get("ease", 2.6 if out else 4.2)
-    v = soft(-.04 * e, e, t) if out else 1 - soft(T - e, T + .04 * e, t); pace = np.r_[0, np.cumsum((v[1:] + v[:-1]) / 2)]; pace /= pace[-1]
+    v = soft(-.04 * e, e, t) if out else (1 - soft(T - e, T + .04 * e, t)) * (soft(-.03 * way["from0"], way["from0"], t) if "from0" in way else 1); pace = np.r_[0, np.cumsum((v[1:] + v[:-1]) / 2)]; pace /= pace[-1]
     far = iron(np.interp(pace * clock[-1], clock, s), 5, 2); pos = np.column_stack([np.interp(far, s, P[:, j]) for j in range(3)]); g = far / L
     # where to look: every wish turned into an angle from where the camera is, then one flowing into the next
     keys = [(0., az0, el0)] + list(way["look"]) if out else list(way["look"]) + [(1., az0, el0)]; K = np.array([w[0] for w in keys], float); A = []
@@ -55,6 +55,22 @@ def sink(way, rest):
     D = np.column_stack([np.log(K[:, 1]), K[:, 2], K[:, 3]]); D = iron(np.column_stack([np.interp(run, K[:, 0], D[:, k]) for k in range(3)]), 38, 3); off = heading(D[:, 1], D[:, 2]) * (np.exp(D[:, 0]) * (1 - soft(m / RATE - way.get("settle", 2.), m / RATE, t)))[:, None]
     G = np.array([(0, az0, el0, lens0)] + [tuple(k) for k in way["look"]], float); face = iron(np.column_stack([np.interp(run, G[:, 0], G[:, k]) for k in (1, 2, 3)]), 38, 3); k = soft(m / RATE - way.get("turn", 3.2), m / RATE - .2, t)[:, None]; own = np.column_stack([L[:, 3], L[:, 4], L[:, 6]]); own[:, 0] += 360 * np.round((face[m, 0] - own[m, 0]) / 360); face = face * (1 - k) + own * k
     return np.column_stack([home + off, face[:, 0], face[:, 1], L[:, 5] * k[:, 0], face[:, 2]])
+def bead(way, rest):
+    """Up to a drop of rain that hangs in the air, and nearer still, until it fills the picture. The camera goes where `keys` say: (seconds, metres from the drop, azimuth and height of where the camera is as seen from there);
+    `look`: (seconds, azimuth, elevation, lens) until `aim` (from, to: seconds), when it looks straight at the drop. Metres run through their logarithm, so the drop grows at an even pace."""
+    (at, az0, el0, lens0) = rest; C = np.array(way["drop"], float); n = int(round(way["sec"] * RATE)) + 1; t = np.arange(n) / RATE; d0 = np.array(at, float) - C; far = np.linalg.norm(d0); a0, e0 = math.degrees(math.atan2(d0[0], d0[1])), math.degrees(math.asin(d0[2] / far))
+    e = way.get("ease", 2.); v = soft(-.04 * e, e, t); run = np.r_[0, np.cumsum((v[1:] + v[:-1]) / 2)] / RATE; run = run * t[-1] / run[-1]; K = np.array([(0, far, a0, e0)] + [(k[0], k[1], a0 + (k[2] - a0 + 180) % 360 - 180, k[3]) for k in way["keys"]], float)
+    D = iron(np.column_stack([np.interp(run, K[:, 0], c) for c in (np.log(K[:, 1]), K[:, 2], K[:, 3])]), 32, 3); pos = C + heading(D[:, 1], D[:, 2]) * np.exp(D[:, 0])[:, None]; pos += (np.array(at, float) - pos[0]) * (1 - soft(0, 2., t))[:, None]
+    G = np.array([(0, az0, el0, lens0)] + [tuple(k) for k in way["look"]], float); face = iron(np.column_stack([np.interp(run, G[:, 0], G[:, k]) for k in (1, 2, 3)]), 32, 3); q = C - pos; own = np.column_stack([np.degrees(np.arctan2(q[:, 0], q[:, 1])), np.degrees(np.arcsin(q[:, 2] / np.linalg.norm(q, axis=1)))]); k = soft(*way["aim"], t)[:, None]; own[:, 0] += 360 * np.round((face[:, 0] - own[:, 0]) / 360); look = face[:, :2] * (1 - k) + own * k
+    turn = np.gradient(np.radians(look[:, 0])) * RATE; roll = iron(np.clip(np.degrees(turn) * way.get("bank", .1), -5, 5) * (soft(0, 1.6, t) * (1 - soft(way["aim"][1] - 1., way["aim"][1] + .6, t))), 27); return np.column_stack([pos, look, roll, face[:, 2]])
+def on_drop(way, rows):
+    """(second, metres to what is sharp, f-number) on the way to a drop: always sharp on it, with a lens opening that shrinks with the last few inches, so that the lights behind grow into discs but never into fog."""
+    D = np.linalg.norm(rows[:, :3] - np.array(way["drop"], float), axis=1); wide = np.interp(np.log(D), np.log([.0072, .0165, .055, .24, 1., 3.6]), [.0011, .0016, .0032, .0065, .009, .009]); i = np.arange(0, len(rows), 4); return [(k / RATE, float(D[k]), float(rows[k, 6] / 1000 / wide[k])) for k in i]
+def clock(way, n, out):
+    """The world's own time, for a way that has `time`: (seconds, how fast it goes: 1 as ever, 0 stands still). One value a film frame: how many world frames have gone by since the way out began, or are still to come before a way in ends (a minus); and how fast it goes just then."""
+    t = np.arange(n) / RATE; K = np.array(way["time"], float); i = np.clip(np.searchsorted(K[:, 0], t, "right") - 1, 0, len(K) - 2); f = np.clip((t - K[i, 0]) / (K[i + 1, 0] - K[i, 0]), 0, 1); f = f * f * (3 - 2 * f); rate = K[i, 1] * (1 - f) + K[i + 1, 1] * f
+    gone = np.r_[0, np.cumsum((rate[1:] + rate[:-1]) / 2)] * 24 / RATE; return (gone if out else gone - gone[-1]), rate
+def clocks(place): w = plans()["WAYS"].get(place, {}); return {k: clock(w[k], int(round(w[k]["sec"] * RATE)) + 1, k == "out") for k in ("in", "out") if "time" in w.get(k, {})}
 def turned(rows):
     """Quaternions (x y z w) in the page's own axes: x right, y up, z towards you. In Blender north is y and up is z."""
     f = heading(rows[:, 3], rows[:, 4]); r = np.stack([f[:, 1], -f[:, 0], 0 * f[:, 0]], 1); r /= np.linalg.norm(r, axis=1)[:, None]; u = np.cross(r, f); a = np.radians(rows[:, 5])[:, None]; x, y = r * np.cos(a) + u * np.sin(a), u * np.cos(a) - r * np.sin(a); z = -f
@@ -81,7 +97,7 @@ def shared(rows, on):
 def ways(place):
     w = plans()["WAYS"].get(place)
     if not w: return None
-    return {k: sink(w[k], w["rest"]) if "onto" in w[k] else shared(fly(w[k], w["rest"], True), w[k]["share"]) if "share" in w[k] else fly(w[k], w["rest"], k == "out") for k in ("in", "out") if k in w}
+    return {k: sink(w[k], w["rest"]) if "onto" in w[k] else bead(w[k], w["rest"]) if "drop" in w[k] else shared(fly(w[k], w["rest"], True), w[k]["share"]) if "share" in w[k] else fly(w[k], w["rest"], k == "out") for k in ("in", "out") if k in w}
 def joins():
     """How every two neighbours are joined, with how long their ways are: out/joins.json, which legs.mjs and the cutting scripts read. The film of a flight is the first way up to `long`'s start, the join, the rest of the second way, a second of rest."""
     out = {}

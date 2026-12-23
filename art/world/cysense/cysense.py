@@ -50,6 +50,7 @@ glowball("Alarm", WARN, 118, "#ff1408", .16)
 load_place("tea")
 load_place("ropes")
 load_place("rain")
+load_place("still")
 
 # From the cloud to the saddle, then the climbing turn into snow.
 def key(f,p,az,el,lens=22.,roll=0.):

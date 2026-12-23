@@ -46,6 +46,7 @@ def build(part):
 build("sea"); build("heights")
 if "--land" in args: build = lambda part: None        # only the country, for a quick look
 build("silk")
+build("keep")
 build("forts")
 build("court")
 old_ = set(S.collection.all_objects)

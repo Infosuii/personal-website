@@ -108,7 +108,7 @@ winter_hut(L)
 wood_sledge()
 winter_offerings()
 circling_hawk((SP[-1,0],SP[-1,1],67.))
-flake_col = bit("flake",fluff_("Lake crystals",.8),.015)
+flake_col = bit("clump",fluff_("Lake crystals",.8,2.),.016)
 drifting("Shore flurries",1050,flake_col,(.49,.17,-.37),box=(43,45,24),
          tints=("#e2ecff","#b0d0f9"), size=(.43,1.18), wobble=.28, spin=1.1,
          near=(3.,6.), floor=.15, seed=452)

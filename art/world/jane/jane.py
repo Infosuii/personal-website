@@ -58,6 +58,12 @@ def lanternfan(n=2000, seed=1):
     x = (s * .05 + 1.).sin() * 1.7 - 1.2 + g.at("q") * X + (s * .13 + ph).sin() * (X * .16).min(1.5); x = x.max(room * -1.).min(room); g.move(position=vec(g.t, x, s, (T * 1.3 + ph).sin() * .012 + .02))
     g.dress(lightboxes(), g.at("kind", "INT"), vec(g.t, (T * 1.1 + ph).sin() * .07, (T * 1.4 + ph * 1.7).sin() * .07, g.at("yaw") + (T * .23 + ph).sin() * .5), g.at("size") * smooth(g.t, 0., .5, s)); return g.on(o)
 lanternfan()
+def nearlights(P, when, seed=5):
+    """Lanterns set out by hand where the camera goes under (crew/passage/plunge.py): each is at its place at the time `when` and drifts on with the others."""
+    r = np.random.default_rng(seed); P = np.asarray(P, float); n = len(P); o = dots("Near lanterns", np.column_stack([P[:, 0], P[:, 1], 0 * P[:, 0]])); gold, amber = (np.array(C_(c)) for c in ("#ffc069", "#ff8a2c")); u = r.random((n, 1))
+    for k, v, ty in (("ph", r.uniform(0, math.tau, n), "FLOAT"), ("go", r.uniform(.45, .62, n), "FLOAT"), ("yaw", r.uniform(0, 6.3, n), "FLOAT"), ("size", r.uniform(1.35, 1.75, n), "FLOAT"), ("kind", np.arange(n) * 5 % 6, "INT"), ("tip", gold * (1 - u) + amber * u, "FLOAT_COLOR"), ("light", r.uniform(2.6, 4.2, n), "FLOAT")): tag(o, k, v, ty)
+    g = Geo("Near"); T = g.T; ph = g.at("ph"); g.move(offset=vec(g.t, (T * .3 + ph).sin() * .05, g.at("go") * (T - when), (T * 1.3 + ph).sin() * .012 + .02)); g.dress(lightboxes(), g.at("kind", "INT"), vec(g.t, (T * 1.1 + ph).sin() * .07, (T * 1.4 + ph * 1.7).sin() * .07, g.at("yaw") + (T * .23 + ph).sin() * .5), g.at("size")); return g.on(o)
+nearlights([(-24.35, 370.7), (-19.55, 372.3), (-23.1, 374.4), (-17.9, 375.), (-26.6, 376.1), (-20.6, 377.6), (-24.2, 380.2), (-15.2, 379.), (-29., 381.5), (-18.8, 384.)], 23.2)
 
 # ---------------------------------------------------------------- the town: rows of merchants' houses back to back, bending with the canal
 ROWS = [("sake", 10.5, 2), ("lamps", 8., 2), ("fruit", 9., 2), ("tea", 8.5, 3), ("rice", 10., 2), ("fish", 9., 2), ("dyes", 8.4, 2), ("coin", 7.6, 2), ("greens", 8., 2), ("tea", 12., 3), ("sake", 11., 3), ("lamps", 9., 2)]

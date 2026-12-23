@@ -1,4 +1,4 @@
-# Rain in leaning sheets, brightest where a lamp finds it; splashes on stone and bark, drops off the roots; higher up it is snow.
+# Rain in leaning sheets, brightest where a lamp finds it; splashes on stone and bark, drops off the roots.
 def water_(name, colour, share, glow):
     """Mostly clear. What is left scatters whatever light reaches it."""
     def make(t):
@@ -14,10 +14,20 @@ def swell(ob, F, V):
     g.links.new(n.outputs[0], m.inputs["Scale"]); g.links.new(m.outputs[0], put_)
     for f, v in zip(F, V): n.outputs[0].default_value = v; n.outputs[0].keyframe_insert("default_value", frame=f)
 
+def shorten(ob):
+    """Where time runs slow (glide.clock), a streak is only as long as the way it falls while the shutter is open; when it stands still, nothing is left of it but the drop (cysense_still.py)."""
+    g = ob.modifiers[0].node_group; s = [x for x in g.nodes if x.bl_idname == "GeometryNodeInstanceOnPoints"][-1].inputs["Scale"]; n = g.nodes.new("ShaderNodeCombineXYZ"); m = g.nodes.new("ShaderNodeVectorMath"); m.operation = "MULTIPLY"
+    for i_ in n.inputs: i_.default_value = 1.
+    g.links.new(s.links[0].from_socket, m.inputs[0]); g.links.new(n.outputs[0], m.inputs[1]); g.links.new(m.outputs[0], s)
+    def at(rate):
+        k = min(1., max(0., (rate - .05) / .12))
+        for i_, v in zip(n.inputs, (k, k, k * rate)): i_.default_value = v
+    ASK.setdefault("pace", []).append(at)
+
 def sheets():
     fine, bold = water_("Rain, far", "#cfe6ea", .24, .014), water_("Rain, near", "#e6f4f4", .24, .02)
-    o = drifting("Rain", 24000 if not QUICK else 8000, bit("streak", fine, 1.7), (-2.9, -1.3, -12.5), box=(34, 34, 20), size=(.5, 1.05), wobble=.05, spin=0, near=(3.5, 7.5), seed=3, ahead=.42); swell(o, (1, 396, 424), (1., 1., 0.))
-    o = drifting("Rain close by", 3000, bit("streak", bold, .8), (-3.3, -1.5, -13.4), box=(13, 14, 9), size=(.5, .95), wobble=.04, spin=0, near=(1.8, 4.2), seed=4, ahead=.45); swell(o, (1, 396, 424), (1., 1., 0.))
+    o = drifting("Rain", 24000 if not QUICK else 8000, bit("streak", fine, 1.7), (-2.9, -1.3, -12.5), box=(34, 34, 20), size=(.5, 1.05), wobble=.05, spin=0, near=(3.5, 7.5), seed=3, ahead=.42); shorten(o)
+    o = drifting("Rain close by", 3000, bit("streak", bold, .8), (-3.3, -1.5, -13.4), box=(13, 14, 9), size=(.5, .95), wobble=.04, spin=0, near=(1.8, 4.2), seed=4, ahead=.45); shorten(o)
     # a second fall inside the headlamp's cone and round the lanterns, where every drop shows
     lit = water_("Rain in the light", "#fff8e2", .75, .05)
     a, b = bike_lamp, HIT; d = b - a; L = np.linalg.norm(d); d /= L; r = np.random.default_rng(9); n = 900; t = r.uniform(.03, 1, n) ** .6; e = frame(d, .3)[:, :2].T; w = np.sqrt(r.random(n)) * (.05 + 1.0 * t); th = r.uniform(0, math.tau, n)
@@ -55,11 +65,10 @@ def wet_places():
     P = np.stack([by_board(a, b, 2.08 + .42 * (1 - abs(b) / .8)) for a, b in zip(r.uniform(-2, 2, 260), r.uniform(-.78, .3, 260))]); splashes("Rain on the shakes", P, (.012, .03), 5)
 
 def aloft():
-    snow = bit("flake", fluff_("Snowflake", .7), .016); o = drifting("Snow above the pass", 9000, snow, (-2.6, -1.6, -2.4), box=(44, 44, 30), tints=[C_("#f4fbff"), C_("#dcebf2")], size=(.7, 1.7), wobble=.7, spin=1.2, near=(1.5, 3.5), seed=8, ahead=.4); swell(o, (1, 392, 428), (0., 0., 1.))
     leaves_ = drifting("Torn cedar and maple", 150, bit("leaf", mote_("Torn leaf"), .2), (-4.6, -2.2, -1.5), box=(30, 30, 12), tints=[C_("#7d9a3f"), C_("#8f5a24"), C_("#4d6a31")], size=(.3, .62), wobble=.9, spin=3.4, near=(3., 5.5), seed=11, floor=RZ, ahead=.4)
 
 sheets()
 drips()
 wet_places()
 aloft()
-said("Rain, splashes and the turn to snow")
+said("Rain and splashes")

@@ -9,11 +9,10 @@ def fly():
         v(344, (-.6, 3.6, 4.5), -3, 2.4, 25), v(357, (-3.3, 17, 3.5), -9, 2, 24, -1.6), v(369, (-7.6, 38, 3.9), -5, 3, 23.4, 1.), v(380, (-8.4, 56.5, 4.9), 6, 4, 23, 3.4), v(391, (-4.6, 77, 7.), 20, 5.4, 22.6, 4.6), v(402, (2.6, 96, 11.4), 36, 7.6, 22.4, 5.),
         v(413, (14, 111.5, 18.4), 51, 9.6, 22.4, 4.6), v(424, (30, 123.5, 28.4), 58, 12, 22.4, 2.4), v(435, (47.5, 131.5, 42.6), 50, 15, 22.2, -2.6), v(447, (60, 143, 60), 33, 18, 22, -6.), v(460, (67, 160, 82), 11, 22, 22, -6.4), v(471, (68, 181, 106), -4, 27, 22, -3.), v(480, (66, 203, 128), -9, 31, 22, 0)
     ], every=2, marks=[("arrive", 1), ("rest", 150), ("leave", 330)])
-    # white at the start, green light at the end
-    veil([(1, "#cfdcf2", .012), (17, "#b9cbf0", .008), (30, "#8ea6dc", .003), (46, None, .0006), (70, None, None), (480, None, None)])          # snow blowing over the rim as we come out of the tunnel; nothing but aurora at the end
+    veil([(1, None, None), (480, None, None)])          # clear air from the first moment: all of it hangs in the drop we come out of
     for f, k in ((1, .035), (104, .035), (136, 1.), (330, 1.)): pink.data.energy = .12 * k; pink.data.keyframe_insert("energy", frame=f)
     # snow in the air: thick over the rim, slow and sparse by the lake, thick again on the crest
-    flake = bit("flake", fluff_("Flying snow", .85), .015); o = drifting("Snow in the air", 4000 if QUICK else 13000, flake, (WIND[0] * 2.4, WIND[1] * 2.4, -1.), box=(44, 44, 26), tints=[C_("#f4f8ff"), C_("#cfdcff")], size=(.6, 1.5), wobble=.7, spin=1.2, near=(2.6, 7.), seed=18, ahead=.4)
+    flake = bit("clump", fluff_("Flying snow", .85, 2.), .0165); o = drifting("Snow in the air", 4000 if QUICK else 13000, flake, (WIND[0] * 2.4, WIND[1] * 2.4, -1.), box=(44, 44, 26), tints=[C_("#f4f8ff"), C_("#cfdcff")], size=(.6, 1.5), wobble=.7, spin=1.2, near=(2.6, 7.), seed=18, ahead=.4)
     g = o.modifiers[0].node_group; n = g.nodes.new("ShaderNodeValue"); s = [x for x in g.nodes if x.bl_idname == "GeometryNodeInstanceOnPoints"][-1]; m = g.nodes.new("ShaderNodeVectorMath"); m.operation = "SCALE"; i = s.inputs["Scale"]
     if i.links: g.links.new(i.links[0].from_socket, m.inputs[0])
     g.links.new(n.outputs[0], m.inputs["Scale"]); g.links.new(m.outputs[0], i)

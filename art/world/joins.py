@@ -86,19 +86,75 @@ def blossom_ready(h, w, J): return dict(wob=cloud(h, w, 4, 3, .5, 51))
 def blossom(a, b, t, j, J, R):
     L = layer("blossom", j + 1, a.shape[1], 0) * float(1 - soft(J["long"] - 9, J["long"] - 1, j)); k = soft(-5.5, 5.5, np.float32(j - J["turn"]) + (R["wob"] - .5) * 9)[..., None]; return a * (1 - k) + over(b, L) * k          # the bough on this side hangs in More's canyon itself
 
-# ---------------------------------------------------------------- Cysense to Futures: a tunnel through the headland, and winter on its other side
-def tunnel_ready(h, w, J):
-    A, B = glide.ways("cysense")["out"], glide.ways("futures")["in"]; cross = J["a"] - 1; there = max(cross - J["b"], 0); d = f"{HERE}/crew/cysense/" + ("way-out-matte" if os.path.isdir(f"{HERE}/crew/cysense/way-out-matte") else "matte"); return dict(A=A, B=B, MA=glide.turned(A)[0], MB=glide.turned(B)[0], there=there, folder=d, have=np.array(sorted(int(f[:4]) for f in os.listdir(d) if f.endswith(".exr"))))
-def opening(i, h, w, R):
-    """How much of each point lies beyond the far mouth."""
-    have = R["have"]; lo = have[np.searchsorted(have, i, "right") - 1] if i >= have[0] else have[0]; hi = have[min(np.searchsorted(have, i), len(have) - 1)]; g = lambda f: oiio.ImageBuf(f"{R['folder']}/{f:04d}.exr").get_pixels(oiio.FLOAT)[..., 0]
-    a = g(lo) if lo == hi else (g(lo) + g(hi)) / 2; a = np.clip(a / R.setdefault("full", float(max(g(f).max() for f in have[-3:]))), 0, 1); b = oiio.ImageBuf(np.ascontiguousarray(a[..., None])); return oiio.ImageBufAlgo.resize(b, "cubic", roi=oiio.ROI(0, w, 0, h, 0, 1, 0, 1)).get_pixels(oiio.FLOAT)[..., 0].clip(0, 1)
-def tunnel(a, b, t, j, J, R):
-    h, w = a.shape[:2]; na, nb = J["a"], J["b"]; n = len(R["A"]); i = n - na + min(j, na - 1); k = max(0, j - nb); out_ = j >= na; light = 1 + 1.15 * float(1 - soft(na - 34, na + 48, np.float32(j)))
-    if out_: return np.minimum(b, 1) ** (1 / (1 + .32 * (light - 1))) * (1 + .1 * (light - 1))
-    # the other place as it lies behind the mouth: both cameras, and both lenses, agree at the moment we come out
-    X, Y = np.meshgrid((np.arange(w) + .5) / w * 2 - 1, 1 - (np.arange(h) + .5) / h * 2); f = 18 / R["A"][i, 6] * R["A"][-1, 6] / R["B"][R["there"], 6]; d = np.stack([X * f, Y * f * h / w, -np.ones_like(X)], -1) @ (R["MA"][i].T @ R["MA"][-1] @ R["MB"][R["there"]].T @ R["MB"][k]); g = 18 / R["B"][k, 6]; z = np.maximum(-d[..., 2], .05); x, y = d[..., 0] / z / g, d[..., 1] / z / g * w / h; far = taken(b, (x + 1) / 2 * w - .5, (1 - y) / 2 * h - .5); far = np.minimum(far, 1) ** (1 / (1 + .32 * (light - 1))) * (1 + .1 * (light - 1))
-    m = opening(i + 1, h, w, R)[..., None]; near = blur(far * m, max(3, w // 60)); return a * (1 - m) + far * m + near * .3 * (1 - m)          # snow light creeps round the edge of the rock
+# ---------------------------------------------------------------- Cysense to Futures: the rain stands still, and one drop of it holds the winter. A few pictures of what lies around are all it needs (crew/passage/drop-*.png): light is bent at the drop's skin as in any raindrop, twice, so the other place hangs in it upside down, turns over as we come close, and is all there is once we are inside
+WATER = 1.333; BEAD = .005
+def halves():
+    """Each picture and its halves down to a few pixels, kept beside it, so that a small drop shows all of it without a flicker, and every process reads the same memory."""
+    d = f"{HERE}/crew/passage/"; 
+    for n in (f"{d}drop-near-24", f"{d}drop-near-60"):
+        if os.path.exists(n + ".png") and not (os.path.exists(n + ".npy") and os.path.getmtime(n + ".npy") > os.path.getmtime(n + ".png")): np.save(n + ".npy", read(n + ".png")[..., :3].astype("f2"))
+    for k in ("winter", "gorge"):
+        p = f"{d}drop-{k}.png"
+        if os.path.exists(f"{d}drop-{k}-0.npy") and os.path.getmtime(f"{d}drop-{k}-0.npy") > os.path.getmtime(p): continue
+        a = read(p)[..., :3]; i = 0
+        while a.shape[0] >= 16: np.save(f"{d}drop-{k}-{i}.npy", np.concatenate([a, a[:, :1]], 1).astype("f2")); h, w = a.shape[:2]; a = oiio.ImageBufAlgo.resize(oiio.ImageBuf(np.ascontiguousarray(a)), "box", roi=oiio.ROI(0, w // 2, 0, h // 2, 0, 1, 0, 3)).get_pixels(oiio.FLOAT); i += 1
+def around(P, d, foot):
+    """What lies in these directions. foot: the angle one sample stands for."""
+    s = d.shape; d = d.reshape(-1, 3); az = np.arctan2(d[:, 0], d[:, 1]) / math.tau + .5; el = .5 - np.arcsin(np.clip(d[:, 2], -1, 1)) / math.pi; lev = np.clip(np.log2(np.maximum(foot.ravel(), 1e-9) * (P[0].shape[1] - 1) / math.tau), 0, len(P) - 1.001); i = lev.astype("i4"); k = (lev - i).astype("f4"); out = np.zeros(d.shape, "f4")
+    for n in np.unique(i):
+        for m, g in ((n, 1 - k), (n + 1, k)): q = np.flatnonzero(i == n); H, W = P[m].shape[0], P[m].shape[1] - 1; out[q] += taken(P[m], az[q] * W - .5, el[q] * H - .5).astype("f4") * g[q, None]
+    return out.reshape(s)
+def closer(see, d, foot, near, M, lens):
+    """What lies in the middle of the first look, from a picture taken with a longer lens, wherever the drop magnifies more than the picture of everything can give."""
+    fine = 2.4 * 18 / lens * 2 / near.shape[1]; v = d @ M; z = np.maximum(-v[..., 2], 1e-3); x, y = v[..., 0] / z * lens / 18, v[..., 1] / z * lens / 18 * 16 / 9; k = (1 - soft(.86, .99, np.maximum(np.abs(x), np.abs(y)))) * (v[..., 2] < 0) * (1 - soft(fine, fine * 1.8, foot))
+    if k.max() <= 0: return see
+    h, w = near.shape[:2]; return see * (1 - k[..., None]) + taken(near, (x + 1) / 2 * w - .5, (1 - y) / 2 * h - .5).astype("f4") * k[..., None]
+def bent(d, n, eta):
+    """A ray through a skin of water; n looks towards where it comes from. Also how much of the light is thrown back."""
+    c = -(d * n).sum(-1, keepdims=True); t = np.sqrt(np.maximum(1 - eta * eta * (1 - c * c), 0)); a, b = (1., 1 / eta) if eta < 1 else (eta, 1.); F = (((a * c - b * t) / (a * c + b * t)) ** 2 + ((a * t - b * c) / (a * t + b * c)) ** 2) / 2; return eta * d + (eta * c - t) * n, F
+def drop_ready(h, w, J):
+    A, B = glide.ways("cysense")["out"], glide.ways("futures")["in"]; d = f"{HERE}/crew/passage/"; get = lambda k: [np.load(f"{d}drop-{k}-{i}.npy", mmap_mode="r") for i in range(sum(f.startswith(f"drop-{k}-") and f[-5].isdigit() and f.endswith(".npy") for f in os.listdir(d)))]
+    return dict(near=[(np.load(f"{d}drop-near-{l}.npy", mmap_mode="r"), float(l)) for l in ("24", "60") if os.path.exists(f"{d}drop-near-{l}.npy")], aim=glide.turned(np.array([[0, 0, 0, *J["aim"], 0, 24.]]))[0][0], A=A, B=B, MA=glide.turned(A)[0], MB=glide.turned(B)[0], C=np.array(glide.plans()["WAYS"]["cysense"]["out"]["drop"], float), winter=get("winter"), gorge=get("gorge"))
+def drop(a, b, t, j, J, R):
+    h, w = a.shape[:2]; na, nb = J["a"], J["b"]; A, B = R["A"], R["B"]; n = len(A); i = n - na + min(j, na - 1); k = min(max(0, j - nb), len(B) - 1); past = min(max(j - na + 1, 0) / J["open"], 1.); M = R["MA"][i]; c = (R["C"] - A[i, :3]) / BEAD; c = c * (1 - past) ** 2; D = float(np.linalg.norm(c)); zoom = float(mix(A[i, 6], B[k, 6], soft(0, 1, np.float32(past)))) / 18; whole = float(soft(nb + 8, nb + 36, np.float32(j)))
+    if whole >= 1: return b
+    one = 2 / w / zoom; v = M.T @ c; size = math.tan(math.asin(1 / D)) / one if D > 1.02 else 1e9          # how many pixels it measures from its middle to its edge
+    full = size > .56 * w; ss = 4 if size < 40 else 2 if size < 460 else 1
+    if full: x0, x1, y0, y1 = 0, w, 0, h
+    else:
+        if v[2] > 0: return a
+        px, py = (v[0] / -v[2] * zoom + 1) / 2 * w, (1 - v[1] / -v[2] * zoom * w / h) / 2 * h; e = size * 1.08 + 3; x0, x1, y0, y1 = max(int(px - e), 0), min(int(px + e) + 2, w), max(int(py - e), 0), min(int(py + e) + 2, h)
+        if x1 <= x0 or y1 <= y0: return a
+    X, Y = np.meshgrid((np.arange((x1 - x0) * ss) + .5) / ss + x0, (np.arange((y1 - y0) * ss) + .5) / ss + y0); X, Y = (X / w * 2 - 1) / zoom, (1 - Y / h * 2) / zoom * h / w; d = np.stack([X, Y, -np.ones_like(X)], -1); d /= np.linalg.norm(d, axis=-1, keepdims=True)
+    # touching it sends one small wave over its skin
+    age = (j - na - 6) / 60.
+    if 0 < age < 1.3: ax = np.hypot(X, Y) + 1e-6; f = ax - age * 1.05; ring = np.sin(f * 21.) * np.exp(-(f / .16) ** 2) * .0085 * math.exp(-age * 2.) * min(age / .08, 1.); d[..., 0] += X / ax * ring; d[..., 1] += Y / ax * ring; d /= np.linalg.norm(d, axis=-1, keepdims=True)
+    d = d @ M.T; go = (d @ c)[..., None]; back = 0.
+    if D > 1.: q = np.sqrt(np.maximum(1 - (D * D - go * go), 0)); p = d * (go - q) - c; p /= np.linalg.norm(p, axis=-1, keepdims=True); in_, F = bent(d, p, 1 / WATER); back = d - 2 * (d * p).sum(-1, keepdims=True) * p
+    else: p = np.broadcast_to(-c, d.shape); in_, F = bent(d, np.broadcast_to(-c / max(D, 1e-9), d.shape), 1 / WATER)
+    def leave(p, d1): e = (p * d1).sum(-1, keepdims=True); p2 = p + d1 * (np.sqrt(np.maximum(e * e - (p * p).sum(-1, keepdims=True) + 1, 0)) - e); p2 /= np.linalg.norm(p2, axis=-1, keepdims=True); return bent(d1, -p2, WATER)
+    out, F2 = leave(p, in_); skin = float(soft(.45, 1.25, np.float32(D)))
+    if skin < 1: out = out * skin + leave(np.broadcast_to(-c, d.shape), d)[0] * (1 - skin)
+    out /= np.linalg.norm(out, axis=-1, keepdims=True); look = B[k].copy(); look[3:6] = mix(np.array((*J["aim"], 0.)), B[k, 3:6], float(soft(.02, .6, np.float32(past)))); turn = R["MA"][-1] @ glide.turned(look[None])[0][0].T; foot = np.sqrt(np.maximum(np.linalg.norm(np.gradient(out, axis=1), axis=-1) * np.linalg.norm(np.gradient(out, axis=0), axis=-1), 1e-12))
+    def far_(o):
+        p = around(R["winter"], o, foot)
+        for pic_, l_ in R["near"] if size > 120 else (): p = closer(p, o, foot, pic_, R["MB"][0] if l_ < 40 else R["aim"], l_)
+        return p
+    # red bends a little less than blue
+    see = np.empty(out.shape, "f4")
+    if 25 < size < 1e8:
+        for ch, g in enumerate((-.0054, 0., .0126)): o = d + (out - d) * (1 + g * (.3 + .7 * float(soft(1.8, 3.4, np.float32(D))))); see[..., ch] = far_((o / np.linalg.norm(o, axis=-1, keepdims=True)) @ turn)[..., ch]
+    else: see = far_(out @ turn)
+    if D > 1.: lit = around(R["gorge"], back, foot * 1.5); see = see * (1 - F * skin) * (1 - F2 * skin) + (lit + 7 * np.maximum(lit - .72, 0)) * F * skin
+    if D > 1.:          # the break in the storm on its shoulder, the lamps along the road on its belly
+        for az, el, wide, c_, k_ in ((-100, 40, 15, (.80, .95, 1.), .62), (-84, 27, 6, (.80, .95, 1.), .4), (118, -32, 9, (1., .62, .26), .5), (96, -38, 5, (1., .62, .26), .42)): u_ = np.degrees(np.arccos(np.clip(back @ glide.heading(az, el), -1, 1))); see += (soft(1., .35, u_ / wide) * k_ * float(soft(1.25, 2.1, np.float32(D))))[..., None] * np.array(c_, "f4")
+    see = see * (1 + .3 * float(soft(12, 400, np.float32(D)))); m = np.clip((math.asin(1 / D) - np.arccos(np.clip(go[..., 0] / D, -1, 1))) / (one / ss) + .5, 0, 1)[..., None] if D > 1.02 else np.ones((*go.shape[:2], 1)); m = m * float(1 - soft(1500, 2300, np.float32(D)))
+    if ss > 1: s = (y1 - y0, ss, x1 - x0, ss); see = (see * m).reshape(*s, 3).mean((1, 3)); m = m.reshape(*s, 1).mean((1, 3))
+    else: see = see * m
+    pic = a.copy(); pic[y0:y1, x0:x1] = pic[y0:y1, x0:x1] * (1 - m) + see
+    if 3 < size < 1.2 * w and past <= 0:          # its own light, a little beyond its edge
+        glow = np.zeros_like(pic); glow[y0:y1, x0:x1] = np.maximum(see - .3 * m, 0); g_ = max(2, min(size * .3, w / 26)); pic = pic + blur(glow, g_) * .3 * float(1 - soft(.5 * w, 1.1 * w, np.float32(size)))
+    return pic if not whole else pic * (1 - whole) + b * whole
 
 # ---------------------------------------------------------------- Futures to More: up into the sky and down on its other side. Both cameras turn alike, so the aurora on the one side runs over into morning cloud on the other
 def sky_ready(h, w, J): B = glide.ways("more")["in"]; return dict(rows=B, M=glide.turned(B)[0], wide=cloud(h, w, 1.5, 3, .5, 41), wisps=cloud(h, w, 7, 5, .55, 42))
@@ -108,39 +164,43 @@ def sky(a, b, t, j, J, R):
     c = glide.heading(66., 66.); e = glide.heading(101., 4.); e = e - c * (e @ c); e /= np.linalg.norm(e); far = np.degrees(np.arctan2(d @ e, d @ c)) + (R["wide"] - .5) * 16 + (R["wisps"] - .5) * 7
     seam = 78 - 134 * float(soft(0, 1, np.float32(t))) ** 1.05; late = 15 * blur(a.max(-1), max(2, w // 320)); k = soft(-19, 19, far - seam - late)[..., None]; k = np.maximum(k, (t - .94) / .06); return a * (1 - k) + b * k      # the bright curtains go last
 
-# ---------------------------------------------------------------- Jane to Cysense: down through the lake among the lanterns, beneath them, and up out of a colder water that rain falls on (crew/passage/dive.py)
+# ---------------------------------------------------------------- Jane to Cysense: down through the lake among the lanterns, beneath them, and up out of the pool below the falls (crew/passage/plunge.py)
 def flat(name, i, w): return passage(name, i, w)[..., :3]
-def dive_ready(h, w, J):
-    x, y = field(h, w); r = np.random.default_rng(6); n = 46; drops = np.column_stack([r.uniform(.02, w / h - .02, n), r.uniform(.02, .96, n), .0045 + .017 * r.random(n) ** 2.2, r.uniform(.3, 1., n), r.uniform(0, .16, n)])
-    return dict(x=x, y=y, w=w, run=cloud(h * 2, w, 5.5, 4, .5, 14), fine=cloud(h, w, 34, 3, .6, 15), drops=drops)
 def lens(pic, R, gx, gy): h = pic.shape[0]; return taken(pic, R["x"] * h - .5 + gx * h, R["y"] * h - .5 + gy * h)
-def shore(up, under, base, j, R, lean):
-    """The surface crossing the picture: `up` above it, `under` below, and the thick bright edge of the water between."""
-    x, y = R["x"], R["y"]; line = base + .032 * np.sin(x * 4.3 + j * .21) + .017 * np.sin(x * 9.7 - j * .33 + 1.) + .008 * np.sin(x * 23. + j * .5) + lean * (x - .9); s = (y - line) / .03; near = np.exp(-np.abs(s) / 1.5); A = lens(up, R, 0 * x, -.035 * near * np.sign(s) - .03 * near); B = lens(under, R, .01 * near * np.sin(x * 30 + j), .05 * near)
-    k = soft(-.32, .32, s); out = mix(A, B, k[..., None]); out = out * (1 - .55 * np.exp(-((s - .62) / .42) ** 2))[..., None]; glow = blur(np.clip(up, 0, 1).mean(-1), max(3, R["w"] // 90)); return out + (np.exp(-((s + .12) / .17) ** 2) * (.18 + .75 * glow))[..., None] * np.array((1., .97, .95), "f4") + (np.exp(-((s - 1.7) / .5) ** 2) * .1 * glow)[..., None]
+def dive_ready(h, w, J):
+    x, y = field(h, w); r = np.random.default_rng(6); n = 58; drops = np.column_stack([r.uniform(.02, w / h - .02, n), r.uniform(.02, .96, n), .0035 + .017 * r.random(n) ** 2.6, r.uniform(.3, 1.1, n), r.uniform(0, .16, n)])
+    return dict(x=x, y=y, w=w, run=blur(cloud(h * 2, w, 5.5, 3, .5, 14), max(2, w // 240)), sheet=blur(cloud(h, w, 2.6, 2, .5, 15), max(3, w // 90)), drops=drops)
+def glassline(i, h, w):
+    """How far under water each point of the front glass is, in picture heights, as plunge.py worked it out from its waves."""
+    draft = "--draft" in sys.argv; d = [f"{HERE}/crew/passage/plunge{k}-line" for k in (("-all", "") if draft else ("-big-all",))]; f = next((f"{q}/{i:04d}.npy" for q in d if os.path.exists(f"{q}/{i:04d}.npy")), None)
+    if f is None: raise RuntimeError(f"no waterline {i}")
+    a = np.load(f); y, x = np.meshgrid((np.arange(h) + .5) / h * a.shape[0] - .5, (np.arange(w) + .5) / w * a.shape[1] - .5, indexing="ij"); return taken(a[..., None].astype("f4"), x.astype("f4"), y.astype("f4"))[..., 0] / a.shape[0]
 def dive(a, b, t, j, J, R):
-    h, w = R["x"].shape; d, n = J["down"], J["under"]; i = min(max(j - d, 0), n - 1) + 1
-    if j < d: return a
-    going, coming = (j - d) / 30., (j - (d + n - 27)) / 26.
-    if going < 1: return shore(a, flat("dive", i, w), 1.13 - 1.36 * (going ** 1.15), j, R, .10 * (1 - going))
-    if coming < 0: return flat("dive", i, w)
-    age = max(j - (d + n - 20), 0) / 60.; wet = math.exp(-age * 5.2); q = int(min(age * 1.05, .98) * h); run = R["run"][h - q:2 * h - q]; gy, gx = np.gradient(run); amp = .55 * wet; B = lens(b, R, gx * h * amp * .05, gy * h * amp * .03 + .012 * wet) if wet > .01 else b.copy()
+    h, w = R["x"].shape; d, n = J["down"], J["under"]; i = j - d + 1
+    if i < 1: return a
+    if i <= 14: k = float(soft(0, 15, np.float32(i))); return a * (1 - k) + flat("plunge", i, w) * k          # the same lake, the same second, the same camera
+    if j < J["b"]: return flat("plunge", i, w)
+    # the water sinks past the glass, and what is above it is Cysense; it runs off in a sheet, then in drops
+    age = max(i - (J["b"] - d + 1) - 5, 0) / 60.; wet = math.exp(-age * 4.6); L = glassline(i, h, w) if i <= n else np.full((h, w), -9., "f4"); q = int(min(age * 1.05, .98) * h); run = R["run"][h - q:2 * h - q]; gy, gx = np.gradient(run); sy, sx = np.gradient(R["sheet"]); film = np.exp(np.minimum(L, 0) / .12); k1, k2 = .55 * wet, film
+    B = lens(b, R, (gx * k1 * .036 + sx * k2 * .06) * h, (gy * k1 * .022 + sy * k2 * .10) * h + .012 * wet - .035 * np.exp(np.minimum(L, 0) / .02)) if wet > .01 or i <= n else b.copy()
     # drops that stay on the glass a moment longer
     for X, Y, rad, life, slip in R["drops"]:
         fade_ = float(1 - soft(life * .62, life * .62 + .22, np.float32(age))) * float(soft(0, .05, np.float32(age)))
         if fade_ <= .01: continue
         cy = Y + slip * age * age * 1.6; e = int(rad * 1.5 * h) + 2; px, py = int(X * h), int(cy * h); x0, x1, y0, y1 = max(px - e, 0), min(px + e, w), max(py - e, 0), min(py + e, h)
         if x1 - x0 < 3 or y1 - y0 < 3: continue
-        u, v = (R["x"][y0:y1, x0:x1] - X) / rad, (R["y"][y0:y1, x0:x1] - cy) / (rad * 1.12); rr = u * u + v * v; k = (1 - soft(.8, 1., rr)) * fade_; m = 5.5; col_ = taken(b, (X - u * rad * m) * h, (cy - v * rad * m) * h); rim = soft(.35, 1., rr); col_ = col_ * (1.12 - .75 * rim)[..., None] + np.exp(-((u + .3) ** 2 + (v + .42) ** 2) / .045)[..., None] * .5; B[y0:y1, x0:x1] = mix(B[y0:y1, x0:x1], col_, k[..., None])
-    return B if coming >= 1 else shore(B, flat("dive", i, w), -.2 + 1.4 * coming ** .85, j, R, -.12)
+        u, v = (R["x"][y0:y1, x0:x1] - X) / rad, (R["y"][y0:y1, x0:x1] - cy) / (rad * 1.12); rr = u * u + v * v; k = (1 - soft(.8, 1., rr)) * fade_; m = 5.5; col_ = taken(b, (X - u * rad * m) * h, (cy - v * rad * m) * h); rim = soft(.35, 1., rr); col_ = col_ * (1.1 - .7 * rim)[..., None] + np.exp(-((u + .3) ** 2 + (v + .42) ** 2) / .045)[..., None] * .22; B[y0:y1, x0:x1] = mix(B[y0:y1, x0:x1], col_, k[..., None])
+    if i > n: return B
+    U = flat("plunge", i, w); m = soft(-.0022, .0022, -L); out = mix(U, B, m[..., None]); edge = np.exp(-((L + .004) / .0042) ** 2); return out * (1 - .6 * edge)[..., None]          # the dark brim where the water climbs the glass
 
 # ---------------------------------------------------------------- Claudhino to GAMBIT: up into a bank of real cloud over the gorge (crew/passage/cloudbake.py, vapour.py), and out of the sea of cloud into the morning
 def passage(name, i, w):
-    """One frame of a film from crew/passage; while there are only drafts, the nearest one."""
-    for d in (f"{HERE}/crew/passage/{name}-all", f"{HERE}/crew/passage/{name}"):
+    """One frame of a film from crew/passage: NAME-big-all for the finished flight. A draft makes do with NAME-all or the nearest frame of NAME."""
+    draft = "--draft" in sys.argv
+    for d in (f"{HERE}/crew/passage/{name}-all", f"{HERE}/crew/passage/{name}") if draft else (f"{HERE}/crew/passage/{name}-big-all",):
         if os.path.exists(f"{d}/{i:04d}.png"): return read(f"{d}/{i:04d}.png", w)
+    if not draft: raise RuntimeError(f"no frame {i} of {name}-big-all")
     have = [int(f[:-4]) for f in os.listdir(f"{HERE}/crew/passage/{name}") if f[:4].isdigit()]
-    if "--draft" not in sys.argv or not have: raise RuntimeError(f"no frame {i} of {name}")
     return read(f"{HERE}/crew/passage/{name}/{min(have, key=lambda k: abs(k - i)):04d}.png", w)
 def over(pic, L): return pic * (1 - L[..., 3:4]) + L[..., :3]
 def layer(name, i, w, edge=1.):
@@ -172,7 +232,7 @@ def model(a, b, t, j, J, R):
     out = mix(a, b, k[..., None]); return out + lamps * (early * .75 + near * .5)[..., None]          # the lamps are lit first, while the houses are still wood
 
 # ---------------------------------------------------------------- all of them
-KINDS = dict(burn=(burn_ready, burn), rain=(rain_ready, rain), clouds=(clouds_ready, clouds), model=(model_ready, model), dive=(dive_ready, dive), sky=(sky_ready, sky), tunnel=(tunnel_ready, tunnel), blossom=(blossom_ready, blossom))
+KINDS = dict(burn=(burn_ready, burn), rain=(rain_ready, rain), clouds=(clouds_ready, clouds), model=(model_ready, model), dive=(dive_ready, dive), sky=(sky_ready, sky), drop=(drop_ready, drop), blossom=(blossom_ready, blossom))
 def one(job):
     j, J, A, last, B, out, w = job; global READY
     n = J["long"]; na, nb = J.get("a", n), J.get("b", 0); path = f"{out}/{j + 1:04d}.png"
@@ -182,6 +242,6 @@ def one(job):
     write(path, make(a if J["kind"] == "gate" else a[..., :3], b, j / (n - 1), j, J, READY), j); return path
 READY = None
 if __name__ == "__main__":
-    a, b, A, last, B, out = sys.argv[1:7]; J = glide.plans()["JOINS"][f"{a}-{b}"]; os.makedirs(out, exist_ok=True); only = arg("--only", ""); js = [int(v) for v in only.split(",")] if only else range(J["long"]); w = arg("--w", 0)
+    a, b, A, last, B, out = sys.argv[1:7]; J = glide.plans()["JOINS"][f"{a}-{b}"]; os.makedirs(out, exist_ok=True); only = arg("--only", ""); js = [int(v) for v in only.split(",")] if only else range(J["long"]); w = arg("--w", 0); J["kind"] == "drop" and halves()
     with Pool(arg("--jobs", 5)) as p: done = p.map(one, [(j, J, A, int(last), B, out, w) for j in js], chunksize=1)
     print(len(done), "frames of", J["kind"])

@@ -26,11 +26,12 @@ WAYS = {
         # over the gorge: the falls, the red bridge, the lamps along the cliff and the whole valley; then between two cedars into the old road and up it to the post
         # up out of the tarn below the falls: past the gate in the water and the hall in the cliff, until the red bridge, the lamps along the path and the whole valley lie there; then between two cedars into the old road
         "in": dict(sec=14.1, iron=5., via=[(46, -66, -44.42), (47.6, -68.6, -43.2), (49.6, -72.6, -36), (51.2, -77.4, -22), (51.6, -82, -5), (49.8, -85, 9), (45, -84.4, 17.4), (37.4, -79.4, 20), (29.4, -72.4, 18.2), (22.6, -67.2, 16.), (15.5, -65.4, 14.), (9.4, -60., 11.6), (7.2, -53, 10.4), (6., -43.5, 8.9), (3.6, -33, 7.7), (1.2, -22, 7.9)], look=[(0., -31.6, 14), (.1, -31.6, 14), (.3, -30, 2), (.44, -28, -9), (.56, -50, -12), (.655, -62, -11), (.76, -30, -8), (.86, -14, -5), (.94, -8, -3)], lens=((0, 21), (.9, 21))),
-        # over the red bridge and along the cliff by the lamps, into the tunnel at its end: on the other side it is winter (joins.py, tunnel)
-        "out": dict(sec=10.2, via=[(2.2, -6.4, 9.7), (6.6, 1.2, 11.4), (12.4, 8.6, 12.6), (17.6, 16.4, 12.8), (20.4, 24, 12.6), (25.2, 30.4, 12.4), (30.8, 35.8, 12.2), (34.6, 40.2, 12.15), (35.6, 44.6, 12.3), (34.5, 51, 12.95), (33.2, 57.6, 13.7), (31.95, 64.25, 14.6)], look=[(.14, 22, -10), (.34, 36, -9), (.5, 38, -6), (.62, 26, -1), (.7, 6, 4), (.78, -9, 6.4), (1., -10.5, 6.5)], lens=((.3, 21.5), (1, 22)))},
+        # out over the gorge, where the rain slows down until every drop hangs in the air; and into one of them, which holds the winter upside down (joins.py, drop)
+        "out": dict(sec=11.5, time=[(0, 1), (1.7, 1), (4.9, 0), (11.5, 0)], drop=(17.8, 10.2, 15.), aim=(3.7, 5.6), focus="drop", keys=[(1.4, 25.5, -141, -7), (2.8, 17.5, -138, -3), (4., 9.2, -134, 0), (5.2, 3.6, -137, 2.5), (6.4, 1.05, -145, 4.), (7.6, .25, -151, 4.), (8.9, .075, -154, 3.5), (10.2, .027, -155, 3.), (11.5, .0072, -155, 3.)], look=[(1.4, 14, -8.5, 21), (2.8, 30, -8, 21), (4.2, 42, -4.5, 21), (11.5, 28, -3, 21)])},
     "futures": {"rest": ((0., 0., 5.), 0., 3., 25.5),
-        # from the rim: gate, lake, the ninety stones, the peak and the aurora in the first picture, and never out of sight again; down the snow and through the gate
-        "in": dict(sec=9.6, via=[(94, -34, 76), (76, -24, 60), (56, -10, 38.5), (38, 2.6, 21), (24.6, 9.4, 9.6), (13.2, 10.2, 4.7), (4.8, 5.2, 4.2)], look=[(0., -17, -5), (.3, -22, -8), (.58, -33, -7), (.82, -30, 0)], lens=((0, 20.5), (.5, 22.5), (.9, 25)), quick=((0, 1.05), (.6, 1.1), (.86, .8), (1, .85))),
+        # the drop has opened on a winter in which nothing moves yet; then the snow falls on and the camera sets off (joins.py, drop)
+        # from the rim: gate, lake, the ninety stones, the peak and the aurora in the first picture, and never out of sight again; down the snow and in over the ice, well clear of the gate, which goes by on the right
+        "in": dict(sec=11., from0=2.6, time=[(0, 0), (.35, 0), (2.4, 1), (11, 1)], via=[(94, -34, 76), (76, -31, 60), (56, -26.5, 41.5), (37, -21, 25.5), (20.5, -15, 13.5), (8.6, -8, 7.2)], look=[(0., -16, 2.5), (.05, -16, 2.), (.32, -21, -7.5), (.6, -22, -6.5), (.84, -13, .5)], lens=((0, 20.5), (.5, 22.5), (.9, 25)), quick=((0, 1.05), (.6, 1.1), (.86, .8), (1, .85))),
         # after the floating lanterns to the foot of the ninety stones, then a climbing turn along them and over the last into the aurora
         "out": dict(sec=10.4, via=[(-3, 16, 4.), (-8.4, 37, 3.9), (-9., 58, 5.4), (-3.6, 77, 9.4), (7, 93, 16), (22, 108, 25.5), (40, 119, 38), (57, 126, 54), (70, 131, 74)], look=[(.15, -13, 2), (.3, -5, 5), (.44, 1, 10), (.57, 7, 20), (.69, 13, 33), (.8, 17, 43), (1., 22, 46)], lens=((.3, 24.5), (.8, 23), (1, 23)), share=dict(place="more", hold=104, turn=1.3, swing=-56.))},
     "more": {"rest": ((0., 0., 45.), 0., -15.5, 19.5),
@@ -56,18 +57,16 @@ GUIDES = {
     # nobody is followed from Futures to More: the sky is enough
     "more": {"out": dict(of=8.6, kind="crane", start=((3.3, 4.72, 42.47), .5, 2.5), size=.52, grow=(.4, 2.6, .8), still=(.15, .9), near=.48, wait=True, keys=[(0., .8, .7, 6), (1.6, .68, .5, 4.6), (3., .58, .44, 4.6), (4.6, .5, .42, 4.8), (6.4, .45, .45, 5.)])},
     "about": {"in": dict(of=9, kind="crane", size=.52, near=.48, end=((3.1, 12.5, .74), 6.4, 8.5), rests=(7.9, 8.7), stay=True, keys=[(1.8, .36, .43, 4.8), (3.8, .54, .44, 4.8), (5.6, .6, .46, 5.6), (7., .64, .56, 9), (9.2, .66, .7, 12)])},
-    "futures": {"in": dict(of=8.4, kind="umbrella", lit=(34, "#ffd2b0"), keys=[(1.8, .33, .46, 10), (3.4, .3, .5, 10), (4.8, .38, .46, 10.5), (5.8, .36, .34, 12), (7., -.3, .02, 18), (8.4, -.6, -.2, 20)])},
-    # it sets itself down on the wet road, among the ruts full of sky; the umbrella comes out of the barrel by the notice board
-    "cysense": {"in": dict(of=10.6, kind="lantern", end=((.45, -3.2, 5.34), 7.2, 9.9), stay=True, power=[(0, 520), (5.4, 520), (6.4, 2300), (9.6, 2300), (11., 520), (14.1, 520)], keys=[(1.8, .5, .42, 10), (3.4, .45, .45, 9.5), (4.8, .5, .5, 8), (6.2, .52, .46, 9), (10.6, .5, .6, 9)]),
-        "out": dict(of=8.2, kind="umbrella", lit=(40, "#ffc89a"), start=((2.02, -3.55, 6.25), .5, 2.5), grow=(.25, 1.3), keys=[(0., .62, .7, 9), (1.7, .55, .48, 8.4), (3.1, .5, .45, 9.4), (4.7, .43, .44, 10), (6.3, .43, .43, 10.5)])},
+    # it sets itself down on the wet road, among the ruts full of sky. On the way out there is nothing to follow but one drop of the rain
+    "cysense": {"in": dict(of=10.6, kind="lantern", end=((.45, -3.2, 5.34), 7.2, 9.9), stay=True, power=[(0, 520), (5.4, 520), (6.4, 2300), (9.6, 2300), (11., 520), (14.1, 520)], keys=[(1.8, .5, .42, 10), (3.4, .45, .45, 9.5), (4.8, .5, .5, 8), (6.2, .52, .46, 9), (10.6, .5, .6, 9)])},
 }
 # How each place turns into the next (joins.py). long: frames it takes; a: for how many of them the first place goes on; b: the frame at which the second begins to move; turn: when the picture is mostly the second one
 JOINS = {
     "intro-claudhino": dict(kind="burn", long=104, a=104, b=0, turn=58),
     "claudhino-gambit": dict(kind="clouds", long=60, a=60, b=0, turn=30),
     "gambit-jane": dict(kind="model", long=150, a=150, b=0, turn=84),
-    "jane-cysense": dict(kind="dive", long=176, a=62, b=108, turn=84, under=118, down=20),
-    "cysense-futures": dict(kind="tunnel", long=236, a=186, b=106, turn=178),
+    "jane-cysense": dict(kind="dive", long=272, a=62, b=205, turn=128, under=222, down=6),
+    "cysense-futures": dict(kind="drop", long=540, a=434, b=500, open=126, turn=428, aim=(-13.6, 15.2)),
     "futures-more": dict(kind="sky", long=104, a=104, b=0, turn=56),
     "more-about": dict(kind="blossom", long=112, a=64, b=48, turn=57),
 }

@@ -125,18 +125,19 @@ def gusts(name, paths, width=.5, speed=.16, color="#ffffff", power=1.1, alpha=.5
     return mesh(name, np.concatenate(V), np.concatenate(F), bare(name, make), True, np.concatenate(U), {"phase": np.concatenate(A), "k": np.concatenate(K)})
 
 # ================================================================ small things on the wind
-def fluff_(name, glow=.7):
-    """Snow in the air: bright, and soft at its edges."""
+def fluff_(name, glow=.7, edge=1.):
+    """Snow in the air: bright, and soft at its edges. edge: 2 for a clump that is only a breath at its rim, however long one looks at it."""
     def make(t):
-        n, i = node(t, "ShaderNodeNewGeometry", "Normal", True), node(t, "ShaderNodeNewGeometry", "Incoming", True); x = t.nodes.new("ShaderNodeMixShader"); put(t, x.inputs[0], smooth(t, .1, .85, n.dot(i).abs()) * .92); t.links.new(t.nodes.new("ShaderNodeBsdfTransparent").outputs[0], x.inputs[1]); t.links.new(emit(t, inst(t, "tip"), glow), x.inputs[2]); return x.outputs[0]
+        n, i = node(t, "ShaderNodeNewGeometry", "Normal", True), node(t, "ShaderNodeNewGeometry", "Incoming", True); x = t.nodes.new("ShaderNodeMixShader"); put(t, x.inputs[0], smooth(t, .1, .85 if edge == 1. else .98, n.dot(i).abs()) ** float(edge) * .92); t.links.new(t.nodes.new("ShaderNodeBsdfTransparent").outputs[0], x.inputs[1]); t.links.new(emit(t, inst(t, "tip"), glow), x.inputs[2]); return x.outputs[0]
     return material(name, make)
 mote_ = lambda name, glow=0.: material(name, lambda t: surface(t, inst(t, "tip") * (.7 + .5 * rnd(t)), .6, spec=.2, through=.45) if not glow else emit(t, inst(t, "tip"), glow))
 bits = {}
 def bit(kind, mat, size=1.):
-    """Shapes light enough to be carried: petal, leaf, fan (ginkgo), flake, streak (rain), spark."""
+    """Shapes light enough to be carried: petal, leaf, fan (ginkgo), flake, clump (snow one can look at closely), streak (rain), spark."""
     c = collection("bits " + kind + mat.name); r = np.random.default_rng(5)
     for i in range(4):
         if kind == "streak": w = .0028 * size; v = np.array([(-w, 0, -.5), (w, 0, -.5), (w * .4, 0, .5), (-w * .4, 0, .5), (0, -w, -.5), (0, w, -.5), (0, w * .4, .5), (0, -w * .4, .5)]) * (1, 1, r.uniform(.35, .9)); f = np.array([(0, 1, 2, 3), (4, 5, 6, 7)])
+        elif kind == "clump": b_, f = ball_(9, 12); k_ = r.normal(0, 1, (5, 3)); k_ /= np.linalg.norm(k_, axis=1)[:, None]; v = b_ * (1 + .34 * (np.exp(-((1 - b_ @ k_.T) / .3) ** 2) * r.uniform(-.6, 1., 5)).sum(1))[:, None] * r.uniform(.72, 1.15, 3) * size
         elif kind in ("flake", "spark"): a = np.linspace(0, math.tau, 7)[:-1]; v = np.vstack([np.column_stack([np.cos(a), np.sin(a), 0 * a]), (0, 0, .7), (0, 0, -.7)]) * size * r.uniform(.6, 1.3); f = np.array([(j, (j + 1) % 6, k) for j in range(6) for k in (6, 7)])
         else:
             k = {"petal": (.55, .1), "leaf": (.42, 0.), "fan": (.95, .22)}[kind]; a = np.linspace(-1, 1, 7); top = [(x * k[0] * math.cos(x * .9), .55 + .45 * math.cos(x * 1.2) - k[1] * (abs(x) < .1), .22 * x * x + r.uniform(-.1, .1)) for x in a]; v = np.array([(0, 0, 0)] + top) * size; f = np.array([(0, j + 1, j + 2) for j in range(6)])

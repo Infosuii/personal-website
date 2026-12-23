@@ -18,10 +18,19 @@ films: the way in, 7.5 seconds at rest, and the way out.
   turns that into one position per frame and prints the speed and the turning of every flight. The
   pace to match is Home to DOOMSDAY, at about 13 metres a second and 20 degrees a second.
 - `part_guide.py` builds what the camera follows. It is different on each flight: embers, a paper
-  plane, a maple leaf, a river lantern, a red umbrella and a paper crane.
+  plane, a maple leaf, a river lantern and a paper crane. On the way to Futures there is only one drop
+  of rain, and the camera goes into it.
 - `joins.py` paints how one place becomes the next, and no two flights do it the same way: an ember
   burns through the picture, the camera climbs out of the clouds, a carved model turns into the real
   city, and so on. What it flies through on the way is filmed separately in `passage/`.
+- `passage/plunge.py` films the dive from Jane Avenue's lake to Cysense's pool: the same sky, moon and
+  lanterns as in Jane's own scene, waves that the lens cuts through, and a note of where the waterline
+  runs in every frame, so that the next place can stand above it.
+- A way in `ways_calm.py` can have a `time` of its own. Cysense's clock slows down until every drop of
+  rain hangs in the air, and `joins.py` then bends light through one of them, twice, as in a real drop.
+  It holds a picture of everything around the first place in Futures (`pano` and `tele` in
+  `part_view.py`), so the winter hangs in it upside down, turns over as the camera comes close, and
+  is all there is once it is inside.
 - `passage/cloudbake.py` works out two banks of cloud once, shape and light, and `passage/vapour.py`
   puts them into Claudhino's and GAMBIT's scenes, so the camera flies through real cloud.
 - `draft.sh` draws every eighth frame of a flight, and `draft-cut.sh` makes a moving draft of it
@@ -42,6 +51,8 @@ films: the way in, 7.5 seconds at rest, and the way out.
   from the frames. That one is far too large for git, so it lives with a release in parts of 24 MB,
   and `npm run film -- fetch` gets it. `legs.mjs` writes down where the camera is during each
   flight, and `publish.sh` puts everything where the site looks for it.
+- `cutter.sh` watches the films grow and runs both of those for each clip as soon as every frame it
+  needs is there.
 - `near.sh` draws how close everything is, which lets the page lean a picture in depth and paint it in
   ink. Rain, snow, petals and birds stay out of it, because they have moved on by the time anyone looks.
 - `skies.mjs` notes how bright the sky is behind the menu all along each flight. The page switches the

@@ -251,17 +251,16 @@ def citadels():
             if QUICK:
                 high = turret(i, site, w * scale, d * scale, n, 11.4 if red else 9.86, .88, i + 6)
             else:
-                ob, ridge = keep(name, w=w, d=d, floors=n, base=9.2, tall=6.62, shrink=.875, wall=C_(PLASTER[i]),
-                                 lower=C_("#811717" if red else "#162642"), tile=C_(EAVES[i]), trim=GOLD,
-                                 accent=DYES[i], glow=3.7, seed=68 + i)
-                deploy(ob, i, site, scale); high = site[2] + ridge * scale
-                said(name, len(ob.data.polygons), "faces")
+                ob, ridge = stronghold("great", CKRED, 40., 30., 5, 1.75, 7., 5.8, 12., 4., .6, 3.1, 6, gables=CKGABLES) if red else stronghold("great", CKBLUE, 29., 22., 4, 1.5, 6.2, 5.4, 10.5, 3.6, .55, 3.1, 7, .8, CKGABLES2)
+                deploy(ob, i, site); high = site[2] + ridge
             turrets_ = [((-28, -11, 0), 13.5, 14.6, 3, 6.5), ((27.86, -7.8, 0), 15., 15., 3, 7.85)] if red else [
                        ((-21, -5, 0), 18.2, 16, 5, 7.97), ((25, -14, 0), 11.7, 13, 2, 5.9)]
             gatehouse(i)
             ascent(i)
             for j, params in enumerate(turrets_):
-                turret(i, *params, .84, 8 * i + j, True)
+                if QUICK: turret(i, *params, .84, 8 * i + j, True); continue
+                at, w_, d_, n_, rise_ = params; tall = rise_ * .68 if red else rise_ * .74; ob, _ = stronghold("watch " + str(j), CKRED if red else CKBLUE, w_, d_, min(n_, 4), 1.1, tall, tall * .86, 1.2, 2.7, .42, 2.5, 8 * i + j, .5 if red else .8, CKSMALL, 2.6, .7, False)
+                deploy(ob, i, at)
         else:
             for j, params in enumerate(far[i]):
                 ridge = turret(i, *params, i * 100 + j)

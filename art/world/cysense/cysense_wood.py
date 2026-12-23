@@ -82,6 +82,13 @@ def plantation():
     plant("Eaves of green",P,boughs,np.array(R),np.array(scale),.074,.016,
           tip=np.tile(C_("#45633d"),(len(P),1)),root=np.tile(C_("#16261d"),(len(P),1)))
 
+def cold_(t):
+    """The cold air behind the fall, as veil_ has it, but clear inside the tunnel, which runs through the last sheet."""
+    q = now(t); p = node(t, "ShaderNodeNewGeometry", "Position", True); w = tuple(float(v) * 1.1 for v in WIND)
+    m = vec(t, q["time"] * w[0], q["time"] * w[1], q["time"] * -.05); f = attr(t, "a", out="Fac"); x = (p - m) * (.014 / .31, .014 / .31, .034 / .31)
+    n = noise(t, x, 1., 6, .58); n2 = noise(t, x * 2.7 + 5., 1., 5, .6); far = (p - (32.6, 61., 14.2)).len()
+    al = smooth(t, .34, .74, n * .7 + n2 * .3 + (f - .5) * .32) * smooth(t, 0., .55, f) * smooth(t, 3.9, 5.6, far)
+    return seen_only(t, al * attr(t, "k", out="Fac"), mix(t, smooth(t, .4, .7, n2), C_("#537779"), C_("#8eb4a9")), 1.)
 def outskirts():
     # A dark skirt under the big trees; saplings come and go in stands along the verge.
     r = np.random.default_rng(25)
@@ -101,7 +108,7 @@ def outskirts():
         grow("Undergrowth",P,bushes,["#627833","#485932","#435b28"],size=(.52,1.78),seed=26+side)
     # Tiny clearings open the crown. Silver air but no sun disk in the storm.
     veils("Fog well behind the fall",[((-8,16,15),29,47,.57),((-3,33,22),36,62,.8),((1,64,14),83,69,.9)],
-          bare("A cold break",veil_("#537779","#8eb4a9",.31,1.1)),(0,-12))
+          bare("A cold break",cold_),(0,-12))
     veils("Tatter in the trees",[((-6,-58,6),27,14,.45),((18,-38,11),21,17,.54),
           ((-13,-22,9),22,11,.46),((-3,-73,17),16,21,.52),((12,-89,27),26,23,.46)],
           bare("Understory rain",veil_("#476067","#778e90",.33,1.44)),(0,-95))

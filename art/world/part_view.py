@@ -79,11 +79,27 @@ def calm_way_(region):
             for path in ("location", "rotation_quaternion"): cam.keyframe_insert(path, frame=z + i * .4)
             cam.data.keyframe_insert("lens", frame=z + i * .4)
         focus = glide.plans()["WAYS"][region][way].get("focus")                 # (second, metres to what is sharp, f-number): only where something small is looked at closely
+        if focus == "drop": focus = glide.on_drop(glide.plans()["WAYS"][region][way], rows); cam.data.clip_start = .001
         if focus:
             dof = cam.data.dof; dof.use_dof = True; K_f = np.log(np.array([k[1:] for k in focus], float)); sec_ = [k[0] for k in focus]
             for i in range(0, len(rows), 4):
                 dof.focus_distance, dof.aperture_fstop = (float(math.exp(np.interp(i / 60., sec_, K_f[:, j]))) for j in (0, 1)); dof.keyframe_insert("focus_distance", frame=z + i * .4); dof.keyframe_insert("aperture_fstop", frame=z + i * .4)
-    S.frame_start, S.frame_end = max(0, int(lo)), int(hi) + 1; said("calm way", {k: f"{(len(v) - 1) / 60:.1f} s" for k, v in W.items()}, f"world {lo:.1f} to {hi:.1f}, {moved} keys moved"); gd_guides_(region, W, {"in": lo, "out": glide.LEAVE}); W["zero"] = {"in": lo, "out": glide.LEAVE}; return W
+    S.frame_start, S.frame_end = max(0, int(lo)), int(hi) + 1; said("calm way", {k: f"{(len(v) - 1) / 60:.1f} s" for k, v in W.items()}, f"world {lo:.1f} to {hi:.1f}, {moved} keys moved"); gd_guides_(region, W, {"in": lo, "out": glide.LEAVE}); W["zero"] = {"in": lo, "out": glide.LEAVE}; W["clock"] = glide.clocks(region); return W
+def slow_(W, zero, F, i):
+    """The world's moment for a film frame. Where its clock runs slow or stands still (glide.clock), the camera goes on in film time: its own keys are moved to where the world is, and whatever is in ASK["pace"] hears how fast time runs."""
+    import glide
+    way = next((k for k in W.get("clock", {}) if W["zero"][k] == zero), None) if W else None
+    if not way: return i
+    gone, rate = W["clock"][way]; k = min(max(F - 1, 0), len(gone) - 1); w = (glide.LEAVE if way == "out" else glide.REST) + float(gone[k]); by = w - i - ASK.get("late", 0.); ASK["late"] = w - i
+    for a_ in {x.animation_data.action for x in (cam, cam.data) if x.animation_data and x.animation_data.action}:
+        for l_ in a_.layers:
+            for s_ in l_.strips:
+                for bag in s_.channelbags:
+                    for fc in bag.fcurves:
+                        for part in ("co", "handle_left", "handle_right"): v_ = np.empty(2 * len(fc.keyframe_points), "f4"); fc.keyframe_points.foreach_get(part, v_); v_[::2] += by; fc.keyframe_points.foreach_set(part, v_)
+                        fc.update()
+    for f_ in ASK.get("pace", []): f_(float(rate[k]))
+    return w
 def moment_(w): S.frame_set(math.floor(w), subframe=w - math.floor(w))
 def flow_(W):
     """What the eye gets: how many picture widths a second things slide past, and how much room there is around the camera."""
@@ -167,7 +183,7 @@ def finish(region):
         for zero, folder, F in jobs:
             path = f"{folder}/{F:04d}.png"
             if os.path.exists(path): continue
-            i = F if own else zero + (F - 1) * 24 / rate; moment_(i); S.cycles.samples = max(6, round(full * min([k for a_, b_, k in ASK.get("thin", []) if a_ <= i <= b_] + [1.]))); S.render.filepath = f"{folder}/part-{F:04d}.png"; door = open(os.environ["GPU_LOCK"]) if "GPU_LOCK" in os.environ else None
+            i = F if own else slow_(W_, zero, F, zero + (F - 1) * 24 / rate); moment_(i); S.cycles.samples = max(6, round(full * min([k for a_, b_, k in ASK.get("thin", []) if a_ <= i <= b_] + [1.]))); S.render.filepath = f"{folder}/part-{F:04d}.png"; door = open(os.environ["GPU_LOCK"]) if "GPU_LOCK" in os.environ else None
             if door: fcntl.flock(door, fcntl.LOCK_EX)
             k = time.time(); bpy.ops.render.render(write_still=True); os.replace(S.render.filepath, path); said("film", F, f"{time.time() - k:.1f}s"); door and door.close()
     if "matte" in args:                                                        # matte A B --way out [--step 2 --w 2560 --out matte]: where the pane called "window" can be seen in a film frame, white on black, with everything that passes in front of it (joins.py, tunnel)
@@ -177,7 +193,7 @@ def finish(region):
         for F in range(a, b + 1, opt("--step", 1)):
             path = f"{folder}/{F:04d}.exr"
             if os.path.exists(path): continue
-            moment_(zero + (F - 1) * .4); r.filepath = f"{folder}/part.exr"; k = time.time(); bpy.ops.render.render(write_still=True); os.replace(r.filepath, path); said("matte", F, f"{time.time() - k:.1f}s")
+            moment_(slow_(W_, zero, F, zero + (F - 1) * .4)); r.filepath = f"{folder}/part.exr"; k = time.time(); bpy.ops.render.render(write_still=True); os.replace(r.filepath, path); said("matte", F, f"{time.time() - k:.1f}s")
         return
     if "maps" in args:                                                         # maps A B [--way in|out] [--w 960] [--out maps]: where in the world every point of a film frame lies (joins.py lets one place turn into the next street by street)
         a, b = [int(v) for v in args[args.index("maps") + 1:args.index("maps") + 3]]; zero = W_["zero"][opt("--way", "in")]; folder = f"{SHOP}/" + opt("--out", "maps"); os.makedirs(folder, exist_ok=True); r, v, im, c = S.render, S.view_layers[0], S.render.image_settings, S.cycles
@@ -187,7 +203,19 @@ def finish(region):
         for F in range(a, b + 1, opt("--step", 1)):
             path = f"{folder}/{F:04d}.exr"
             if os.path.exists(path): continue
-            moment_(zero + (F - 1) * .4); r.filepath = f"{folder}/part.exr"; door = open(os.environ["GPU_LOCK"]) if "GPU_LOCK" in os.environ else None; door and fcntl.flock(door, fcntl.LOCK_EX); k = time.time(); bpy.ops.render.render(write_still=True); os.replace(r.filepath, path); said("map", F, f"{time.time() - k:.1f}s"); door and door.close()
+            moment_(slow_(W_, zero, F, zero + (F - 1) * .4)); r.filepath = f"{folder}/part.exr"; door = open(os.environ["GPU_LOCK"]) if "GPU_LOCK" in os.environ else None; door and fcntl.flock(door, fcntl.LOCK_EX); k = time.time(); bpy.ops.render.render(write_still=True); os.replace(r.filepath, path); said("map", F, f"{time.time() - k:.1f}s"); door and door.close()
+    if "tele" in args:                                                         # tele FRAME --way in --lenses 24,60 --telew 3840: the middle of a film frame through longer lenses, for what a drop magnifies (joins.py, drop) -> OUT-24.png, OUT-60.png. --aim azimuth,height: where the longest one looks
+        F = int(args[args.index("tele") + 1]); zero = W_["zero"][opt("--way", "in")]; moment_(slow_(W_, zero, F, zero + (F - 1) * .4)); r, im = S.render, S.render.image_settings; cam.animation_data_clear(); cam.data.animation_data_clear(); r.use_motion_blur = False; tw = opt("--telew", 3840); level_ = cam.matrix_world.to_quaternion(); r.resolution_x, r.resolution_y = tw, tw * 9 // 16; im.file_format = "PNG"; im.color_mode = "RGB"; im.color_depth = "16"
+        for l_ in opt("--lenses", "24,60").split(","):
+            aim_ = [float(v) for v in opt("--aim", "").split(",") if v]; cam.rotation_quaternion = level_ if float(l_) < 40 or not aim_ else Vector(heading(*aim_)).to_track_quat("-Z", "Y"); cam.data.lens = float(l_); r.filepath = f"{SHOP}/{opt('--out', 'pano')}-{l_}.png"; door = open(os.environ["GPU_LOCK"]) if "GPU_LOCK" in os.environ else None; door and fcntl.flock(door, fcntl.LOCK_EX); k = time.time(); bpy.context.view_layer.update(); bpy.ops.render.render(write_still=True); said("lens", l_, f"{time.time() - k:.0f}s"); door and door.close()
+    if "pano" in args:                                                         # pano FRAME [--way in|out] [--at x,y,z] [--w 4096] [--out pano]: everything there is to see from one spot at the moment of a film frame, all the way round, north in the middle (joins.py, drop)
+        F = int(args[args.index("pano") + 1]); zero = W_["zero"][opt("--way", "in")]; moment_(slow_(W_, zero, F, zero + (F - 1) * .4)); at = Vector([float(v) for v in opt("--at", "0,0,0").split(",")]) if "--at" in args else cam.matrix_world.translation.copy(); cam.animation_data_clear(); cam.data.animation_data_clear(); r = S.render
+        cam.location = at; cam.rotation_mode = "QUATERNION"; cam.rotation_quaternion = Euler((math.pi / 2, 0, 0)).to_quaternion(); cam.data.dof.use_dof = False; cam.data.type = "PANO"
+        for h_ in (cam.data, getattr(cam.data, "cycles", None)):
+            if hasattr(h_, "panorama_type"): h_.panorama_type = "EQUIRECTANGULAR"
+        for n_ in S.compositing_node_group.nodes if S.compositing_node_group else []:
+            if n_.bl_idname == "CompositorNodeGlare": n_.inputs["Size"].default_value *= .25
+        r.use_motion_blur = False; w = opt("--panow", w); r.resolution_x, r.resolution_y = w, w // 2; im = r.image_settings; im.file_format = "PNG"; im.color_mode = "RGB"; im.color_depth = "16"; r.filepath = f"{SHOP}/{opt('--out', 'pano')}.png"; door = open(os.environ["GPU_LOCK"]) if "GPU_LOCK" in os.environ else None; door and fcntl.flock(door, fcntl.LOCK_EX); k = time.time(); bpy.context.view_layer.update(); bpy.ops.render.render(write_still=True); said("pano", [round(v, 2) for v in at], f"{time.time() - k:.0f}s"); door and door.close()
     if "pace" in args:                                                         # pace F: where the time goes in three film frames, with motion blur and without it
         F0 = int(args[args.index("pace") + 1]); S.render.image_settings.file_format = "JPEG"; S.render.motion_blur_shutter = opt("--blur", .12) * 24 / 60; mark = {}
         def note_(k):
