@@ -7,13 +7,14 @@ def hall_(k, at, yaw, name="Shrine"):
     w.beam((-3.05, .9, 4.04), (3.05, .9, 4.04), .26, .3, "#1c2529", kind="stone"); w.beam((-1.9, -.2, 2.95), (1.9, -.2, 2.95), .14, .18, "#a5281c", kind="lacquer"); k.put(w, at, yaw); c_, s_ = math.cos(yaw), math.sin(yaw); T = lambda x, y, z: np.asarray(at, float) + (x * c_ - y * s_, x * s_ + y * c_, z)
     lanterns(name + " lamps", [T(x, -1.4, 2.5) for x in (-2.9, 2.9)] + [T(x, .2, 2.8) for x in (-1.2, 1.2)], 1.1, 260., 2, seed=8); glows(name + " light", [T(0, .4, 2.2)], 900., "#ffb060", .5)
 def monks_path():
-    """Across the river a plank road runs along the wall from one hanging shrine to the next. It ends before the lookout, where the page needs calm."""
-    g = Ground(left_); k = Works(91); P = steps_([(-66, -262, 21), (-70, -226, 25), (-80, -178, 31), (-97, -136, 36), (-116, -92, 40), (-132, -52, 43), (-138, -24, 45)], 9.); Q, n = gallery(k, g, P, 2.3, (-300, -110)); L_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]; t_ = np.arange(2., L_[-1] - 1, 4.6); at_ = lambda A: np.column_stack([np.interp(t_, L_, A[:, c_]) for c_ in range(3)]); e_, m_ = at_(Q), at_(n)
-    hooks = e_ + m_ * .1 + UP * 2.3; k.beam(e_, hooks + UP * .1, .11, .11, WOOD); lanterns("Path lamps", hooks, 1.5, 420., 6, seed=15)
-    for i, f in enumerate((.3, .56, .8)):
+    """High on the wall across the river a plank stair climbs from one hanging shrine to the next, towards the rim. It stays above the calm part of the picture, where the words are."""
+    g = Ground(left_); k = Works(91); P = steps_([(-86, 92, 74), (-84, 138, 88), (-76, 186, 107), (-90, 232, 121), (-112, 270, 132), (-114, 304, 141), (-86, 334, 150), (-72, 366, 158)], 9.); Q, n = gallery(k, g, P, 2.6, (-320, 230)); L_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]; t_ = np.arange(2., L_[-1] - 1, 5.2); at_ = lambda A: np.column_stack([np.interp(t_, L_, A[:, c_]) for c_ in range(3)]); e_, m_ = at_(Q), at_(n)
+    hooks = e_ + m_ * .1 + UP * 2.4; k.beam(e_, hooks + UP * .1, .14, .14, WOOD); lanterns("Path lamps", hooks, 2.1, 620., 5, seed=15)
+    for i, f in enumerate((.2, .47, .72, .94)):
         j = int(f * (len(Q) - 1)); m = n[j] / np.linalg.norm(n[j][:2]); yaw = math.atan2(m[1], m[0]) + math.pi / 2; at = Q[j] + np.array((*m[:2], 0.)) * 1.3 + UP * .55; hall_(k, at, yaw, f"Hanging shrine {i}"); side_ = np.array((-m[1], m[0], 0.))
-        for x in (-3., 0., 3.): p = at + side_ * x + np.array((*m[:2], 0.)) * 2.1 - UP * .8; k.beam(p, p - np.array((*m[:2], 0.)) * 5.2 - UP * 7.4, .3, .3, "#4a3524", kind="wood"); k.beam(p, p - np.array((*m[:2], 0.)) * 6., .26, .3, "#4a3524", kind="wood")
-    k.done("Monks' path"); said("monks' path", len(hooks), "lamps")
+        for x in (-3., 0., 3.): p = at + side_ * x + np.array((*m[:2], 0.)) * 2.1 - UP * .8; k.beam(p, p - np.array((*m[:2], 0.)) * 5.2 - UP * 7.4, .34, .34, "#4a3524", kind="wood"); k.beam(p, p - np.array((*m[:2], 0.)) * 6., .3, .34, "#4a3524", kind="wood")
+        gp_wash(f"Shrine wash {i}", at + np.array((*m[:2], 0.)) * 9 - UP * 9, at + UP * 4, 5., 5., 5200., "#ffb872")
+    k.done("Monks' path"); said("monks' path", len(hooks), "lamps, from", Q[0].round(0), "to", Q[-1].round(0), "the wall is", float(np.linalg.norm(Q[:, :2] - np.array([np.interp(np.linspace(0, 1, len(Q)), np.linspace(0, 1, len(P)), P[:, c]) for c in (0, 1)]).T, axis=1).mean().round(1)), "m away")
 def cliff_face():
     g = Ground(nose_); r = np.random.default_rng(21); inside = (53, 2); k = Works(77); c = GpCloth(5); lamps_, far_lamps = [], []
     runs = [[(82, -17, 9.4), (67, -22.4, 12.2), (50, -23.6, 15.2), (35, -20.4, 18.2), (22.5, -13.4, 20.6)], [(21.5, -12.6, 21.4), (34, -20, 23.4), (49, -23.6, 26.), (61, -23, 28.6)]]; Q_ = []

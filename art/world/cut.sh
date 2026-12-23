@@ -21,6 +21,7 @@ case $1 in
   flight) leave "$2"; arrive "$3"; if [ "$2" = intro ]; then two crew/intro/film-leave-all 989 378 "crew/$3/film-all" 1 434 "$NEW/$2-$3.mp4"; else two "crew/$2/film-all" 824 376 "crew/$3/film-all" 1 434 "$NEW/$2-$3.mp4"; fi;;
   home) between crew/intro/film-home 91 631; one crew/intro/film-home-all 91 541 "$NEW/home.mp4"; pic crew/intro/film-home-all/0091.png "$NEW/home.webp";;
   beacons) between crew/intro/film-beacons 989 1589; between crew/intro/film-flight 929 989; for k in $(seq 929 988); do ln -f "crew/intro/film-flight-all/0$k.png" "crew/intro/film-beacons-all/0$k.png"; done; one crew/intro/film-beacons-all 929 661 "$NEW/beacons.mp4"; pic crew/intro/film-beacons-all/0947.png "$NEW/beacons.webp";;
+  frames) between "crew/$2" "$3" "$4";;                                       # any stretch of a folder, such as more/film 1 201
   first) between crew/intro/film-flight 1 989; one crew/intro/film-flight-all 31 959 "$NEW/home-beacons.mp4";;
 esac
 ls -l "$NEW" | awk '{printf "%.1f MB %s\n", $5/1e6, $9}' | tail -n +2

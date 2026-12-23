@@ -95,7 +95,8 @@ void main(){
     vec2 w=uv*vec2(uAspect,1.);
     float n=texture2D(uNoise,w*.23+vec2(-uTime*.004,0.)).r*.65+texture2D(uNoise,w*.71+vec2(-uTime*.009,.2)).r*.35;
     float m=1.-smoothstep(uVeil.y-uVeil.z,uVeil.y+uVeil.z*.55,uv.x+(n-.5)*.34);
-    c=mix(c,uVeilColor*(.96+.08*n),m*uVeil.x);
+    float menu=(1.-smoothstep(.03,.2,1.-uv.y+(n-.5)*.16))*uVeil.w;
+    c=mix(c,uVeilColor*(.96+.08*n),1.-(1.-m*uVeil.x)*(1.-menu));
     c+=(h(floor(gl_FragCoord.xy/uPixel)+fract(uTime*7.13)*413.)-.5)*uGrit*(1.-.5*c);
   }
   if(uTurn.z<1.){

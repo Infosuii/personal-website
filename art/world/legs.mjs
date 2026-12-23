@@ -1,8 +1,9 @@
 // node legs.mjs: for every flight between two places, when the page moves and where the camera is, every eighth of a second. Written next to the clips.
 // A place's film: arrive 1 to 374, rest 374 to 823, leave 824 to 1199, sixty a second. World frame = 1 + (film frame - 1) * .4.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import * as T from "three";
-const here = new URL(".", import.meta.url).pathname, web = process.env.NEW ?? here + "out/web/", read = f => JSON.parse(readFileSync(here + f)), FADE = .5, STEP = .125, launch = 2.6;
+const here = fileURLToPath(new URL(".", import.meta.url)), web = process.env.NEW ?? here + "out/web/", read = f => JSON.parse(readFileSync(here + f)), FADE = .5, STEP = .125, launch = 2.6;
 const order = ["intro", "claudhino", "gambit", "jane", "cysense", "futures", "more", "about"], five = x => +x.toFixed(5);
 /** Where a place's camera is at a film frame. */
 const track = r => { const rows = read(`crew/${r}/out/${r}/track.json`); return F => { const w = Math.min(Math.max((F - 1) * .4, 0), rows.length - 1.001), i = Math.floor(w), t = w - i; return rows[i].map((v, k) => v + (rows[i + 1][k] - v) * t); }; };

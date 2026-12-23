@@ -241,9 +241,9 @@ export class World {
     film.uMix.value = this.player.mix;
 
     const flying = goal !== page, quiet = flying ? 1 - smooth(0, .12, t) * (1 - smooth(.86, 1, t)) : 1;
-    if (read) look.uVeil.value.set(.985, .7, .16, 0);
-    else look.uVeil.value.set((ink ? Math.min(.96, view.veil * 1.75) : view.veil) * quiet, ink ? .37 : .33, ink ? .28 : .4, 0);
-    const d = smooth(.45, .75, t);
+    const d = smooth(.45, .75, t), [reach, menu] = [0, 1].map(i => mix((a.veil ?? [.33, 0])[i], (b.veil ?? [.33, 0])[i], d));
+    if (read) look.uVeil.value.set(.985, .7, .16, menu);
+    else look.uVeil.value.set((ink ? Math.min(.96, view.veil * 1.75) : view.veil) * quiet, ink ? reach + .04 : reach, ink ? .28 : .4, menu);
     look.uVeilColor.value.set(mix(a.mist[0], b.mist[0], d), mix(a.mist[1], b.mist[1], d), mix(a.mist[2], b.mist[2], d));
     look.uInk.value = ink ? 1 : 0;
     if (ink) { this.aim(page); this.effects.dusk.value = this.glow(page); }
