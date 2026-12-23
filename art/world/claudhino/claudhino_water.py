@@ -13,8 +13,8 @@ def cascade(name, wall, lip, foot, width, out, seed=0, drops=4, throw=3.):
     mid = even(np.interp(v, np.concatenate([[0.], *[(a - .012, a + .012) for a in q], [1.]]), np.repeat(drift_, 2)) * width, max(2, n // 60))
     d = np.full(n, np.nan)
     for i in range(n):
-        p = lip + s * mid[i]; p[2] = z[i]; h = wall.hit(p + o * 70, -o, 170.)
-        if h is not None: d[i] = float((np.array(h) - lip) @ o)
+        p = lip + s * mid[i]; p[2] = z[i]; got = [wall.hit(p + s * side * width * (1.05 + 1.05 * v[i] ** .6) + o * 70, -o, 170.) for side in ((-.4, -.2, 0., .2, .4) if width < 7 else (0.,))]      # a narrow fall runs over whatever stands out furthest below it, or the rock swallows it
+        got = [float((np.array(h) - lip) @ o) for h in got if h is not None]; d[i] = max(got) if got else np.nan
     ok = ~np.isnan(d); d = np.interp(v, v[ok], d[ok]) if ok.any() else v * 0; far_ = d.copy()
     for i in range(1, n): far_[i] = max(d[i], far_[i - 1] - .06)                               # once it is in the air it stays there until the rock comes out to meet it
     hop = sum(np.where(v > a, np.minimum(np.sqrt(np.maximum(v - a, 0) * H) * .32, throw * .45) * ss(a + .3, a + .12, v), 0) for a in np.r_[0, q]); foam = np.clip(sum(np.exp(-((v - a) / .011) ** 2) for a in q) + ss(.965, 1., v), 0, 1); m = 41

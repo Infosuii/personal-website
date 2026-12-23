@@ -70,7 +70,7 @@ def workplace():
     """Everything that stands, lies, hangs and steams on the lookout."""
     f = DECK + .037; k = Works(86); r = k.r
     things = [("gp_toolchest", (3.35, 13.15), -.5, 1.), ("chiselroll", (3.0, 12.25), .35, 1.05), ("shavings", (4.1, 12.5), 1., 1.2), ("shavings", (2.5, 13.7), 0., .9), ("sawhorses", (5.6, 13.0), .32, 1.), ("inkbox", (4.6, 11.95), -.2, 1.05),
-              ("stool", (1.45, 11.95), .3, 1.), ("scrolls", (8.75, 14.7), -.75, 1.), ("gp_beast", (7.6, 13.1), -.5, .9), ("gp_parts", (13.6, 17.0), .5, .7), ("plumbbob", (10.3, 15.6), .6, 1.), ("gp_pots", (6.75, 12.35), .3, 1.), ("brazier", (9.1, 17.9), 0., 1.1), ("teaset", (8.25, 17.55), .4, 1.1), ("cushion", (8.5, 18.45), .3, 1.), ("cushion", (9.9, 18.5), -.4, 1.),
+              ("stool", (1.45, 11.95), .3, 1.), ("scrolls", (8.75, 14.7), -.75, 1.), ("gp_beast", (7.45, 13.1), -.5, .76), ("gp_parts", (13.6, 17.0), .5, .7), ("plumbbob", (10.3, 15.6), .6, 1.), ("gp_pots", (6.75, 12.35), .3, 1.), ("brazier", (9.1, 17.9), 0., 1.1), ("teaset", (8.25, 17.55), .4, 1.1), ("cushion", (8.5, 18.45), .3, 1.), ("cushion", (9.9, 18.5), -.4, 1.),
               ("coil", (12.4, 16.2), 0., 1.), ("toolchest", (11.6, 18.9), -.4, 1.), ("handcart", (12.9, 14.1), 2.6, 1.), ("timberstack", (15.6, 17.8), 1.4, .8), ("umbrella", (12.4, 19.7), .5, 1.), ("basket", (10.9, 13.4), 0., 1.)]
     for n, (x, y), a, s in things:
         if s and n in KIT: add(k, n, (x, y, f), a, s, int(r.integers(9)))

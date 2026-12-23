@@ -152,7 +152,7 @@ def steps(x, y):
     edge = ledge(x,y)+wav*(.16+1.3*ss(7,39,np.abs(x)))
     south = 8*ss(-17,-12,edge) + 9*ss(-11,-6,edge) + 25*ss(-5,0,edge)
     z = np.maximum(z, south+rough*(1.05+ss(5,26,np.abs(x))*13)-3*ss(-8,-14,edge))
-    return z
+    return z + np.minimum(.94-z,0)*ss(18.6, 17.7, np.maximum(np.abs(a), np.abs(b)))          # and stays under the stones of the chess court
 
 land = Land((-153, 152, -60, 342), .68 if quick else .365, steps)
 stonewall = rock("Gully", "#0c2324", "#37433a", "#7d8577", "#599139", .64, "#3f6627", wet=.6)

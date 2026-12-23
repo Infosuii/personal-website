@@ -84,4 +84,6 @@ flight([
     key(480,pt(61.,67.,65.),58.,24.,23.1,3.37)
 ], every=2, marks=[("arrive",1),("rest",150),("leave",330)])
 veil([(1,None,None),(480,None,None)])          # its own air from the tarn to the tunnel: the water and the rock join it to its neighbours (joins.py, dive and tunnel)
+# the way in slips between two cedars into the old road: the storm's light on their bark, from the gorge and through the crowns ahead, so that the forest can be seen
+gp_wash("Storm light on the cedars", (28., -76., 28.), (13., -59., 9.), 9., 9., 12000., "#7fb2c8"); gp_wash("Light through the crowns", (-7., -47., 22.), (14., -63., 9.), 7., 7., 7000., "#8fbccb"); gp_wash("Storm light over the wall", (13., -68., 13.), (-6., -45., 8.), 5., 4., 1900., "#7fb2c8"); gp_wash("Storm light on the avenue", (19., -52., 26.), (1., -40., 6.), 8., 8., 7000., "#86b4c6")
 finish("cysense")

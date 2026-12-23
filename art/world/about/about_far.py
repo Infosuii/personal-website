@@ -57,7 +57,7 @@ def ab_dawn(far_, sky_, color, power):
     return s
 
 # ---------------------------------------------------------------- the shores of the lake, seen from the point: every place by its bearing and distance
-AB_RING = np.array([(-86, 640, 40, 210), (-60, 1050, 60, 340), (-44, 1250, 50, 300), (-34, 1360, 34, 230), (-27, 1120, 24, 170), (-21, 1010, 18, 150), (-16, 1220, 14, 90), (-12, 1330, 10, 70), (-7, 1500, 8, 60), (-2, 1640, 8, 50), (3, 1580, 9, 60), (7, 1120, 12, 110), (10, 560, 14, 150), (15, 500, 14, 170), (21, 760, 12, 120), (28, 980, 16, 150), (38, 860, 30, 260), (52, 620, 40, 300), (70, 420, 40, 240), (86, 330, 30, 180)], float)      # bearing, where the shore is, height of the bank, height of the hills
+AB_RING = np.array([(-86, 640, 40, 210), (-60, 1050, 60, 340), (-44, 1250, 50, 300), (-34, 1360, 34, 230), (-27, 1120, 24, 170), (-21, 1010, 18, 150), (-16, 1220, 14, 90), (-12, 1330, 10, 70), (-7, 1500, 8, 60), (-2, 1640, 8, 50), (3, 1580, 9, 60), (7, 1120, 12, 110), (10, 560, 14, 150), (15, 500, 14, 170), (21, 760, 12, 120), (28, 980, 16, 150), (38, 860, 30, 260), (52, 620, 40, 300), (70, 420, 40, 240), (86, 330, 30, 180), (93, 390, 30, 190), (101, 490, 34, 230), (111, 640, 36, 250), (122, 820, 40, 240), (134, 1000, 40, 220)], float)      # bearing, where the shore is, height of the bank, height of the hills. What lies beyond 84 is only seen on the way in
 def ab_polar(b, r): b = np.radians(b); return np.sin(b) * r, np.cos(b) * r
 def ab_rise(b, r):
     """Height of the far land at a bearing and distance."""
@@ -69,7 +69,7 @@ AB_KNOLLS = [(-13.6, 1450, 130, 46), (-17.8, 1230, 100, 62)]                    
 def ab_soil_(t):
     p, up = where_(t); a, b, c = noise(t, p, .006, 5, .6), noise(t, p, .05, 6, .7), noise(t, p, .4, 4, .7); z = p.split()[2]; wood = mix(t, b, (.012, .03, .03), (.05, .085, .06)); field = mix(t, smooth(t, .4, .6, a), (.13, .2, .08), (.2, .25, .1)); c_ = mix(t, smooth(t, .93, .985, up) * smooth(t, .44, .56, a), wood, field) * (.7 + .6 * c); return surface(t, mix(t, smooth(t, 0., 2.6, z), (.16, .13, .11), c_), .95, b + c * .3, .5, 2., .1)
 def ab_farland(quick=False):
-    n, m = (150, 620) if quick else (300, 1500); b = np.linspace(-84, 84, m); r = np.geomspace(300, 6200, n); B, R_ = np.meshgrid(b, r); h, d = ab_rise(B, R_); x, y = ab_polar(B, R_); o = skin("Far land", np.stack([x, y, h], -1), material("Far soil", ab_soil_), {}, True); return o
+    n, m = (150, 620) if quick else (300, 1500); b = np.r_[np.linspace(-84, 84, m), np.linspace(84, 130, m * 46 // 168)[1:]]; r = np.geomspace(300, 6200, n); B, R_ = np.meshgrid(b, r); h, d = ab_rise(B, R_); x, y = ab_polar(B, R_); o = skin("Far land", np.stack([x, y, h], -1), material("Far soil", ab_soil_), {}, True); return o
 
 # ---------------------------------------------------------------- trees for the distance: few leaves, right outline
 def ab_tuft(name, col, kind, seed):
@@ -88,11 +88,13 @@ def ab_tufts(kind):
     return c
 def ab_woods(quick=False, eye=(0, 0)):
     """Cedar on the heights, bamboo in one valley, and cherries wherever people would have planted them: along the water, up the streams."""
-    r = np.random.default_rng(5); n = 90000 if quick else 260000; b = r.uniform(-62, 62, n); q = np.sqrt(r.uniform(350. ** 2, 3300. ** 2, n)); h, d = ab_rise(b, q); x, y = ab_polar(b, q); a = fbm2(x / 260, y / 260, 4, 71); v = fbm2(x / 420, y / 420, 4, 77); keep = (d > 5) & (r.random(n) < np.clip(.95 - q / 5200, .2, 1)); near = np.exp(-d / 60.); gully = np.exp(-(v / .07) ** 2)
+    for seed, much, lo, hi in ((5, 1., -62, 62), (57, .45, 62, 118)): ab_wood(quick, seed, much, lo, hi)          # the second stretch is only seen on the way in
+def ab_wood(quick, seed, much, lo, hi):
+    r = np.random.default_rng(seed); n = int((90000 if quick else 260000) * much); b = r.uniform(lo, hi, n); q = np.sqrt(r.uniform(350. ** 2, 3300. ** 2, n)); h, d = ab_rise(b, q); x, y = ab_polar(b, q); a = fbm2(x / 260, y / 260, 4, 71); v = fbm2(x / 420, y / 420, 4, 77); keep = (d > 5) & (r.random(n) < np.clip(.95 - q / 5200, .2, 1)); near = np.exp(-d / 60.); gully = np.exp(-(v / .07) ** 2)
     pink = r.random(n) < np.clip(.85 * near + .8 * gully * ss(1100, 200, d) + .5 * ss(.1, .3, a) * ss(700, 80, d) + .03, 0, 1); bam = (np.exp(-((b + 24.5) / 3.6) ** 2 - ((q - 1250) / 420) ** 2) + a * .3 > .38) & ~pink; open_ = (a > .16) & (d < 420) & ~pink & ~bam; keep &= ~open_ | (r.random(n) < .1)
     for b0, r0, wide, _ in AB_KNOLLS: x0, y0 = ab_polar(b0, r0); keep &= np.hypot(x - x0, y - y0) > wide * .34
     P = np.column_stack([x, y, h - .4])
-    for kind, m, tip, root, size in (("cedar", ~pink & ~bam, ("#3b5f52", "#2f5049", "#4a6a4e"), "#1a2f30", (.7, 1.45)), ("cherry", pink, ("#fbd7da", "#f7c2cb", "#fde6e4"), "#d998aa", (.75, 1.5)), ("bamboo", bam, ("#a9c87a", "#93b867"), "#4d6f3f", (.8, 1.3))): i = keep & m; j = np.where(i)[0]; T = np.array([C_(c) for c in tip])[r.integers(0, len(tip), len(j))] * r.uniform(.8, 1.15, (len(j), 1)); stand("Far " + kind, P[j], ab_tufts(kind), size=r.uniform(*size, len(j)), tip=T, root=np.broadcast_to(C_(root), T.shape), seed=3); said(kind, len(j))
+    for kind, m, tip, root, size in (("cedar", ~pink & ~bam, ("#3b5f52", "#2f5049", "#4a6a4e"), "#1a2f30", (.7, 1.45)), ("cherry", pink, ("#fbd7da", "#f7c2cb", "#fde6e4"), "#d998aa", (.75, 1.5)), ("bamboo", bam, ("#a9c87a", "#93b867"), "#4d6f3f", (.8, 1.3))): i = keep & m; j = np.where(i)[0]; T = np.array([C_(c) for c in tip])[r.integers(0, len(tip), len(j))] * r.uniform(.8, 1.15, (len(j), 1)); stand("Far " + kind + ("" if lo < 0 else " to the south"), P[j], ab_tufts(kind), size=r.uniform(*size, len(j)), tip=T, root=np.broadcast_to(C_(root), T.shape), seed=3); said(kind, len(j))
 
 # ---------------------------------------------------------------- the places of the journey, small on the horizon
 def ab_plain(make):

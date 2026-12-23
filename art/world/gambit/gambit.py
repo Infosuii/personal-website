@@ -112,4 +112,13 @@ for m_ in ("Blue vapour", "In the hollows", "Air | pearl", "Peach and periwinkle
     if bpy.data.materials.get(m_): fade(bpy.data.materials[m_], ((1, 1.), (432, 1.), (452, .0 if m_ != "Peach and periwinkle" else 1.)))
 if "path" in args:
     survey()
+# ---------------------------------------------------------------- the flight begins inside a heap of the sea of cloud and breaks out of its top (joins.py, clouds)
+exec(compile(open(f"{FORGE}/crew/passage/vapour.py").read(), "vapour.py", "exec"))
+def breakout():
+    import glide; n = len(glide.ways("gambit")["in"]); w = lambda F: 150.2 - (n - F) * .4
+    def look(t, p, q, g):
+        eye = node(t, "ShaderNodeNewGeometry", "Incoming", True) * -1.; ahead = eye.dot(q["sun"]).max(0.) ** 5.
+        c = vec(t, *C_("#ffcf96")) * (g["sun"] * (.86 + ahead * 1.5)) + vec(t, *C_("#847de0")) * (g["sky"] * .36) + vec(t, *C_("#5d46a0")) * .36 + vec(t, *C_("#e2a5bd")) * (g["low"] * .1); c = c * (.5 + noise(t, p - q["time"] * .8, 1 / 11., 4, .62) * 1.); return c + vec(t, *C_("#ffe0b0")) * (vp_glow(t, p, "Guide paper plane", 4.5) * .3)
+    vapour("out", (w(1), w(420)), look, drift=(1.8, .6, 0.), deep=(w(0), w(34)))
+ASK.setdefault("after", []).append(breakout)
 finish("gambit")

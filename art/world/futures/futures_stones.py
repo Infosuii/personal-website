@@ -183,4 +183,4 @@ def crest_spray(x,y,z):
             cards.append((p,length*(.19+.47*t),length*(.082+.24*t),.21*(1-t)**.7))
         paths.append(path)
     veils("Snow blown from the crags",cards,bare("Spindrift",veil_("#6675ac","#94bfd9",scale=.31,drift=8.)))
-    gusts("High wind",paths,width=.49,speed=.14,color="#9fd2ec",power=.57,alpha=.38,window=.49,seed=49,curl=.22)
+    pass      # no wind is drawn here: the air over the ice is still

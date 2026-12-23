@@ -1,6 +1,6 @@
 #!/bin/bash
 # draft.sh PLACE...: every eighth frame of the calm ways of a place, small and quick, to judge how the camera moves -> crew/PLACE/draft-in and draft-out
-cd "$(dirname "$0")"; P=~/.local/opt/blender-5.3.1-linux-x64/5.3/python/bin/python3.13; export ONE=${ONE:-/tmp/three.lock} LOCK=${LOCK:-/tmp/blender3.lock}; mkdir -p out/draft
+cd "$(dirname "$0")"; P=~/.local/opt/blender-5.3.1-linux-x64/5.3/python/bin/python3.13; export ONE=${ONE:-/tmp/claude-1000/three.lock} LOCK=${LOCK:-/tmp/claude-1000/blender3.lock}; mkdir -p out/draft
 for p in "$@"; do
   $P glide.py $p > out/draft/$p.txt; [ -n "$KEEP" ] || rm -rf crew/$p/draft-in crew/$p/draft-out
   q=$($P -c "

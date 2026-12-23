@@ -97,7 +97,8 @@ def copses():
             lambda x,y: ((x>12)|(x<-55)|(y>196))&(land.at(x,y)>1)&offroad(x,y)&
             gardenwall(x,y)&(grade(x,y)<1.6),323)
     P = xy(x,y,-.46)
-    grow("Light catchers",P[clear(P,9.5,22)],groves,["#27833a","#3a9135","#75a832","#1a7640"],
+    P = P[clear(P,9.5,22)]; P = P[np.max(np.abs(boardxy(P[:,0],P[:,1])),0)>20.]
+    grow("Light catchers",P,groves,["#27833a","#3a9135","#75a832","#1a7640"],
          "#15372d",(.57,1.24),lean=.052,shiver=.012,seed=221)
     x,y = np.array([(-57,141),(-59,99),(-31.4,123),(6,174),(13,72),(-31,34),
                     (-46,198),(25,113),(-71,154)]).T
@@ -108,7 +109,7 @@ def copses():
     x,y = scatter(3400 if quick else 7900,(-89,58,22,238),
         lambda x,y: (land.at(x,y)>-.08)&(grade(x,y)>.24)&gardenwall(x,y)&offroad(x,y),109)
     P = xy(x,y,-.22)
-    P = P[clear(P,2.85,3.8)]
+    P = P[clear(P,2.85,3.8)]; P = P[np.max(np.abs(boardxy(P[:,0],P[:,1])),0)>19.]        # none of it up through the squares of the chess court
     grow("Scrub",P,bushes,["#648d2b","#89ab27","#307930"],"#133c2a",(.65,1.86),lean=.068,seed=410)
 copses()
 

@@ -42,7 +42,7 @@ for i, (b, n) in enumerate(((left, 420), (right, 420), (spur, 60), (nose, 60), (
 x, y = scatter(1500 // FEW, (-420, 240, 1160, 1390), lambda x, y: (five.at(x, y) > 6) * (np.min([np.hypot(x - a, y - b) for a, b in FIVE], 0) > 14), 3); rooted("Far wood", five.points(x, y), np.column_stack([x * 0 + 1, x * 0]), greenfirs, (.7, 1.3), ["#1d3f38", "#234840"], turn=3., seed=60)
 
 # ---------------------------------------------------------------- falling water and mist
-exec(compile(open(f"{SHOP}/claudhino_water.py").read(), "claudhino_water.py", "exec")); face_l, face_r, face_n = Ground(left_), Ground(right_, spur_, shelf_), Ground(nose_)
+exec(compile(open(f"{SHOP}/claudhino_water.py").read(), "claudhino_water.py", "exec")); face_l, face_r, face_n = Ground(left_), Ground(right_, spur_, shelf_), Ground(nose_, right_)
 for i, (n, wall, lip, w, out, drops, throw) in enumerate((("Great fall", face_r, (208, 432, 236), 15., (-.95, -.3), 5, 6.), ("Ribbon fall", face_l, (-124, 508, 232), 6., (.9, -.4), 5, 4.), ("Bay fall", face_l, (-140, 34, 128), 5., (.95, -.3), 4, 3.), ("Spur fall", face_r, (202, 376, 150), 5., (-.95, -.2), 4, 3.), ("Nose fall", face_n, (82, -25, 84), 2.6, (-.8, -.5), 3, 2.), ("Far fall", face_l, (-104, 742, 170), 9., (.9, -.4), 5, 5.))): cascade(n, wall, lip, 1., w, out, i + 1, drops, throw)
 gp_wash("Moon on the left wall", (70, 190, 190), (-120, 250, 80), 90., 90., 300000., "#6fb6d8"); gp_wash("Tower glow on the left wall", (30, 300, 60), (-116, 330, 50), 40., 90., 16000., "#ff9a55")
 low = [((-126, 296, 14), 150, 44, .34), ((-134, 464, 20), 170, 60, .5), ((-124, 690, 26), 220, 70, .6), ((-30, 880, 20), 420, 60, .6), ((170, 384, 16), 150, 46, .45), ((250, 580, 26), 340, 70, .55), ((30, 1080, 34), 760, 80, .7), ((70, 440, 8), 300, 24, .34), ((30, 640, 14), 420, 36, .45), ((0, 1560, 90), 1500, 170, .7), ((206, 424, 14), 60, 44, .7), ((-118, 500, 14), 50, 40, .6)]
@@ -69,5 +69,14 @@ flight([v(1, (-20, -246, 11.4), 3, -1, 24, 0), v(14, (-17, -216, 8.6), -7, 1, 24
         v(102, (18, -38, 31), -14, 7, 24, -2.), v(113, (9.6, -23, 35.4), -5, 6, 24, 2.5), v(124, (3.6, -10.4, 39.2), 3, 4.8, 24.4, 2.4), v(137, (1., -1.6, 42.6), 2.2, 4.2, 24.9, .8), (150, *REST_), (240, *REST_), (330, *REST_),
         v(344, (-1., 26, 43.6), 4, 3.6, 24.6, 1.), v(358, (-8, 80, 47), 14, 5.5, 24, 3.), v(371, (-18, 146, 55), 27, 9, 23.6, 5.), v(383, (-25, 204, 67), 35, 10, 23.4, 3.), v(395, (-26, 258, 83), 32, 6, 23.4, -1.5), v(406, (-20, 306, 101), 17, 0, 23.4, -5.), v(417, (-14, 352, 119), 1, -5, 23.4, -5.), v(429, (-15, 408, 136), -8, -6, 23.6, -2.),
         v(442, (-22, 474, 150), -5, -2, 24, 1.5), v(456, (-30, 548, 166), -2, 3, 24, 1.), v(468, (-36, 616, 186), -2, 8, 24, 0), v(480, (-40, 684, 210), -2, 12, 24, 0)], every=3, marks=[("arrive", 1), ("rest", 150), ("leave", 330)])
-# clear air at both ends: the fire opens on the first picture (joins.py, burn), and real cloud closes over the last one (clouds)
+# ---------------------------------------------------------------- a bank of cloud hangs over the gorge, too high to be seen from the lookout; the flight ends in it (joins.py, clouds)
+exec(compile(open(f"{FORGE}/crew/passage/vapour.py").read(), "vapour.py", "exec"))
+def overhead():
+    import glide; n = len(glide.ways("claudhino")["out"]); w = lambda F: 330.2 + (F - 1) * .4
+    def look(t, p, q, g):
+        c = vec(t, *C_("#b2d4ff")) * (g["sun"] * 1.5) + vec(t, *C_("#2f63a8")) * (g["sky"] * .8) + vec(t, *C_("#2f8c9c")) * (g["low"] * .5) + vec(t, *C_("#ff8436")) * (g["lamp"] * .9) + vec(t, *C_("#173058")) * .55
+        c = mix(t, smooth(t, 202., 238., p.split()[2]) * .8, c, C_("#8a70cc")); c = c * mix(t, smooth(t, .28, .74, noise(t, p - q["time"] * .8, 1 / 15., 4, .58)), (.56, .5, .82), (1.3, 1.24, 1.22)); return c + vec(t, *C_("#ff8f86")) * (vp_glow(t, p, "Guide paper plane", 6.) * .36)
+    vapour("up", (w(380), w(n) + 1), look, drift=(1.4, .8, -.3), deep=(w(684), w(n) + 1))
+ASK.setdefault("after", []).append(overhead)
+# the fire opens on the first picture (joins.py, burn)
 finish(REGION)

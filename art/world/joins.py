@@ -96,8 +96,8 @@ def opening(i, h, w, R):
 def tunnel(a, b, t, j, J, R):
     h, w = a.shape[:2]; na, nb = J["a"], J["b"]; n = len(R["A"]); i = n - na + min(j, na - 1); k = max(0, j - nb); out_ = j >= na; light = 1 + 1.15 * float(1 - soft(na - 34, na + 48, np.float32(j)))
     if out_: return np.minimum(b, 1) ** (1 / (1 + .32 * (light - 1))) * (1 + .1 * (light - 1))
-    # the other place as it lies behind the mouth: both cameras agree at the moment we come out
-    X, Y = np.meshgrid((np.arange(w) + .5) / w * 2 - 1, 1 - (np.arange(h) + .5) / h * 2); f = 18 / R["A"][i, 6]; d = np.stack([X * f, Y * f * h / w, -np.ones_like(X)], -1) @ (R["MA"][i].T @ R["MA"][-1] @ R["MB"][R["there"]].T @ R["MB"][k]); g = 18 / R["B"][k, 6]; z = np.maximum(-d[..., 2], .05); x, y = d[..., 0] / z / g, d[..., 1] / z / g * w / h; far = taken(b, (x + 1) / 2 * w - .5, (1 - y) / 2 * h - .5); far = np.minimum(far, 1) ** (1 / (1 + .32 * (light - 1))) * (1 + .1 * (light - 1))
+    # the other place as it lies behind the mouth: both cameras, and both lenses, agree at the moment we come out
+    X, Y = np.meshgrid((np.arange(w) + .5) / w * 2 - 1, 1 - (np.arange(h) + .5) / h * 2); f = 18 / R["A"][i, 6] * R["A"][-1, 6] / R["B"][R["there"], 6]; d = np.stack([X * f, Y * f * h / w, -np.ones_like(X)], -1) @ (R["MA"][i].T @ R["MA"][-1] @ R["MB"][R["there"]].T @ R["MB"][k]); g = 18 / R["B"][k, 6]; z = np.maximum(-d[..., 2], .05); x, y = d[..., 0] / z / g, d[..., 1] / z / g * w / h; far = taken(b, (x + 1) / 2 * w - .5, (1 - y) / 2 * h - .5); far = np.minimum(far, 1) ** (1 / (1 + .32 * (light - 1))) * (1 + .1 * (light - 1))
     m = opening(i + 1, h, w, R)[..., None]; near = blur(far * m, max(3, w // 60)); return a * (1 - m) + far * m + near * .3 * (1 - m)          # snow light creeps round the edge of the rock
 
 # ---------------------------------------------------------------- Futures to More: up into the sky and down on its other side. Both cameras turn alike, so the aurora on the one side runs over into morning cloud on the other
@@ -134,7 +134,7 @@ def dive(a, b, t, j, J, R):
         u, v = (R["x"][y0:y1, x0:x1] - X) / rad, (R["y"][y0:y1, x0:x1] - cy) / (rad * 1.12); rr = u * u + v * v; k = (1 - soft(.8, 1., rr)) * fade_; m = 5.5; col_ = taken(b, (X - u * rad * m) * h, (cy - v * rad * m) * h); rim = soft(.35, 1., rr); col_ = col_ * (1.12 - .75 * rim)[..., None] + np.exp(-((u + .3) ** 2 + (v + .42) ** 2) / .045)[..., None] * .5; B[y0:y1, x0:x1] = mix(B[y0:y1, x0:x1], col_, k[..., None])
     return B if coming >= 1 else shore(B, flat("dive", i, w), -.2 + 1.4 * coming ** .85, j, R, -.12)
 
-# ---------------------------------------------------------------- Claudhino to GAMBIT: up through real cloud (crew/passage/clouds.py), out of the night below it and into the morning above
+# ---------------------------------------------------------------- Claudhino to GAMBIT: up into a bank of real cloud over the gorge (crew/passage/cloudbake.py, vapour.py), and out of the sea of cloud into the morning
 def passage(name, i, w):
     """One frame of a film from crew/passage; while there are only drafts, the nearest one."""
     for d in (f"{HERE}/crew/passage/{name}-all", f"{HERE}/crew/passage/{name}"):
@@ -148,13 +148,15 @@ def layer(name, i, w, edge=1.):
     a = np.clip(passage(name, i, w), 0, 1)
     if not edge: return a
     k = blur(a[..., 3], max(2, round(w / 640))); return np.concatenate([a[..., :3] * (k / np.maximum(a[..., 3], .02)).clip(0, 1.6)[..., None], k[..., None]], -1)
-def clouds_ready(h, w, J): x, y = field(h, w); return dict(y=y, soft_=cloud(h, w, 1.6, 3, .5, 21), w=w)
+def clouds_ready(h, w, J):
+    c = cloud(h, w, 1.6, 4, .55, 21); x, y = field(h, w); d = np.hypot(x - .425 * w / h, y - .415) / (.072 * w / h); m = (1 - soft(.62, 1.2, d)).astype("f4"); return dict(soft_=(c - c.min()) / (c.max() - c.min()), spot=m[..., None], round_=np.maximum(blur((1 - m)[..., None], w // 14), 1e-3))
+def mist(im, much, R):
+    """The paper plane goes into the cloud and out of it again: where it flies, the picture gives way to what surrounds it."""
+    if much <= 0: return im
+    m = R["spot"] * much; return im * (1 - m) + blur(im * (1 - R["spot"]), im.shape[1] // 14) / R["round_"] * m
 def clouds(a, b, t, j, J, R):
-    turn, w = J["turn"], R["w"]; k = float(soft(turn - 16, turn + 12, j)); out = mix(a, b, k)                       # behind the thickest of it, one place gives way to the other
-    sky = mix(mix(hexed("#33508c"), hexed("#8d82bd"), float(soft(turn - 34, turn + 2, j))), hexed("#f1d3c2"), float(soft(turn - 4, turn + 22, j)))
-    low = layer("clouds-up", min(j, J["a"] - 1) + 1, w) * float(soft(0, 62, j)) if k < 1 else 0; top = layer("clouds-out", max(j - J["b"], 0) + 1, w) * float(1 - soft(J["long"] - 46, J["long"] - 3, j)) if k > 0 else 0; c = mix(low, top, k) if 0 < k < 1 else low if k == 0 else top
-    full = float(soft(turn - 40, turn - 12, j) * (1 - soft(turn + 6, turn + 30, j))); full = np.clip(full * 1.5 - (R["soft_"] - .3) * (1 - full) * 1.2, 0, 1)[..., None] * min(1, full * 6)
-    out = out * (1 - full) + sky * full * (.94 + .1 * R["soft_"][..., None]); return out * (1 - c[..., 3:]) + c[..., :3]
+    """Both cameras are inside real cloud here (crew/passage/vapour.py), so one only has to give way to the other, a drift at a time. The plane turns meanwhile, unseen."""
+    u = float(j) / (J["long"] - 1); k = soft(0, 1, (u * 1.7 - R["soft_"]) / .7)[..., None]; a = mist(a, float(soft(2, 17, np.float32(j))), R) if j < J["long"] - 1 else a; b = mist(b, 1 - float(soft(22, 40, np.float32(j))), R); return a * (1 - k) + b * k          # nothing of the second at the start, all of it at the end
 
 # ---------------------------------------------------------------- GAMBIT to Jane: both cameras fly the same line, one over the wooden city on the table and one over the real one. The real moon rises in the paper one, and its light runs down the canal and over the roofs
 def model_ready(h, w, J):

@@ -121,6 +121,8 @@ def finish(region):
     said(region, len(S.objects), "objects", f"{n_:,} instances, {tris / 1e6:.0f} M faces drawn")
     if "--cpu" in args: S.cycles.device = "CPU"; S.cycles.denoising_use_gpu = False; S.render.threads_mode = "FIXED"; S.render.threads = opt("--threads", 12)
     W_ = calm_way_(region)
+    for f_ in ASK.get("after", []): f_()      # what goes by the calm way's own clock, such as a cloud to fly through (crew/passage/vapour.py)
+    if "volume" in ASK: S.cycles.volume_biased = True; S.cycles.volume_step_rate = ASK["volume"]; S.cycles.volume_max_steps = 420
     if "flow" in args: flow_(W_)
     if "probe" in args: probe_(region, W_)
     if "path" in args: check_flight()
@@ -161,10 +163,11 @@ def finish(region):
         for o in bpy.data.objects: o.cycles.use_motion_blur = o.type == "CAMERA" or bool(o.get("guide")); o.cycles.use_deform_motion = o.cycles.use_deform_motion and not o.get("guide")            # only the camera's own movement blurs: for every leaf as well, the card would spend most of its time sorting them
         jobs = [(zero, folder, int(v)) for v in opt("--pick", "").split(",")] if "--pick" in args else [(zero, folder, F) for F in range(a, b + 1, gap)]      # --pick 61,240: only these; --picks "in:1,61;out:1,61": these of the calm ways, each in a folder of its own
         if "--picks" in args: jobs = [(W_["zero"][w_], f"{folder}-{w_}", int(v)) for w_, l_ in (q.split(":") for q in opt("--picks", "").split(";")) for v in l_.split(",")]; [os.makedirs(j[1], exist_ok=True) for j in jobs]
+        full = S.cycles.samples      # inside a cloud everything is soft: "thin" says from when to when, and what share of the samples will do
         for zero, folder, F in jobs:
             path = f"{folder}/{F:04d}.png"
             if os.path.exists(path): continue
-            i = F if own else zero + (F - 1) * 24 / rate; moment_(i); S.render.filepath = f"{folder}/part-{F:04d}.png"; door = open(os.environ["GPU_LOCK"]) if "GPU_LOCK" in os.environ else None
+            i = F if own else zero + (F - 1) * 24 / rate; moment_(i); S.cycles.samples = max(6, round(full * min([k for a_, b_, k in ASK.get("thin", []) if a_ <= i <= b_] + [1.]))); S.render.filepath = f"{folder}/part-{F:04d}.png"; door = open(os.environ["GPU_LOCK"]) if "GPU_LOCK" in os.environ else None
             if door: fcntl.flock(door, fcntl.LOCK_EX)
             k = time.time(); bpy.ops.render.render(write_still=True); os.replace(S.render.filepath, path); said("film", F, f"{time.time() - k:.1f}s"); door and door.close()
     if "matte" in args:                                                        # matte A B --way out [--step 2 --w 2560 --out matte]: where the pane called "window" can be seen in a film frame, white on black, with everything that passes in front of it (joins.py, tunnel)

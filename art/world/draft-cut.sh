@@ -11,6 +11,11 @@ if [ $a = in ] || [ $a = out ]; then
   four crew/$b/draft-$a B "$(length $b $a)"; ffmpeg -y -v error -framerate 60 -i "$T/B/%04d.png" -vf "scale=${OW:-1280}:-2:flags=lanczos,format=yuv420p" "${code[@]}" "out/web/$b-$a.draft.mp4"; rm -rf "$T"; ls -la "out/web/$b-$a.draft.mp4" | cut -c20-; exit; fi
 read -r LONG A_ B_ NA NB < <($P -c "import json; j = json.load(open('out/joins.json'))['$a-$b']; print(j['long'], j['a'], j['b'], j['out'], j['in'])")
 if [ $a = intro ]; then four crew/intro/draft-leave A $NA; else four crew/$a/draft-out A $NA; fi; four crew/$b/draft-in B $NB
+# a stretch that was drawn more densely (crew/PLACE/dense-in or dense-out, every second frame: dense.sh) takes the place of the guesses
+thick() { local d=$1 to=$2 T2 f k i=0 fs; [ -d "$d" ] || return 0; T2="$T/thick"; mkdir "$T2" "$T2-2"; fs=($(ls "$d" | grep -E '^[0-9]+\.png$' | sort)); for f in "${fs[@]}"; do i=$((i + 1)); ln "$d/$f" "$T2/$(printf %08d $i).png"; done
+  for try in 1 2 3 4 5; do (cd "$R" && ./rife-ncnn-vulkan -i "$W/$T2" -o "$W/$T2-2" -m rife-v2.3 -j 3:2:4 > /dev/null 2>&1) || true; [ "$(ls "$T2-2" | wc -l)" -ge $((i * 2 - 1)) ] && break; sleep 3; done
+  k=$((10#${fs[0]%.png})); for ((j = 1; j < i * 2; j++)); do mv -f "$T2-2/$(printf %08d $j).png" "$to/$(printf %04d $((k + j - 1))).png"; done; rm -rf "$T2" "$T2-2"; echo "$d: $i frames drawn"; }
+[ $a = intro ] || thick "crew/$a/dense-out" "$T/A"; thick "crew/$b/dense-in" "$T/B"
 W_=$(identify -format %w "$T/B/0001.png"); $P joins.py $a $b "$T/A" $NA "$T/B" "$T/J" --w $W_ --jobs ${JOBS:-6} --draft
 mkdir "$T/film"; n=0; put() { n=$((n + 1)); ln "$1" "$T/film/$(printf %05d $n).png"; }
 for ((k = 1; k <= NA - A_; k++)); do put "$T/A/$(printf %04d $k).png"; done; for ((k = 1; k <= LONG; k++)); do put "$T/J/$(printf %04d $k).png"; done; for ((k = LONG - B_ + 1; k <= NB; k++)); do put "$T/B/$(printf %04d $k).png"; done; for ((k = 0; k < 60; k++)); do put "$T/B/$(printf %04d $NB).png"; done

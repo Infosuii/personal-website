@@ -18,12 +18,17 @@ films: the way in, 7.5 seconds at rest, and the way out.
   turns that into one position per frame and prints the speed and the turning of every flight. The
   pace to match is Home to DOOMSDAY, at about 13 metres a second and 20 degrees a second.
 - `part_guide.py` builds what the camera follows. It is different on each flight: embers, a paper
-  plane, a maple leaf, a river lantern, a red umbrella, the wind and a paper crane.
+  plane, a maple leaf, a river lantern, a red umbrella and a paper crane.
 - `joins.py` paints how one place becomes the next, and no two flights do it the same way: an ember
   burns through the picture, the camera climbs out of the clouds, a carved model turns into the real
   city, and so on. What it flies through on the way is filmed separately in `passage/`.
+- `passage/cloudbake.py` works out two banks of cloud once, shape and light, and `passage/vapour.py`
+  puts them into Claudhino's and GAMBIT's scenes, so the camera flies through real cloud.
 - `draft.sh` draws every eighth frame of a flight, and `draft-cut.sh` makes a moving draft of it
-  with its transition. `draft-page.sh` puts the drafts on the page.
+  with its transition. `dense.sh` adds every second frame of a stretch where something small moves
+  fast. `draft-page.sh` puts the drafts on the page.
+- `weak.py` finds the stretches of a finished film where something passes so close that a guessed
+  in-between frame would smear it, and `weak.sh` orders those frames to be drawn as well.
 - `try.sh` and `audit.sh` draw quick pictures along a flight and print how fast the camera turns
   and what it passes closest to. `pick.sh` draws single frames of the film at full size while
   the film itself is running, and `strip.sh` lays out the finished ones.
