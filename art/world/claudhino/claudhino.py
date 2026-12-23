@@ -71,5 +71,8 @@ flight([v(1, (-20, -246, 11.4), 3, -1, 24, 0), v(14, (-17, -216, 8.6), -7, 1, 24
         v(442, (-22, 474, 150), -5, -2, 24, 1.5), v(456, (-30, 548, 166), -2, 3, 24, 1.), v(468, (-36, 616, 186), -2, 8, 24, 0), v(480, (-40, 684, 210), -2, 12, 24, 0)], every=3, marks=[("arrive", 1), ("rest", 150), ("leave", 330)])
 # out of DOOMSDAY's smoke, and at the end up through the cloud into GAMBIT's gold
 veil([(1, "#54393c", .05), (9, "#41343f", .02), (20, "#22394a", .0045), (36, None, None), (444, None, None), (456, "#e2b27c", .0013), (466, "#f0ca88", .011), (474, "#f3d891", .09), (480, "#f3d891", .5)])
+# mist, spray and falling water carry no air of their own, so they go before the gold comes up
+for m_ in bpy.data.materials:
+    if m_.name == "Falling water" or m_.name.startswith(("Veil", "Air | ")): fade(m_, [(1, 1.), (443, 1.), (456, 0.)])
 fade(bpy.data.materials["Veil"], ((1, 0.), (12, 0.), (36, 1.), (446, 1.), (468, .2)))
 finish(REGION)
