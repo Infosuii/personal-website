@@ -10,8 +10,8 @@
       "value": "41st in the world",
       "label": "and 5th in the UK, at its peak in Cambridge Battlecode"
     },
-    "summary": "DOOMSDAY drafts champions and coordinates battles without human input. Its bots peaked at 5th in the UK and 41st worldwide in Cambridge Battlecode.",
-    "note": "Each C++20 bot gets 100,000 WebAssembly fuel units per standard turn. SIMD and 16-bit neural inference speed up camp selection, leaving time to simulate fights. The final build won 72.8% of 1,920 local games on 240 maps.",
+    "summary": "DOOMSDAY drafts its champions, runs their economy and picks their fights without human input. It peaked at 5th in the UK and 41st worldwide in Cambridge Battlecode.",
+    "note": "Every champion runs its own copy of the bot, written in C++20, on 100,000 units of WebAssembly fuel a turn. SIMD and 16-bit neural inference rank the monster camps quickly enough to leave time for simulating a fight first. The final build won 72.8% of 1,920 local games on 240 maps.",
     "technical": {
       "intro": "Every champion runs its own copy of the bot and gets 100,000 units of WebAssembly fuel a turn. Everything below has to fit inside that.",
       "flow": [
@@ -97,8 +97,8 @@
       "value": "5 of 5 builds passed",
       "label": "in lean mode, against 1 of 5 without it"
     },
-    "summary": "Claudhino coordinates Claude Code, Codex and Devin across machines to build an app from a hackathon brief. It draws on two linked repos: Hack Design, a library every interface is built from, and Hack Ideas, the bank of ideas it starts from.",
-    "note": "Agents work in parallel in isolated Git worktrees and resume from checkpoints. In five paired Next.js trials, all five production builds passed in lean mode, versus one without it. Versions after v5 are closed source.",
+    "summary": "Claudhino coordinates Claude Code, Codex and Devin across a team’s machines to turn a hackathon brief into a working app. An AI judge then scores the live demo and queues the fixes.",
+    "note": "Agents work in parallel, each in its own Git worktree, and pick up from checkpoints. In five paired trials, the Next.js production build passed every time in lean mode and once without it. Versions after v5 are closed source.",
     "technical": {
       "intro": "Claudhino is a harness with two repos plugged into it. Hack Design gives the agents an interface library and Hack Ideas gives them somewhere to start. A task board on its own Git branch keeps everyone in step.",
       "flow": [
@@ -189,7 +189,7 @@
       "label": "at Mistral’s London hackathon"
     },
     "summary": "Negotiate by voice with five AI leaders in a grand strategy game spanning 40 provinces. They remember your promises and compare notes in private.",
-    "note": "Pause for more than 2.5 seconds and rivals doubt your resolve. The replay engine lets you delay a call and rerun the same crisis to see what changes. GAMBIT won Best Use of the Voxtral API at Mistral’s London hackathon.",
+    "note": "Pause for more than 2.5 seconds and a leader starts to doubt your resolve. The replay engine lets you delay a call and rerun the same crisis to see what changes. Four of us built it in a day and won Best Use of the Voxtral API at Mistral’s London hackathon.",
     "technical": {
       "intro": "Underneath is a simulation of five nations with trade routes, elections and wars. The phone is how you change it.",
       "flow": [
@@ -283,8 +283,8 @@
       "value": "18 of 18 planted faults caught",
       "label": "by the checker that can refuse to show a forecast"
     },
-    "summary": "Jane Avenue turns UK corporation tax proposals written in plain English into five-year forecasts of tax revenue and business investment.",
-    "note": "Gemini finds the sources. A NumPy model estimates how firms respond and runs 2,000 Monte Carlo simulations. A separate verifier checks the maths and citations. It caught all 18 faults planted in tests.",
+    "summary": "Jane Avenue turns a corporation tax proposal written in plain English into a five-year forecast of UK tax revenue and business investment.",
+    "note": "Gemini finds the sources but never does the sums. A NumPy model estimates how firms respond and runs 2,000 Monte Carlo simulations, then a separate verifier checks the maths and citations. It caught all 18 faults planted in tests.",
     "technical": {
       "intro": "Ask a chatbot what a tax rise would bring in and you’ll get a confident number with nothing behind it. Here the language model reads and writes, and never does the sums.",
       "flow": [
@@ -365,8 +365,8 @@
       "value": "Within 30 metres, no GPS",
       "label": "using a street sign and a building number"
     },
-    "summary": "Cysense turns street footage into spoken warnings and cycling detours. A blocked lane spotted by one rider can change the route for the next.",
-    "note": "NVIDIA Cosmos verifies video reports before the router weighs direction and arrival time. In New York, a street sign and a building number placed roadworks within roughly 30 metres without GPS.",
+    "summary": "Cysense turns street footage into spoken warnings and detours for cyclists. When one rider’s camera spots a blocked lane, the next rider can be sent another way.",
+    "note": "NVIDIA Cosmos watches every clip again before a report counts, and the router weighs your direction and arrival time. In New York, a street sign and a building number placed roadworks to within about 30 metres without GPS.",
     "technical": {
       "intro": "Street footage already shows blocked lanes. Cysense checks what the camera saw, works out where it was and tells the next rider in time.",
       "flow": [
@@ -458,8 +458,8 @@
     "title": "Chess960",
     "category": "Game AI",
     "url": "https://github.com/Infosuii/Chess960-Finals-2026",
-    "summary": "A chess engine that plays all 960 starting positions without an opening book. It has one second to choose each move.",
-    "note": "The Python engine combines iterative deepening with alpha-beta pruning and caches positions across searches. Against Stockfish at 0.1 seconds per move, it converted all 220 winning endgames into checkmate, up from 215.",
+    "summary": "A chess engine that plays all 960 starting positions of Chess960, where the back rank is shuffled, without an opening book. It has one second to choose each move.",
+    "note": "Written in Python, it searches deeper and deeper with alpha-beta pruning and remembers the positions it has already judged. Against Stockfish at 0.1 seconds a move, it converted all 220 winning endgames into checkmate, up from 215.",
     "status": "Fork",
     "slides": [
       {
@@ -484,7 +484,7 @@
     "category": "Investment research",
     "url": "https://github.com/Infosuii/Mandate",
     "summary": "Mandate turns a UK charity’s investment policy into a simulated $100,000 portfolio. Three AI analysts debate each stock using filings and market data.",
-    "note": "Code checks quotes against the filings and vetoes excluded stocks regardless of the vote. A minimum-volatility optimiser allocates whole shares under position caps and a minimum bond allocation, then backtests the portfolio.",
+    "note": "Every quote is checked against the filings, and a stock the policy rules out is vetoed in code, whatever the analysts vote. A minimum-volatility optimiser then allocates whole shares under position caps and a minimum bond allocation, and backtests the result.",
     "status": "Fork",
     "slides": [
       {
@@ -507,8 +507,8 @@
     "title": "Self Driving Car",
     "category": "Robotics",
     "url": "https://github.com/Infosuii/freenove-4wd-full-self-driving",
-    "summary": "A local vision-language model translates written instructions into steering commands for a Raspberry Pi car. It requests a fresh camera frame after each move.",
-    "note": "The Pi limits motor commands to 750 ms and stops independently if the laptop disconnects or an ultrasonic reading falls below 30 cm. All 82 software tests passed on the Pi with simulated hardware and model responses.",
+    "summary": "Tell a Raspberry Pi car what to do in plain English. A vision-language model on your own laptop turns that into steering, and looks through the camera again after every move.",
+    "note": "The Pi has the last word. No move lasts longer than 0.75 seconds, and the car stops by itself if the laptop disconnects or something comes within 30 cm. All 82 software tests passed on the Pi with simulated hardware and model responses.",
     "status": "Fork",
     "slides": [
       {
@@ -527,8 +527,8 @@
     "title": "Frontline",
     "category": "Civic AI",
     "url": "https://github.com/Infosuii/oxford-finhack-26",
-    "summary": "An AI caseworker that checks council tax discounts and drafts requests for more time to pay.",
-    "note": "Gemini links each claim to the resident’s own words. A rules engine checks eligibility and sets the amounts. The Oxford FinHack prototype blocks submission to the simulated council if the draft changes after approval.",
+    "summary": "An AI caseworker for people behind on their council tax. It checks which discounts they can get and drafts a request for more time to pay.",
+    "note": "Gemini links each claim to the resident’s own words, while a rules engine checks eligibility and sets the amounts. If a draft changes after the resident approves it, it can’t be submitted. Built at Oxford FinHack with a simulated council.",
     "status": "Fork",
     "demo": "https://oxford-finhack-26.vercel.app/",
     "slides": [
@@ -552,8 +552,8 @@
     "title": "Iris",
     "category": "Retail AI",
     "url": "https://github.com/Infosuii/RetailHack26",
-    "summary": "Iris checks a shelf photo against a salon’s calendar to find the first booking at risk of a shortage.",
-    "note": "The FastAPI service forecasts seven days of use and ranks offers by cost and delivery date. When the owner rejected the first supplier in the demo, Iris found a £37.95 alternative. One simulated order covered 22 bookings.",
+    "summary": "Iris checks a photo of a salon’s shelves against its bookings and names the first appointment that will run short.",
+    "note": "It forecasts seven days of use, then ranks offers by cost and delivery date. When the owner rejected the first supplier in the demo, Iris came back with a £37.95 alternative. One simulated order covered all 22 bookings at risk.",
     "status": "Fork",
     "demo": "https://raw.githubusercontent.com/Infosuii/RetailHack26/main/demo/iris-demo.gif",
     "slides": [
@@ -578,7 +578,7 @@
     "category": "NFL analytics",
     "url": "https://github.com/Infosuii/Rush-Threat-Explorer",
     "summary": "Replay an NFL pass rush frame by frame. As defenders come within five yards of the quarterback, the tracker flags whoever is closing fastest.",
-    "note": "The field view stays in sync with distance and speed charts. Across 8,532 plays, nearest-rusher distance predicted pressure better than a measure limited to defenders outside the quarterback’s forward arc (0.696 vs 0.651 ROC AUC).",
+    "note": "The field, distance and speed charts all move together. Across 8,532 plays, the distance to the nearest rusher matched recorded pressure better than counting only defenders outside the quarterback’s forward arc (0.696 against 0.651 ROC AUC).",
     "slides": [
       {
         "src": "/work/rush-0.webp",
@@ -601,7 +601,7 @@
     "category": "Study tools",
     "url": "https://github.com/Infosuii/ucl-moodle-mcp",
     "summary": "Ask Claude Code or Codex for week six’s lecture slides. This unofficial MCP server finds them on UCL Moodle, even inside assignment attachments.",
-    "note": "A browser extension resumes interrupted course scans. A local SQLite index tracks file revisions and download history so you can sync an entire module without fetching unchanged files again.",
+    "note": "It works through your own signed-in browser, so your Moodle login never leaves it. Interrupted scans pick up where they stopped, and a local index of file versions lets you sync a whole module without downloading anything twice.",
     "status": "Fork"
   },
   {
@@ -611,6 +611,6 @@
     "category": "Desktop app",
     "url": "https://github.com/Infosuii/TinyFish--UCL-project",
     "summary": "Set a target price for a laptop or phone. Tech Price Watch emails you when it finds one in stock at that price or less.",
-    "note": "TinyFish browser agents search Amazon, Currys and John Lewis in parallel. The app rejects accessories and mismatched models, checks the price on each product page and compares it with that listing’s recorded low in SQLite."
+    "note": "TinyFish browser agents search Amazon, Currys and John Lewis in parallel. The app throws out accessories and wrong models, checks the price on each product page and compares it with the lowest it has recorded for that listing."
   }
 ]

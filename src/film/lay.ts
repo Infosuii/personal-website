@@ -1,4 +1,12 @@
+import { seen } from "./seen";
+
 export type Quad = [x: number, y: number][];
+
+/** Where something in the picture is on the page right now, in pixels. `near` says how close each corner is, from 0 to 1. */
+export function corners({ at, near }: { at: Quad; near?: number[] }) {
+  const { fit: { x, y, z, w }, lean } = seen;
+  return at.map(([u, v], j) => { const n = near?.[j] ?? 0; return [(u + lean.x * n - z) / x * innerWidth, (1 - (1 - v + lean.y * n - w) / y) * innerHeight]; }) as Quad;
+}
 
 /** The CSS transform that lays a flat box of w by h over four points: top left, top right, bottom right, bottom left. */
 export function lay(w: number, h: number, [p, q, r, s]: Quad) {

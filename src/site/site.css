@@ -131,6 +131,7 @@ html:has(.site), body:has(.site) { overflow: hidden; height: 100%; overscroll-be
 .site .kind .plain { display: inline-flex; align-items: center; gap: .45em; min-height: 2.4rem; font-weight: 550; }
 .site .other h2[data-long="true"] { font-size: clamp(2.9rem, 5vw, 6.4rem); }
 .site .note { max-width: 31em; margin-top: 1em; font-size: .95em; text-wrap: pretty; }
+.site .page:not(.other) .note { max-width: 26em; }
 .site .email { display: flex; align-items: center; flex-wrap: wrap; gap: .3rem 1.1rem; margin-top: 1.5em; }
 .site .email a { font: 500 clamp(1.6rem, 2.2vw, 2.9rem)/1.2 var(--font-heading); letter-spacing: -.01em; }
 .site .email button { display: inline-flex; align-items: center; gap: .4em; min-height: 2.5rem; padding: 0 .9rem; border: 1px solid rgb(var(--words) / .38); border-radius: 99px; font-size: .92rem; transition: background .3s, color .3s; }

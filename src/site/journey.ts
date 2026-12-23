@@ -82,9 +82,12 @@ export class Journey implements Driver {
     this.wake();
   }
 
+  /** The write-up opens in front of the scene, which stays as it is. */
+  open = false;
   /** Opens the write-up: the scene soaks away into a drawing on paper, spreading from the button. */
   read(open: boolean, x = .3, y = .4) {
     if (open === this.state.read || this.goal !== this.page) return;
+    if (this.open) { this.set({ read: open }); this.wake(); return; }
     this.world.effects.hold(x, y);
     this.set({ read: open, revealing: !this.still });
     this.wake();
@@ -178,7 +181,7 @@ export class Journey implements Driver {
       else if (away < .3) this.stage[i] = Math.min(1, this.stage[i] + dt / this.world.perform(i));
     }
     const rest = Math.round(this.page), { ink, read, moving } = this.state;
-    this.world.render({ dt, page: this.page, goal: this.goal, stage: this.stage, pointer: this.pointer, still: this.still, veil: .68, ink, read, focus: this.strip });
+    this.world.render({ dt, page: this.page, goal: this.goal, stage: this.stage, pointer: this.pointer, still: this.still, veil: .68, ink, read: read && !this.open, focus: this.strip });
     if (moving) this.set({ dusk: this.world.dusk?.(this.page), sky: this.world.sky?.() });
     if (this.state.revealing && this.world.uncovered) this.set({ revealing: false });
     this.onCues(this.world.labels(rest).map(({ lane }, label) => {

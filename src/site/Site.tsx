@@ -16,6 +16,8 @@ import { address, grove, others, spot, stops, strips, type Spot } from "./stops"
 
 /** Only the filmed version has things in its picture to press. */
 const Signs = import.meta.env.MODE === "film" ? lazy(() => import("../film/Signs")) : undefined;
+/** A project up close, in the filmed version. ?view=paper shows the older view on paper, to compare. */
+const Exhibit = import.meta.env.MODE === "film" && new URLSearchParams(location.search).get("view") !== "paper" ? lazy(() => import("../film/Exhibit")) : undefined;
 
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const plainClick = (e: MouseEvent) => !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
@@ -60,15 +62,15 @@ function useSoaked(shown: boolean) {
   return on && shown;
 }
 
-/** A main project: a title, a sentence and one result. */
+/** A main project: a title, what it is, and how it did. */
 function Lead({ project, shown, open, look }: { project: Project; shown: boolean; open: () => void; look: (e: MouseEvent) => void }) {
   const soaked = useSoaked(shown);
   return (
     <section className="page" data-scroll data-shown={soaked} inert={!shown} aria-labelledby={`${project.id}-title`}>
       <div className="story">
         <h2 id={`${project.id}-title`} tabIndex={-1}>{project.title}</h2>
-        <p className="line">{project.line ?? project.summary}</p>
-        {project.result && <p className="result"><strong>{project.result.value}</strong> <span>{project.result.label}</span></p>}
+        {film ? <><p className="line">{project.summary}</p>{project.note && <p className="note">{project.note}</p>}</> : <><p className="line">{project.line ?? project.summary}</p>
+          {project.result && <p className="result"><strong>{project.result.value}</strong> <span>{project.result.label}</span></p>}</>}
         <div className="acts">
           {project.technical && <button type="button" className="primary" onClick={look}><ScanSearch size={18} strokeWidth={1.7} aria-hidden="true"/> Look closer</button>}
           <Links project={project} open={open}/>
@@ -103,10 +105,12 @@ export function Site() {
   const [failed, setFailed] = useState(false);
   const [paused, setPaused] = useState(false);
   const [reduce, setReduce] = useState(calm);
-  const [gallery, setGallery] = useState<Project | null>(null), slide = useRef(0);
+  const [gallery, setGallery] = useState<Project | null>(null), slide = useRef(0), picked = useRef<number>(undefined);
   const [index, setIndex] = useState(false);
   const [labels, setLabels] = useState<{ text: string; note?: string; strong?: boolean }[][]>([]);
   const [opened, setOpened] = useState(false);
+  /** The project view lies over the scene, which can hold still meanwhile. */
+  const [laid, setLaid] = useState(false);
   const { stop, moving, ink, read, ready } = state, here = stops[stop], last = stops.length - 1, settled = ready && !state.revealing, shown = settled && !moving && !read;
   const chosen = stop === grove ? pick : null;
 
@@ -160,6 +164,7 @@ export function Site() {
           el.style.setProperty("--aside", `${aside.toFixed(1)}px`);
         }
       });
+      j.open = !!Exhibit;
       world.resize(innerWidth, innerHeight, devicePixelRatio);
       // Without a graphics card every frame is a wait, so show the scenes as pictures.
       if (world.software) setReduce(true);
@@ -185,7 +190,7 @@ export function Site() {
   }, []);
 
   useEffect(() => { driver.current?.setStill(reduce || paused); }, [reduce, paused]);
-  useEffect(() => { driver.current?.setBusy(!!gallery || index); }, [gallery, index]);
+  useEffect(() => { driver.current?.setBusy(!!gallery || index || laid); }, [gallery, index, laid]);
   useEffect(() => { driver.current?.focus(chosen ? others.indexOf(chosen) + 1 : -1); }, [chosen, ready]);
   useEffect(() => { document.documentElement.dataset.look = ink ? "ink" : "colour"; memory.set("look", ink ? "ink" : "colour"); }, [ink]);
   useEffect(() => {
@@ -208,6 +213,8 @@ export function Site() {
   const travel = (e: MouseEvent, to: Partial<Spot>) => { if (plainClick(e)) { e.preventDefault(); visit(to); } };
   const look = (e: MouseEvent) => { from.current = centre(e); visit({ read: true }); };
   const close = useCallback(() => visit({}), [visit]);
+  /** The picture someone pressed in the scene, once. */
+  const pressed = useCallback(() => { const n = picked.current; picked.current = undefined; return n; }, []);
 
   useEffect(() => {
     if (gallery || index) return;
@@ -231,16 +238,16 @@ export function Site() {
     return () => removeEventListener("keydown", key);
   }, [gallery, index, read, ready, chosen, visit, last]);
 
-  const lit = ready && !ink && !read, light = lit && (state.dusk ?? here.light), sky = lit ? state.sky : undefined;
+  const lit = ready && !ink && (!read || !!Exhibit), light = lit && (state.dusk ?? here.light), sky = lit ? state.sky : undefined;
   return (
-    <main className="site" data-tone={light ? "light" : "dark"} data-ready={ready} data-opened={opened} data-moving={moving} data-read={read} data-look={ink || read ? "ink" : "colour"} data-failed={failed} data-shore={here.shore}>
+    <main className="site" data-tone={light ? "light" : "dark"} data-ready={ready} data-opened={opened} data-moving={moving} data-read={read} data-look={ink || (read && !Exhibit) ? "ink" : "colour"} data-view={Exhibit && "board"} data-failed={failed} data-shore={here.shore}>
       <canvas ref={canvas} aria-hidden="true" onClick={() => driver.current?.gust()}/>
       {failed && <img key={here.shore + (ink || read)} className="still" src={`/stills/${here.shore}${ink || read ? "-ink" : ""}.webp`} alt=""/>}
       <div className="pins" ref={pins} aria-hidden="true">
         {(labels[stop] ?? []).map((l, i) => <span key={`${stop}-${i}`} data-strong={l.strong}><em><b>{l.text}</b>{l.note && <i>{l.note}</i>}</em></span>)}
       </div>
 
-      {Signs && ready && !failed && <Suspense><Signs key={here.shore} shore={here.shore} shown={shown} project={here.project} others={others} open={n => { slide.current = n; setGallery(here.project!); }} visit={(e, p) => travel(e, { pick: p })}/></Suspense>}
+      {Signs && ready && !failed && <Suspense><Signs key={here.shore} shore={here.shore} shown={shown} project={here.project} others={others} open={(n, e) => { slide.current = n; if (Exhibit && here.project?.technical) { picked.current = n; look(e); } else setGallery(here.project!); }} visit={(e, p) => travel(e, { pick: p })}/></Suspense>}
 
       <header className="bar" data-tone={sky === undefined || sky === light ? undefined : sky ? "light" : "dark"} inert={!ready}>
         <a href="#home" className="brand" aria-label="Om Dhande, home" onClick={e => travel(e, { stop: 0 })}><Crest/><span data-shown={stop > 0 && !moving}>Om Dhande</span></a>
@@ -268,7 +275,7 @@ export function Site() {
       </section>
 
       {here.project && <Lead key={here.id} project={here.project} shown={shown} look={look} open={() => { slide.current = 0; setGallery(here.project!); }}/>}
-      {here.project?.technical && <Notes key={`${here.id}-notes`} project={here.project} shown={read && settled} close={close}/>}
+      {here.project?.technical && (Exhibit && !failed ? ready && <Suspense><Exhibit key={`${here.id}-notes`} project={here.project} shore={here.shore} shown={read && settled} first={pressed} settle={setLaid} close={close} zoom={n => { slide.current = n; setGallery(here.project!); }}/></Suspense> : <Notes key={`${here.id}-notes`} project={here.project} shown={read && settled} close={close}/>)}
 
       {stop === grove && <section className="page" data-scroll data-shown={shown && !chosen} inert={!shown || !!chosen} aria-labelledby="more-title">
         <div className="story">

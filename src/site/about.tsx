@@ -1,5 +1,6 @@
 import { Check, Copy } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { film } from "../film/on";
 import { email } from "./Mobile";
 
 /** The address with a copy button. If the browser won't allow copying, it selects the text instead. */
@@ -36,7 +37,12 @@ export const about: { intro: string; blocks: Block[]; site: Block[] } = {
     { title: "Away from the screen", text: ["I swim, play badminton and go hiking. I’m also into games and animation, which is how I ended up spending so much time thinking about grass."] },
     { title: "Why the wind", text: ["In Ghost of Tsushima you pick a spot on the map, put the map away and watch which way the grass bends. It’s one of my favourite ways a game has ever given me directions."] },
   ],
-  site: [
+  site: film ? [
+    { title: "The places", text: ["All of them are modelled in Blender by Python scripts, from the castle down to the fishing rods in the boats. No model or texture was downloaded."] },
+    { title: "The film", text: ["Every place and every flight is filmed at 2560 by 1440 and plays at 60 frames a second. When you stop, the picture still leans a little with your pointer, nearer things more than distant ones."] },
+    { title: "The flights", text: ["None of them cuts to the next scene. An ember burns through the picture, a lake closes over the lens, and a drop of rain holds the next place upside down until you fall into it."] },
+    { title: "The ink", text: ["Ink mode isn’t a second film. While the picture plays, a shader redraws it in brush strokes and pools of wash, and leaves anything red alone."] },
+  ] : [
     { title: "The grass", text: ["Every blade is its own curve, bent by one shared wind. Three levels of detail keep up to about 170,000 of them moving at once."] },
     { title: "The models", text: ["Python scripts build the pagoda, the castle, the birds and every leaf in Blender, then bake the soft shadows into them. All of it together is under 3 MB."] },
     { title: "The ink", text: ["Ink mode isn’t a filter over a photo. The same scene is lit again for paper, then a shader groups it into brush strokes and pools of wash, and leaves anything red alone."] },
