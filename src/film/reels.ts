@@ -1,8 +1,5 @@
-import flight from "./clips/home-beacons.mp4?url";
 import timing from "./clips/home-beacons.json" with { type: "json" };
-import home from "./clips/home.mp4?url";
 import homeStill from "./clips/home.webp?url";
-import beacons from "./clips/beacons.mp4?url";
 import beaconsStill from "./clips/beacons.webp?url";
 import type { Quad } from "./lay";
 
@@ -48,23 +45,30 @@ export type Flight = {
   dusk?: [day: number, night: number];
 };
 
+const files = import.meta.glob<string>("./clips/*.{mp4,webp}", { eager: true, query: "?url", import: "default" });
+const copies = import.meta.glob<string>("./clips/hevc/*.mp4", { eager: true, query: "?url", import: "default" });
+const plays = (codecs: string) => document.createElement("video").canPlayType(`video/mp4; codecs="${codecs}"`) !== "";
+/** The film is in AV1. Safari only plays that on the newest chips, so other Macs and iPads get a copy in HEVC, and a browser that plays neither gets the still pictures. */
+const av1 = plays("av01.0.09M.10"), hevc = !av1 && plays("hvc1.2.4.L123.B0");
+const film = (name: string) => av1 ? files[`./clips/${name}.mp4`] : hevc ? copies[`./clips/hevc/${name}.mp4`] : undefined;
+const moving = (name: string, still: string, more: Omit<Clip, "src">): Clip => { const src = film(name); return src ? { src, ...more } : { src: still }; };
+
 const done = timing.lit[4] + 1, ladder = [["87th", "v48–v50"], ["54th", "v61"], ["68th", "v92"], ["63rd", "v106"], ["41st", "v112"]];
 export const rests: Record<string, Rest> = {
-  home: { still: homeStill, clip: { src: home, loop: 1 }, words: "dark", mist: [.94, .885, .86], keep: [.56, .5], perform: 4, labels: [], view: timing.view[0] },
+  home: { still: homeStill, clip: moving("home", homeStill, { loop: 1 }), words: "dark", mist: [.94, .885, .86], keep: [.56, .5], perform: 4, labels: [], view: timing.view[0] },
   beacons: {
     ember: true, view: timing.view.at(-1),
-    still: beaconsStill, clip: { src: beacons, from: .3, loop: .7 }, words: "light", mist: [.17, .05, .065], keep: [.6, .5], perform: 3,
+    still: beaconsStill, clip: moving("beacons", beaconsStill, { from: .3, loop: .7 }), words: "light", mist: [.17, .05, .065], keep: [.6, .5], perform: 3,
     labels: ladder.map(([text, note], i) => ({ text, note, strong: i === 4, from: (timing.lit[i] - timing.land) / (done - timing.land), at: timing.pins[i] as [number, number] })),
   },
 };
 type Marks = Record<string, number[][]>;
 type Timing = Pick<Flight, "land" | "step" | "page" | "view" | "seconds">;
-const files = import.meta.glob<string>("./clips/*.{mp4,webp}", { eager: true, query: "?url", import: "default" });
 const notes = import.meta.glob<unknown>("./clips/*.json", { eager: true, import: "default" });
 
 /** A stop filmed in one place and at rest. Blender writes down where its framed pictures, strips and names are. Without a loop it is one still picture. */
 function place(shore: string, look: Pick<Rest, "words" | "mist"> & Partial<Rest>): Rest | undefined {
-  const still = files[`./clips/${shore}.webp`], loop = files[`./clips/${shore}.mp4`], near = files[`./clips/${shore}-near.webp`], marks = notes[`./clips/${shore}.json`] as Marks | undefined;
+  const still = files[`./clips/${shore}.webp`], loop = film(shore), near = files[`./clips/${shore}-near.webp`], marks = notes[`./clips/${shore}.json`] as Marks | undefined;
   if (!still || !marks) return;
   // A name that starts with "free" is room kept for something later, and nothing to press yet.
   const all = Object.entries(marks).filter(([n]) => n !== "camera" && !n.startsWith("free")), named = all.filter(([n]) => n.startsWith("tag "));
@@ -88,8 +92,8 @@ const places: Record<string, Pick<Rest, "words" | "mist"> & Partial<Rest>> = {
 for (const [shore, look] of Object.entries(places)) { const r = place(shore, look); if (r) rests[shore] = r; }
 
 /** Keyed by the two stops they join. */
-export const flights: Record<string, Flight> = { "home-beacons": { clip: { src: flight }, land: timing.land, done, meets: 15.267, step: timing.step, page: timing.page, view: timing.view, dusk: [.44, .58] } };
-for (const [path, src] of Object.entries(files)) {
-  const name = path.slice(8, -4), t = notes[`./clips/${name}.json`] as Timing | undefined;
-  if (path.endsWith(".mp4") && t?.page && !flights[name]) flights[name] = { clip: { src }, ...t, done: t.land + 2.5, meets: t.land };
+export const flights: Record<string, Flight> = {};
+for (const path of Object.keys(files)) {
+  const name = path.slice(8, -4), t = notes[`./clips/${name}.json`] as Timing | undefined, src = path.endsWith(".mp4") ? film(name) : undefined;
+  if (src && t?.page) flights[name] = name === "home-beacons" ? { clip: { src }, land: timing.land, done, meets: 15.267, step: timing.step, page: timing.page, view: timing.view, dusk: [.44, .58] } : { clip: { src }, ...t, done: t.land + 2.5, meets: t.land };
 }

@@ -92,7 +92,7 @@ def finish(region):
         a, b = [int(v) for v in args[args.index("film") + 1:args.index("film") + 3]]; gap, rate = opt("--step", 2), opt("--fps", 60); folder = f"{SHOP}/" + opt("--out", "film"); os.makedirs(folder, exist_ok=True)
         im = S.render.image_settings; im.file_format = "PNG"; im.color_mode = "RGB"; im.color_depth = "8"; im.compression = 30; own = opt("--own", 0); S.render.motion_blur_shutter = opt("--blur", .12) * (1 if own else 24 / rate)      # --own 1: the timeline already counts the film's frames
         for o in bpy.data.objects: o.cycles.use_motion_blur = o.type == "CAMERA"            # only the camera's own movement blurs: for every leaf as well, the card would spend most of its time sorting them
-        for F in range(a, b + 1, gap):
+        for F in [int(v) for v in opt("--pick", "").split(",")] if "--pick" in args else range(a, b + 1, gap):      # --pick 61,240: only these
             path = f"{folder}/{F:04d}.png"
             if os.path.exists(path): continue
             i = F if own else 1 + (F - 1) * 24 / rate; S.frame_set(int(i), subframe=i - int(i)); S.render.filepath = f"{folder}/part-{F:04d}.png"; door = open(os.environ["GPU_LOCK"]) if "GPU_LOCK" in os.environ else None

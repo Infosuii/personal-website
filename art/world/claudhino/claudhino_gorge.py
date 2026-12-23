@@ -1,0 +1,3 @@
+# Only the gorge and its water, to judge them quickly: claudhino_gorge.py still 420 ...
+import os; src = open(os.environ["SHOP"] + "/claudhino.py").read(); at = [src.index(m) for m in ("# ---------------------------------------------------------------- the town:", "# ---------------------------------------------------------------- woods", "# ---------------------------------------------------------------- river traffic", "# ---------------------------------------------------------------- the flight")]
+cliff = open(os.environ["SHOP"] + "/claudhino_cliff.py").read().replace("\ncliff_face()", "\n"); exec(compile(src[:at[0]] + src[at[1]:at[2]] + cliff + "\n" + src[at[3]:], "claudhino.py", "exec"))

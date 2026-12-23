@@ -43,7 +43,8 @@ def build(part):
     path = os.path.join(SHOP, "gambit_" + part + ".py")
     exec(compile(open(path).read(), path, "exec"), globals())
 
-build("heights")
+build("sea"); build("heights")
+if "--land" in args: build = lambda part: None        # only the country, for a quick look
 build("silk")
 build("forts")
 build("court")
@@ -56,6 +57,7 @@ build("council")
 
 # Three of the five nations, named where their castles stand.
 TOPS = {2: 98., 3: 74., 1: 70.}
+corners = globals().get("corners", {})
 for i, z in TOPS.items():
     p = court(i, (-25 if i == 2 else 0, 0, 62 if i == 2 else z)); corners["tag " + REALMS[i]] = [Vector(p)] * 4
 

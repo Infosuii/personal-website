@@ -41,5 +41,17 @@ def cliff_face():
     for o in (gp_wash("Moon on the lookout rock", (-34, -168, 104), (50, -20, 56), 46., 46., 430000., "#6fa9d8"), gp_wash("Town glow on the rock", (47, -72, 10), (50, -22, 22), 26., 10., 9000., "#ff9a55")):
         if hasattr(o, "visible_glossy"): o.visible_glossy = o.visible_camera = False
     said("cliff stair", sum(map(len, lamps_)), "lamps", len(spots_), "maples")
+def last_bend():
+    """Where the wall turns its face to whoever leaves: moonlight on the rock, and the path again, lower down, going round the corner under its maples."""
+    gp_wash("Moon on the last bend", (30, 420, 260), (-112, 540, 120), 80., 80., 620000., "#6fb6d8"); g = Ground(left_); k = Works(93); r = np.random.default_rng(93)
+    P = steps_([(-146, 452, 84), (-152, 478, 92), (-134, 510, 101), (-112, 538, 110), (-98, 560, 118), (-96, 586, 125), (-102, 612, 131), (-122, 642, 136)], 9.); Q, n = gallery(k, g, P, 2.6, (-320, 540)); L_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]; t_ = np.arange(2., L_[-1] - 1, 4.6); at_ = lambda A: np.column_stack([np.interp(t_, L_, A[:, c_]) for c_ in range(3)]); e_, m_ = at_(Q), at_(n)
+    hooks = e_ + m_ * .1 + UP * 2.4; k.beam(e_, hooks + UP * .1, .14, .14, WOOD); lanterns("Bend lamps", hooks, 1.9, 700., 5, seed=16)
+    for i, f in enumerate((.36, .7)):
+        j = int(f * (len(Q) - 1)); m = n[j] / np.linalg.norm(n[j][:2]); yaw = math.atan2(m[1], m[0]) + math.pi / 2; at = Q[j] + np.array((*m[:2], 0.)) * 1.3 + UP * .55; hall_(k, at, yaw, f"Bend shrine {i}"); side_ = np.array((-m[1], m[0], 0.))
+        for x in (-3., 0., 3.): p = at + side_ * x + np.array((*m[:2], 0.)) * 2.1 - UP * .8; k.beam(p, p - np.array((*m[:2], 0.)) * 5.2 - UP * 7.4, .34, .34, "#4a3524", kind="wood"); k.beam(p, p - np.array((*m[:2], 0.)) * 6., .3, .34, "#4a3524", kind="wood")
+        gp_wash(f"Bend wash {i}", at + np.array((*m[:2], 0.)) * 10 - UP * 9, at + UP * 5, 5., 5., 9000., "#ffb872")
+    k.done("Path round the bend"); zq = lambda y: np.interp(y, P[:, 1], P[:, 2])
+    s_, o_ = left.spots(84, lambda x, y, z: (y > 455) & (y < 625) & (z > zq(y) - 40) & (z < zq(y) + 52) & ((z < zq(y) - 13) | (z > zq(y) + 4)), seed=31, flat=.55); stand("Bend maples", s_ - UP * .5, treecol("mapletree", "forest", 3, 5), yaw=r.uniform(0, 6.28, len(s_)), size=r.uniform(.8, 1.7, len(s_)), seed=7); lit_ = s_[r.permutation(len(s_))[:16]]; glows("Bend light", [p + UP * 1.2 + np.array((3.2, -2.4, 0)) for p in lit_], 850., "#ffac5e", .5); said("last bend", len(hooks), "lamps", len(s_), "maples")
 cliff_face()
 monks_path()
+last_bend()

@@ -13,7 +13,7 @@ def fly():
     veil([(1, "#dde6f4", .34), (8, "#dde6f4", .12), (17, "#cfdcf2", .024), (28, "#8ea6dc", .006), (44, None, .0006), (70, None, None), (440, None, None), (456, "#2c8f70", .0011), (466, "#66c493", .008), (474, "#a6d3a0", .07), (480, "#b9dbb0", .4)])
     for f, k in ((1, .035), (104, .035), (136, 1.), (330, 1.)): pink.data.energy = .12 * k; pink.data.keyframe_insert("energy", frame=f)
     # snow in the air: thick over the rim, slow and sparse by the lake, thick again on the crest
-    flake = bit("flake", mote_("Flying snow", .7), .016); o = drifting("Snow in the air", 3000 if QUICK else 9000, flake, (WIND[0] * 2.4, WIND[1] * 2.4, -1.), box=(44, 44, 26), tints=[C_("#f4f8ff"), C_("#cfdcff")], size=(.6, 1.5), wobble=.7, spin=1.2, near=(1.8, 4.), seed=18, ahead=.4)
+    flake = bit("flake", mote_("Flying snow", .7), .016); o = drifting("Snow in the air", 3000 if QUICK else 9000, flake, (WIND[0] * 2.4, WIND[1] * 2.4, -1.), box=(44, 44, 26), tints=[C_("#f4f8ff"), C_("#cfdcff")], size=(.6, 1.5), wobble=.7, spin=1.2, near=(3.4, 9.), seed=18, ahead=.4)
     g = o.modifiers[0].node_group; n = g.nodes.new("ShaderNodeValue"); s = [x for x in g.nodes if x.bl_idname == "GeometryNodeInstanceOnPoints"][-1]; m = g.nodes.new("ShaderNodeVectorMath"); m.operation = "SCALE"; i = s.inputs["Scale"]
     if i.links: g.links.new(i.links[0].from_socket, m.inputs[0])
     g.links.new(n.outputs[0], m.inputs["Scale"]); g.links.new(m.outputs[0], i)

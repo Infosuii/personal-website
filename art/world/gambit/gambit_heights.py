@@ -9,34 +9,12 @@ def beyond():
 
 # Heaped cloud country: a high saddle beneath the sun, a deep trough behind the navy fort.
 def monsoon():
-    sea = material("Peach and periwinkle", cloud_("#fff4ea", "#746c9d", .39))
-    bank = bare("In the hollows", veil_("#aca7cc", "#ffe5d6", .84, 3.3))
-    box = -1860, 2610, -630, 3120
-    obj, L = cloudsea("The white sea", box, 13.5 if QUICK else 7.5, 48., 101., sea, seed=15, size=196.)
-    x, y = L.X, L.Y
-    hump = np.exp(-((x + 132) / 212) ** 2 - ((y - 206) / 177) ** 2)
-    L.Z += 26. * fbm2(x / 56., y / 67., 4, 44) + hump * (104. - (L.Z - 102) * .68)
-    L.Z -= 44. * np.exp(-((x + 163) / 93.) ** 2 - ((y - 132) / 76.) ** 2)
-    trough = np.exp(-((x - 351) / 114) ** 2 - ((y - 547) / 139) ** 2)
-    L.Z -= (L.Z - 16.) * ss(.22, .86, trough)
-    obj.data.vertices.foreach_set("co", np.stack([x, y, L.Z], -1).astype("f4").ravel())
-    obj.data.update()
-    g = Geo("Wind lifting the cloud tops")
-    q = g.pos - vec(g.t, g.T * 7.5, g.T * 2.71, g.T * .23)
-    roll = noise(g.t, q, .013, 4, .57) - .5
-    g.move(offset=vec(g.t, 0., 0., roll * 16.)); g.on(obj)
-    veils("Banks of light", [((-162, 525, 211), 650, 104, .82), ((34, 391, 174), 310, 101, .75),
-                             ((178, 427, 191), 281, 74, .86), ((482, 628, 193), 476, 116, .72),
-                             ((-480, 988, 238), 770, 98, .82), ((13, 190, 202), 180, 57, .78),
-                             ((76, 176, 218), 90, 32, .54), ((281, 282, 228), 132, 33, .63),
-                             ((-40, 102, 208), 163, 32, .72), ((-52, 146, 191), 131, 46, .92),
-                             ((174, 322, 180), 147, 58, .78), ((157, 197, 141), 161, 82, .88)], bank)
+    bank = bare("In the hollows", veil_("#aca7cc", "#ffe5d6", .84, 3.3)); sea()
+    veils("Banks of light", [((-162, 525, 211), 650, 104, .82), ((-480, 988, 238), 770, 98, .82), ((13, 190, 202), 180, 57, .78),
+                             ((76, 176, 218), 90, 32, .54), ((-40, 102, 208), 163, 32, .72), ((-52, 146, 191), 131, 46, .92)], bank)
     veils("Ragged crest", [((-137, 199, 228), 127, 47, .79), ((-85, 215, 221), 158, 38, .81),
                             ((-94, 187, 209), 114, 47, .9), ((-180, 226, 218), 124, 42, .77),
                             ((-52, 310, 192), 126, 58, .85)], bank, eye=(-121, 105))
-    veils("Shadow side", [((187, 505, 143), 123, 89, .84), ((457, 567, 140), 177, 106, .88),
-                          ((456, 632, 96), 314, 126, 1.)], bare("Blue vapour", veil_("#454576", "#998abc", 1., 4.6)),
-          eye=(159, 320))
 
 # Inside the two banks. Wind pulls apart the bright curtain from the top;
 # on the way out the violet one rises up through the picture from below.
