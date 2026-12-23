@@ -69,10 +69,5 @@ flight([v(1, (-20, -246, 11.4), 3, -1, 24, 0), v(14, (-17, -216, 8.6), -7, 1, 24
         v(102, (18, -38, 31), -14, 7, 24, -2.), v(113, (9.6, -23, 35.4), -5, 6, 24, 2.5), v(124, (3.6, -10.4, 39.2), 3, 4.8, 24.4, 2.4), v(137, (1., -1.6, 42.6), 2.2, 4.2, 24.9, .8), (150, *REST_), (240, *REST_), (330, *REST_),
         v(344, (-1., 26, 43.6), 4, 3.6, 24.6, 1.), v(358, (-8, 80, 47), 14, 5.5, 24, 3.), v(371, (-18, 146, 55), 27, 9, 23.6, 5.), v(383, (-25, 204, 67), 35, 10, 23.4, 3.), v(395, (-26, 258, 83), 32, 6, 23.4, -1.5), v(406, (-20, 306, 101), 17, 0, 23.4, -5.), v(417, (-14, 352, 119), 1, -5, 23.4, -5.), v(429, (-15, 408, 136), -8, -6, 23.6, -2.),
         v(442, (-22, 474, 150), -5, -2, 24, 1.5), v(456, (-30, 548, 166), -2, 3, 24, 1.), v(468, (-36, 616, 186), -2, 8, 24, 0), v(480, (-40, 684, 210), -2, 12, 24, 0)], every=3, marks=[("arrive", 1), ("rest", 150), ("leave", 330)])
-# out of DOOMSDAY's smoke, and at the end up through the cloud into GAMBIT's gold
-veil([(1, "#54393c", .05), (9, "#41343f", .02), (20, "#22394a", .0045), (36, None, None), (444, None, None), (456, "#e2b27c", .0013), (466, "#f0ca88", .011), (474, "#f3d891", .09), (480, "#f3d891", .5)])
-# mist, spray and falling water carry no air of their own, so they go before the gold comes up
-for m_ in bpy.data.materials:
-    if m_.name == "Falling water" or m_.name.startswith(("Veil", "Air | ")): fade(m_, [(1, 1.), (443, 1.), (456, 0.)])
-fade(bpy.data.materials["Veil"], ((1, 0.), (12, 0.), (36, 1.), (446, 1.), (468, .2)))
+# clear air at both ends: the fire opens on the first picture (joins.py, burn), and real cloud closes over the last one (clouds)
 finish(REGION)

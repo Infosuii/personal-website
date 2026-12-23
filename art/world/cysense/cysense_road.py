@@ -27,7 +27,7 @@ def roadside(x, y):
 rock_cut = rock("Green schist", "#111920", "#49524e", "#87958b", "#536432", .69,
                 "#36462a", wet=.93, scale=1.7, soil="#392a22")
 bank = Land((-48.,23.,-140.,112.), .45 if QUICK else .24, roadside)
-bank.build("Hillside below the hundred cedars", rock_cut)
+bank.build("Hillside below the hundred cedars", rock_cut, keep=(bank.X < edge(bank.Y) + 2.3) | ((bank.Y > -10.6) & (bank.X < 16.2)))      # beyond its rim the west wall of the gorge takes over (cysense_pool.py)
 
 # Each stone has a battered perimeter, a rolled shoulder, and a shallow crown.
 def flag_material(t):

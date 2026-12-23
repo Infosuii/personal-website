@@ -32,9 +32,9 @@ def valley(x, y):
     # Keep the glacial floor bounded: the old quadratic swallowed the actual
     # relief maps at the sides of the picture.
     return 11 + 34 * ss(200, 1200, y) + 50 * ss(1000, 3200, y) + 65 * ss(100, 1200, np.abs(x-c))
-def far_land(name, mat, cols=1100, rows=360, near=235., far=7600., wide=64.):
+def far_land(name, mat, cols=1100, rows=360, near=235., far=7600., wide=(-106., 64.)):
     """The land beyond the lake on a fan of points: as fine to the eye close by as far away."""
-    A, R = np.meshgrid(np.radians(np.linspace(-wide, wide, cols)), near * (far / near) ** np.linspace(0, 1, rows)); x, y = R * np.sin(A), R * np.cos(A); z, flow = np.full(x.shape, -60.), np.zeros(x.shape)
+    cols = int(cols * (wide[1] - wide[0]) / 128); A, R = np.meshgrid(np.radians(np.linspace(*wide, cols)), near * (far / near) ** np.linspace(0, 1, rows)); x, y = R * np.sin(A), R * np.cos(A); z, flow = np.full(x.shape, -60.), np.zeros(x.shape)
     for ch in CHAINS: h, f = relief_at(x, y, *ch); h = h - 40; flow = np.where(h > z, f, flow); z = np.maximum(z, h)
     high = ss(20, 160, z); z = z + (np.asarray(ridge3(x / 110, y / 110, z / 140, 5, 5)) - .5) * 70 * high + fbm2(x / 38, y / 38, 4, 9) * 15 * high; g = valley(x, y); crev = np.asarray(ridge3(x / 60, (y + x * x / 700) / 17, 0 * x, 4, 9)); g = g - 9 * ss(.72, .95, crev) * ss(200, 500, y) * (1 - ss(900, 1700, y)); Z = smax(z, g, 24.) - 260 * ss(6000, 7600, R)
     # The inner edge of the mountain fan runs under the bowl. Let the glacier

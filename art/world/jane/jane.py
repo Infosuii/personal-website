@@ -105,7 +105,7 @@ if shot == "fly":
             (240, REST, rest_, 26, 0), (330, REST, rest_, 26, 0),
             v(345, (3., 14, 13.), -2, -4.5, 25.4, .6), v(360, (2.2, 34, 7.6), 4, -3, 24, 2.4), v(374, (.6, 60, 4.3), 7, 0, 23, 2.), v(388, (-2., 92, 4.2), -5, 3, 22.4, -3.4), v(402, (-9, 126, 7.), -15, 6.5, 22, -4.4), v(415, (-19, 160, 17.), -5, 6, 22, 3.), v(428, (-25, 196, 33), 13, 1.5, 22.6, 6.),
             v(441, (-28, 236, 47), 19, -3, 23, 2.4), v(454, (-22, 284, 53), 6, -3.6, 23.6, -4.), v(467, (-8, 332, 52), -1, -1.6, 24, -2.), v(480, (-2, 380, 50), 1, -.6, 24, 0)], every=3, marks=[("arrive", 1), ("rest", 150), ("leave", 330)])
-    veil([(1, "#57447f", .022), (9, "#614283", .009), (18, "#6e4289", .0032), (28, "#7d4a92", .0011), (44, None, None), (446, None, None), (458, "#5d4a72", .003), (468, "#465064", .022), (475, "#3a4a56", .2), (480, "#3a4a56", 1.)])
-    for f, k in ((1, 0.), (12, 0.), (34, 1.), (447, 1.), (466, 0.)): MOON_ON[0].default_value = k; MOON_ON[0].keyframe_insert("default_value", frame=f)
+# no mist at either end: the first picture is the wooden town on GAMBIT's table (joins.py, model) and the last one goes under water (dive)
 if shot == "b": aim(REST, -4., -2.8, 26.)
+if "carve" in args: part("jane_carve.py"); carve()
 finish("jane")

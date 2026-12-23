@@ -54,6 +54,7 @@ for o_ in set(S.collection.all_objects) - old_:
     if not o_.parent: o_.location += Vector((1.2, 1.2, 0))
 
 build("council")
+if "--bare" not in args: build("town")
 
 # Three of the five nations, named where their castles stand.
 TOPS = {2: 98., 3: 74., 1: 70.}
@@ -106,8 +107,7 @@ def survey():
     for name, X in xs.items():
         said(name, "range and mean width %", np.round([np.min(X) * 100, np.max(X) * 100, np.mean(np.ptp(X, axis=1)) * 100], 2))
 
-# The dive ends in the sea of cloud. Lilac mist takes over before the rocks and the cards meet, and by the last frame it is the dusk that Jane's town begins in.
-veil([(1, None, None), (426, None, None), (436, "#b3a5da", .0011), (445, "#9483c6", .0046), (454, "#7b67b0", .015), (463, "#65529b", .055), (472, "#57447f", .2), (480, "#57447f", .6)])
+# Clear air at both ends: real cloud falls away from the first picture (joins.py, clouds), and the last one is the wooden town on the table (model).
 for m_ in ("Blue vapour", "In the hollows", "Air | pearl", "Peach and periwinkle"):
     if bpy.data.materials.get(m_): fade(bpy.data.materials[m_], ((1, 1.), (432, 1.), (452, .0 if m_ != "Peach and periwinkle" else 1.)))
 if "path" in args:

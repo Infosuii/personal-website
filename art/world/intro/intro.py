@@ -12,4 +12,5 @@ exec(compile(open(f"{OWN}/intro_old.py").read(), "intro_old.py", "exec")); said(
 OUT_ = json.load(open(f"{OWN}/leave.json")); old["course"](old["FILM"] + [{"cam": c, "proj": OUT_["proj"]} for c in OUT_["cam"]])
 for part in want: exec(compile(open(f"{OWN}/intro_{part}.py").read(), f"intro_{part}.py", "exec"), mine); said(part)
 old["course"](old["F"])
+exec(compile(open(f"{OWN}/intro_guide.py").read(), "intro_guide.py", "exec"), mine if False else globals())
 finish("intro")

@@ -12,3 +12,6 @@ __pycache__/
 playwright-report/
 test-results/
 content/projects.json.tmp
+
+# The film in full quality, about a gigabyte. It is kept with the releases.
+src/film/full/

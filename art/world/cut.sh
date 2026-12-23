@@ -1,31 +1,46 @@
 #!/bin/bash
 # cut.sh rest PLACE | flight FROM TO | home | beacons | first : finished frames to the clips the site plays. The frames nobody drew come from RIFE.
-# A place's film: arrive 1 to 374, rest 374 to 823, leave 824 to 1199, sixty a second. The intro has its own folders.
-set -e; cd "$(dirname "$0")"; W=$PWD; NEW=${NEW:-$W/out/web}; mkdir -p "$NEW"; R=$HOME/.local/opt/rife-ncnn-vulkan/rife-ncnn-vulkan-20221029-ubuntu; case $1 in flight|first) CRF=${CRF:-40};; *) CRF=${CRF:-36};; esac; PRE=${PRE:-5}
+# A place has three films: way-in (its last frame is the resting place), film (373 to 823: at rest) and way-out (its first frame is the resting place). The intro has its own folders.
+# Every clip is made twice: NEW/full/NAME.0, .1 ... is all but indistinguishable from the frames, cut into parts a host will take (under 25 MB each); NEW/NAME.mp4 is the light copy.
+set -e; cd "$(dirname "$0")"; W=$PWD; NEW=${NEW:-$W/out/web}; mkdir -p "$NEW/full"; R=$HOME/.local/opt/rife-ncnn-vulkan/rife-ncnn-vulkan-20221029-ubuntu; FULL=${FULL:-31}; CRF=${CRF:-37}; PRE=${PRE:-4}; LW=${LW:-1920}
 between() { # FOLDER FIRST LAST: every frame from FIRST to LAST in FOLDER-all. FIRST is odd, and so is the last one drawn.
-  local f=$1 a=$2 b=$3 T k n=0; exec 7>"$f.lock"; flock 7; mkdir -p "$f-all"
+  local f=$1 a=$2 b=$3 T k n=0 s o; exec 7>"$f.lock"; flock 7; mkdir -p "$f-all"
   local miss=; for ((k = a; k <= b; k++)); do [ -s "$f-all/$(printf %04d $k).png" ] || { miss=1; break; }; done; [ -z "$miss" ] && return
-  T=$(mktemp -d "$f-mid.XXXX"); mkdir "$T/odd" "$T/mid"
-  for ((k = a; k <= b + 1; k += 2)); do [ -s "$f/$(printf %04d $k).png" ] || continue; n=$((n + 1)); ln "$f/$(printf %04d $k).png" "$T/odd/$(printf %08d $n).png"; done
-  for try in 1 2 3 4 5 6 7 8; do       # it crashes when the films fill the card's memory, so it waits for room and tries again
-    for ((k = 0; k < 60; k++)); do [ "$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits)" -gt 2200 ] && break; sleep 2; done
-    (cd "$R" && ./rife-ncnn-vulkan -i "$W/$T/odd" -o "$W/$T/mid" -m rife-v2.3 -j 3:2:4 > /dev/null 2>&1) || true
-    [ "$(ls "$T/mid" | wc -l)" -ge $((n * 2 - 1)) ] && ! find "$T/mid" -size 0 | grep -q . && break; rm -f "$T/mid"/*; sleep 5
-  done
-  for ((k = a; k <= b; k++)); do local s="$f/$(printf %04d $k).png" d="$f-all/$(printf %04d $k).png"; [ -s "$d" ] && continue; if [ -s "$s" ]; then ln "$s" "$d"; else mv "$T/mid/$(printf %08d $((k - a + 1))).png" "$d"; fi; done; rm -rf "$T"; }
-export SVT_LOG=1; AV=(-c:v libsvtav1 -preset "$PRE" -crf "$CRF" -g 60 -svtav1-params tune=0:film-grain=0 -pix_fmt yuv420p10le -color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv -movflags +faststart); TO="scale=out_color_matrix=bt709:out_range=tv,format=yuv420p10le"
+  # forty drawn frames at a time: at this size a whole flight of in-between frames would not fit on the disk twice
+  for ((s = a; s < b; s += 80)); do
+    T=$(mktemp -d "$f-mid.XXXX"); mkdir "$T/odd" "$T/mid"; n=0
+    for ((k = s; k <= s + 80 && k <= b + 1; k += 2)); do [ -s "$f/$(printf %04d $k).png" ] || continue; n=$((n + 1)); ln "$f/$(printf %04d $k).png" "$T/odd/$(printf %08d $n).png"; done
+    if [ $n -gt 1 ]; then
+      for try in 1 2 3 4 5 6 7 8; do       # it crashes when the films fill the card's memory, so it waits for room and tries again
+        for ((k = 0; k < 90; k++)); do [ "$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits)" -gt "${ROOM:-3900}" ] && break; sleep 2; done
+        (cd "$R" && ./rife-ncnn-vulkan -i "$W/$T/odd" -o "$W/$T/mid" -m rife-v2.3 -j 2:1:3 > /dev/null 2>&1) || true
+        [ "$(ls "$T/mid" | wc -l)" -ge $((n * 2 - 1)) ] && ! find "$T/mid" -size 0 | grep -q . && break; rm -f "$T/mid"/*; sleep 5
+      done; fi
+    for ((k = s; k <= s + 80 && k <= b; k++)); do local p="$f/$(printf %04d $k).png" d="$f-all/$(printf %04d $k).png"; [ -s "$d" ] && continue; if [ -s "$p" ]; then ln "$p" "$d"; else mv "$T/mid/$(printf %08d $((k - s + 1))).png" "$d"; fi; done; rm -rf "$T"
+  done; }
+export SVT_LOG=1; INFO=(-pix_fmt yuv420p10le -color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv -movflags +faststart); TO="out_color_matrix=bt709:out_range=tv,format=yuv420p10le"
+good=(-c:v libsvtav1 -preset "$PRE" -crf "$FULL" -g 60 -svtav1-params tune=0:film-grain=0:enable-variance-boost=1 "${INFO[@]}"); light=(-c:v libsvtav1 -preset "$PRE" -crf "$CRF" -g 60 -svtav1-params tune=0:film-grain=0:enable-variance-boost=1 "${INFO[@]}")
 go() { nice -n 8 ffmpeg -y -v error "$@"; }
-one() { go -framerate 60 -start_number "$2" -i "$1/%04d.png" -frames:v "$3" -vf "$TO" "${AV[@]}" "$4"; }                       # FOLDER FIRST COUNT OUT
-two() { local d=${FADE:-0.5}; go -framerate 60 -start_number "$2" -t "$(bc -l <<< "$3/60")" -i "$1/%04d.png" -framerate 60 -start_number "$5" -t "$(bc -l <<< "$6/60")" -i "$4/%04d.png" \
-  -filter_complex "[0]format=gbrp[a];[1]format=gbrp[b];[a][b]xfade=transition=fade:duration=$d:offset=$(printf %.4f "$(bc -l <<< "$3/60-$d")"),$TO" "${AV[@]}" "$7"; }    # A FIRST COUNT, B FIRST COUNT, OUT
-pic() { go -i "$1" -frames:v 1 -c:v libwebp -quality 88 "$2"; }
-arrive() { between "crew/$1/film" 1 435; }; leave() { if [ "$1" = intro ]; then between crew/intro/film-leave 989 1367; else between "crew/$1/film" 823 1199; fi; }
+parts() { rm -f "$NEW/full/$1".[0-9]; split -b 24000000 -d -a 1 "$2" "$NEW/full/$1."; rm "$2"; }          # NAME FILE
+one() { local t; t=$(mktemp "$NEW/full/$4.XXXX.mp4"); go -framerate 60 -start_number "$2" -i "$1/%04d.png" -filter_complex "[0]split[a][b];[a]scale=$TO[f];[b]scale=$LW:-2:flags=lanczos:$TO[l]" -map "[f]" -frames:v "$3" "${good[@]}" "$t" -map "[l]" -frames:v "$3" "${light[@]}" "$NEW/$4.mp4"; parts "$4" "$t"; }                       # FOLDER FIRST COUNT NAME
+# A flight is the first place's way out, the join (joins.py paints it, from out/joins.json) and the second place's way in with its first second of rest, all as one row of numbered links.
+flight() { # FROM TO NAME
+  local a=$1 b=$2 d=out/cut/$1-$2 long at start na nb k n=0; python=$HOME/.local/opt/blender-5.3.1-linux-x64/5.3/python/bin/python3.13; $python glide.py > /dev/null; read -r long at start na nb < <($python -c "import json; j = json.load(open('out/joins.json'))['$a-$b']; print(j['long'], j['a'], j['b'], j['out'], j['in'])")
+  leave "$a"; arrive "$b"; rm -rf "$d"; mkdir -p "$d/film" "out/joins/$a-$b"; local miss=; for ((k = 1; k <= long; k++)); do [ -s "out/joins/$a-$b/$(printf %04d $k).png" ] || miss=1; done
+  [ -z "$miss" ] || $python joins.py "$a" "$b" "$FROM" $((FIRST + na - 1)) "crew/$b/into" "out/joins/$a-$b" --jobs "${JOBS:-3}"
+  put() { n=$((n + 1)); ln "$1" "$d/film/$(printf %04d $n).png"; }
+  for ((k = 0; k < na - at; k++)); do put "$FROM/$(printf %04d $((FIRST + k))).png"; done; for ((k = 1; k <= long; k++)); do put "out/joins/$a-$b/$(printf %04d $k).png"; done; for ((k = long - start + 1; k <= IN; k++)); do put "crew/$b/into/$(printf %04d $k).png"; done
+  one "$d/film" 1 $n "$3"; rm -rf "$d" "crew/$b/into"; echo "$3: $n frames"; }
+pic() { go -i "$1" -frames:v 1 -c:v libwebp -quality 92 "$2"; }
+long() { ~/.local/opt/blender-5.3.1-linux-x64/5.3/python/bin/python3.13 -c "import glide; print(len(glide.ways('$1')['$2']))"; }                                     # how many frames a way has
+arrive() { local n; n=$(long "$1" in); between "crew/$1/way-in" 1 "$n"; between "crew/$1/film" 373 435; rm -rf "crew/$1/into"; mkdir "crew/$1/into"; for ((k = 1; k <= n; k++)); do ln "crew/$1/way-in-all/$(printf %04d $k).png" "crew/$1/into/$(printf %04d $k).png"; done; for ((k = 375; k <= 434; k++)); do ln "crew/$1/film-all/$(printf %04d $k).png" "crew/$1/into/$(printf %04d $((n + k - 374))).png"; done; IN=$((n + 60)); }
+leave() { if [ "$1" = intro ]; then between crew/intro/film-leave 989 1367; OUT=378 FIRST=989 FROM=crew/intro/film-leave-all; else OUT=$(long "$1" out) FIRST=1 FROM="crew/$1/way-out-all"; between "crew/$1/way-out" 1 "$OUT"; fi; }
 case $1 in
-  rest) between "crew/$2/film" 373 823; one "crew/$2/film-all" 374 450 "$NEW/$2.mp4"; pic "crew/$2/film-all/0374.png" "$NEW/$2.webp";;
-  flight) leave "$2"; arrive "$3"; if [ "$2" = intro ]; then two crew/intro/film-leave-all 989 378 "crew/$3/film-all" 1 434 "$NEW/$2-$3.mp4"; else two "crew/$2/film-all" 824 376 "crew/$3/film-all" 1 434 "$NEW/$2-$3.mp4"; fi;;
-  home) between crew/intro/film-home 91 631; one crew/intro/film-home-all 91 541 "$NEW/home.mp4"; pic crew/intro/film-home-all/0091.png "$NEW/home.webp";;
-  beacons) between crew/intro/film-beacons 989 1589; between crew/intro/film-flight 929 989; for k in $(seq 929 988); do ln -f "crew/intro/film-flight-all/0$k.png" "crew/intro/film-beacons-all/0$k.png"; done; one crew/intro/film-beacons-all 929 661 "$NEW/beacons.mp4"; pic crew/intro/film-beacons-all/0947.png "$NEW/beacons.webp";;
+  rest) between "crew/$2/film" 373 823; one "crew/$2/film-all" 374 450 "$2"; pic "crew/$2/film-all/0374.png" "$NEW/$2.webp";;
+  flight) flight "$2" "$3" "$2-$3";;
+  home) between crew/intro/film-home 91 631; one crew/intro/film-home-all 91 541 home; pic crew/intro/film-home-all/0091.png "$NEW/home.webp";;
+  beacons) between crew/intro/film-beacons 989 1589; between crew/intro/film-flight 929 989; for k in $(seq 929 988); do ln -f "crew/intro/film-flight-all/0$k.png" "crew/intro/film-beacons-all/0$k.png"; done; one crew/intro/film-beacons-all 929 661 beacons; pic crew/intro/film-beacons-all/0947.png "$NEW/beacons.webp";;
   frames) between "crew/$2" "$3" "$4";;                                       # any stretch of a folder, such as more/film 1 201
-  first) between crew/intro/film-flight 1 989; one crew/intro/film-flight-all 31 959 "$NEW/home-beacons.mp4";;
+  first) between crew/intro/film-flight 1 989; one crew/intro/film-flight-all 31 959 home-beacons;;
 esac
-ls -l "$NEW" | awk '{printf "%.1f MB %s\n", $5/1e6, $9}' | tail -n +2
+ls -l "$NEW" "$NEW/full" | awk 'NF > 8 {printf "%.1f MB %s\n", $5/1e6, $9}'

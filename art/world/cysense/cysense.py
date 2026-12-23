@@ -19,8 +19,12 @@ sun.visible_glossy = False                              # the break in the cloud
 
 # Post road, gullies and the climb to the upper village.
 load_place("road")
+load_place("pool")
 load_place("pass")
 load_place("wood")
+gorge()
+load_place("tunnel")
+tunnel()
 # Broken giant, root flare and fresh scar.
 load_place("cedar")
 spot("Blue edge", (3, 5, 14), COLLAR, 2300, "#addfff", 3.).visible_glossy = False
@@ -79,10 +83,5 @@ flight([
     key(459,pt(48.,53.,41.),72.,-7.4,22.8,1.94),
     key(480,pt(61.,67.,65.),58.,24.,23.1,3.37)
 ], every=2, marks=[("arrive",1),("rest",150),("leave",330)])
-# out of Jane's slate-blue dusk, and at the end the rain turns to snow until there is nothing else
-veil([(1,"#4c6875",.034),(8,"#547480",.012),(17,None,.0075),(29,None,.0044),(43,None,.0019),(58,None,None),(438,None,None),(453,"#8fa6b8",.0012),(464,"#c2d0e0",.009),(473,"#dde6f4",.07),(480,"#dde6f4",.4)])
-for n_ in ("Blue silver", "Low scud", "A cold break", "Understory rain"):
-    if bpy.data.materials.get(n_): fade(bpy.data.materials[n_], ((1, 0.), (4, 0.), (12, 1.), (442, 1.), (465, 0.)))
-for f,density in ((1,.38),(16,.042),(36,.014),(79,.009),(105,.00038),(141,0.),(345,0.),(404,.00017),(448,.00013),(464,.025),(480,.45)):
-    u = dial["haze"].outputs[0]; u.default_value=density; u.keyframe_insert("default_value",frame=f)
+veil([(1,None,None),(480,None,None)])          # its own air from the tarn to the tunnel: the water and the rock join it to its neighbours (joins.py, dive and tunnel)
 finish("cysense")

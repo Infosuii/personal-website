@@ -3,9 +3,12 @@ import homeStill from "./clips/home.webp?url";
 import beaconsStill from "./clips/beacons.webp?url";
 import type { Quad } from "./lay";
 import { turns, type Turn } from "./menu";
+import { full } from "./quality";
 
 export type Clip = {
   src: string;
+  /** The same clip in full quality, in parts, for those who can have it. */
+  full?: string[];
   /** Seconds the end of a loop dissolves into its start. The picture is filmed to match over that stretch. */
   loop?: number;
   /** Where a loop starts over, if not at the beginning. */
@@ -40,6 +43,8 @@ export type Flight = {
   meets?: number;
   /** Every `step` seconds: the page's place until landing, and the camera (position, turn, lens) to the end. */
   step: number; page: number[]; view: number[][];
+  /** When the first place's camera gives way to the second's. */
+  turn?: number;
   /** What the page takes for the same way, once it is up to speed. */
   seconds?: number;
   /** Where along the way the light goes, as places on the page: still day, and gone. */
@@ -53,8 +58,8 @@ const copies = import.meta.glob<string>("./clips/hevc/*.mp4", { eager: true, que
 const plays = (codecs: string) => document.createElement("video").canPlayType(`video/mp4; codecs="${codecs}"`) !== "";
 /** The film is in AV1. Safari only plays that on the newest chips, so other Macs and iPads get a copy in HEVC, and a browser that plays neither gets the still pictures. */
 const av1 = plays("av01.0.09M.10"), hevc = !av1 && plays("hvc1.2.4.L123.B0");
-const film = (name: string) => av1 ? files[`./clips/${name}.mp4`] : hevc ? copies[`./clips/hevc/${name}.mp4`] : undefined;
-const moving = (name: string, still: string, more: Omit<Clip, "src">): Clip => { const src = film(name); return src ? { src, ...more } : { src: still }; };
+const film = (name: string): Pick<Clip, "src" | "full"> | undefined => { const src = av1 ? files[`./clips/${name}.mp4`] : hevc ? copies[`./clips/hevc/${name}.mp4`] : undefined, best = av1 ? full(name) : []; return src ? { src, ...(best.length ? { full: best } : {}) } : undefined; };
+const moving = (name: string, still: string, more: Omit<Clip, "src">): Clip => { const clip = film(name); return clip ? { ...clip, ...more } : { src: still }; };
 
 const done = timing.lit[4] + 1, ladder = [["87th", "v48–v50"], ["54th", "v61"], ["68th", "v92"], ["63rd", "v106"], ["41st", "v112"]];
 export const rests: Record<string, Rest> = {
@@ -66,7 +71,7 @@ export const rests: Record<string, Rest> = {
   },
 };
 type Marks = Record<string, number[][]>;
-type Timing = Pick<Flight, "land" | "step" | "page" | "view" | "seconds">;
+type Timing = Pick<Flight, "land" | "step" | "page" | "view" | "seconds" | "turn">;
 const notes = import.meta.glob<unknown>("./clips/*.json", { eager: true, import: "default" });
 
 /** A stop filmed in one place and at rest. Blender writes down where its framed pictures, strips and names are. Without a loop it is one still picture. */
@@ -76,7 +81,7 @@ function place(shore: string, look: Pick<Rest, "words" | "mist"> & Partial<Rest>
   // A name that starts with "free" is room kept for something later, and nothing to press yet.
   const all = Object.entries(marks).filter(([n]) => n !== "camera" && !n.startsWith("free")), named = all.filter(([n]) => n.startsWith("tag "));
   return {
-    ...(loop ? { still, clip: { src: loop, loop: 1, near } } : { clip: { src: still, near } }),
+    ...(loop ? { still, clip: { ...loop, loop: 1, near } } : { clip: { src: still, near } }),
     keep: [.6, .5], perform: 2.5, view: marks.camera?.[0],
     labels: named.map(([n, [p]], i) => ({ text: n.slice(4), from: .15 + .6 * i / named.length, at: [p[0], p[1]], near: p[3] })),
     signs: all.filter(([n]) => !n.startsWith("tag ")).map(([n, p]) => ({ at: p.map(([x, y]) => [x, y]) as Quad, near: p.map(q => q[3] ?? 0), ...(n.startsWith("strip") ? { strip: +n.slice(5) } : { pic: n }) })),
@@ -97,8 +102,8 @@ for (const [shore, look] of Object.entries(places)) { const r = place(shore, loo
 /** Keyed by the two stops they join. */
 export const flights: Record<string, Flight> = {};
 for (const path of Object.keys(files)) {
-  const name = path.slice(8, -4), t = notes[`./clips/${name}.json`] as Timing | undefined, src = path.endsWith(".mp4") ? film(name) : undefined;
-  if (src && t?.page) flights[name] = name === "home-beacons" ? { clip: { src }, land: timing.land, done, meets: 15.267, step: timing.step, page: timing.page, view: timing.view, dusk: [.44, .58] } : { clip: { src }, ...t, done: t.land + 2.5, meets: t.land };
+  const name = path.slice(8, -4), t = notes[`./clips/${name}.json`] as Timing | undefined, clip = path.endsWith(".mp4") ? film(name) : undefined;
+  if (clip && t?.page) flights[name] = name === "home-beacons" ? { clip, land: timing.land, done, meets: 15.267, step: timing.step, page: timing.page, view: timing.view, dusk: [.44, .58] } : { clip, ...t, done: t.land + 2.5, meets: t.land };
   const f = flights[name], [a, b] = name.split("-").map(shore => rests[shore]);
   if (f && a && b) f.menu = turns(name, f.land, s => { const i = Math.min(f.page.length - 1, s / f.step), k = Math.floor(i); return f.page[k] + ((f.page[k + 1] ?? f.page[k]) - f.page[k]) * (i - k); }, a, b);
 }

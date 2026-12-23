@@ -1,16 +1,21 @@
 import * as T from "three";
 import { clamp } from "../island/globals";
+import { timed } from "./quality";
 import type { Clip } from "./reels";
+
+/** Whether the browser plays no film at all without being asked, as Safari in low power mode may decide. */
+let refused = false;
 
 /** One picture that can be on screen: a still, or a video with its own playhead. */
 export class Layer {
   readonly texture: T.Texture;
   readonly video?: HTMLVideoElement;
+  private broken = false;
   /** A second copy of a loop, so its start can fade in over its end. */
   twin?: Layer;
   /** How close everything in a still picture is. */
   readonly near?: T.Texture;
-  constructor(readonly clip: Clip, source: HTMLVideoElement | ImageBitmap, near?: ImageBitmap) {
+  constructor(readonly clip: Clip, private readonly source: HTMLVideoElement | ImageBitmap, near?: ImageBitmap, private readonly closed: () => void = () => {}) {
     if (source instanceof HTMLVideoElement) {
       this.video = source;
       this.texture = new T.VideoTexture(source);
@@ -35,6 +40,12 @@ export class Layer {
     }
     this.texture.needsUpdate = true;
   }
+  /** It won't play, so a still or a page turn has to stand in for it. */
+  get failed() { return refused || this.broken; }
+  fail(error: DOMException) {
+    if (error.name === "NotAllowedError") refused ||= !document.hidden;
+    else if (error.name !== "AbortError") this.broken = true;
+  }
   rewind() {
     const v = this.video, start = this.clip.from ?? 0;
     if (!v) return;
@@ -44,26 +55,37 @@ export class Layer {
   }
   dispose() {
     const v = this.video;
-    if (v) { v.pause(); v.removeAttribute("src"); v.load(); }
+    if (v) { v.pause(); v.removeAttribute("src"); v.load(); } else (this.source as ImageBitmap).close();
     this.texture.dispose();
     this.near?.dispose();
+    this.closed();
   }
 }
 
-/** Fetches a clip whole, so a seek or a replay never waits on the network. */
-export async function fetched(src: string, progress: (n: number) => void = () => {}) {
-  const answer = await fetch(src);
-  if (!answer.ok || !answer.body) throw new Error(`Could not load ${src}: ${answer.status}`);
-  const size = Number(answer.headers.get("content-length")) || 24e6, parts: BlobPart[] = [], reader = answer.body.getReader();
-  for (let got = 0; ;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    parts.push(value as Uint8Array<ArrayBuffer>);
-    got += value.length;
-    progress(Math.min(1, got / size));
-  }
+/** Fetches a clip whole, so a seek or a replay never waits on the network. A large one comes in parts, and is no use if one of them is missing. */
+export async function fetched(src: string | string[], progress: (n: number) => void = () => {}, stop = new AbortController()) {
+  const all = [src].flat(), begun = performance.now(), done = all.map(() => 0);
+  let bytes = 0, type = "video/mp4";
+  const pieces = await Promise.all(all.map(async (url, i) => {
+    const answer = await fetch(url, { signal: stop.signal });
+    if (!answer.ok || !answer.body) throw new Error(`Could not load ${url}: ${answer.status}`);
+    const size = Number(answer.headers.get("content-length")) || 24e6, got: BlobPart[] = [], reader = answer.body.getReader();
+    // A part of a clip has no type of its own.
+    const says = answer.headers.get("content-type") ?? "";
+    if (/^(image|video)\//.test(says)) type = says;
+    for (let n = 0; ;) {
+      const { done: end, value } = await reader.read();
+      if (end) break;
+      got.push(value as Uint8Array<ArrayBuffer>);
+      bytes += value.length;
+      done[i] = Math.min(1, (n += value.length) / size);
+      progress(done.reduce((x, y) => x + y) / all.length);
+    }
+    return got;
+  })).catch(error => { stop.abort(); throw error; });
+  timed(bytes, performance.now() - begun);
   progress(1);
-  return new Blob(parts, { type: answer.headers.get("content-type") ?? "video/mp4" });
+  return new Blob(pieces.flat(), { type });
 }
 
 const ready = (v: HTMLVideoElement) => new Promise<void>((yes, no) => {
@@ -75,18 +97,21 @@ const ready = (v: HTMLVideoElement) => new Promise<void>((yes, no) => {
 
 export async function layer(clip: Clip, blob: Blob): Promise<Layer> {
   const picture = (b: Blob) => createImageBitmap(b, { imageOrientation: "flipY" }), near = clip.near ? await picture(await fetched(clip.near)) : undefined;
-  if (blob.type.startsWith("image/")) return new Layer(clip, await picture(blob), near);
-  const url = URL.createObjectURL(blob), open = async () => {
+  if (blob.type.startsWith("image/")) return new Layer(clip, await picture(blob), near, () => near?.close());
+  // The clip stays in memory for as long as its address does.
+  let users = 0;
+  const url = URL.createObjectURL(blob), closed = () => { if (--users <= 0) { URL.revokeObjectURL(url); near?.close(); } }, open = async () => {
     const v = document.createElement("video");
     v.muted = v.playsInline = true;
     v.preload = "auto";
     v.src = url;
     if (clip.from) v.currentTime = clip.from;
-    await ready(v);
-    return new Layer(clip, v, near);
+    users++;
+    try { await ready(v); } catch (error) { v.removeAttribute("src"); v.load(); closed(); throw error; }
+    return new Layer(clip, v, near, closed);
   };
   const first = await open();
-  if (clip.loop) { first.twin = await open(); first.twin.twin = first; }
+  if (clip.loop) try { first.twin = await open(); first.twin.twin = first; } catch (error) { first.dispose(); throw error; }
   return first;
 }
 
@@ -116,7 +141,7 @@ export class Player {
     for (const l of new Set([this.top, this.under])) {
       if (!l?.video || l.video.ended) continue;
       if (still && !l.video.paused) l.video.pause();
-      else if (!still && l.video.paused) void l.video.play().catch(() => {});
+      else if (!still && l.video.paused && !l.failed) void l.video.play().catch(error => l.fail(error));
     }
     // Nothing decodes while the page has stopped asking for frames.
     clearTimeout(this.idle);

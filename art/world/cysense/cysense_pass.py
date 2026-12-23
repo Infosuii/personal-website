@@ -14,10 +14,13 @@ def ranges_cold():
           bare("Blue silver",veil_("#335961","#82a596",1.46,3.7)), (6,-19))
 
 # Innumerable lamps, but only one road wakes up. Each point knows the time it gets the word.
+def early(t,T):
+    """Every lamp burns while the camera comes in over the gorge. They go out behind the cedars, so that the word can be passed on again."""
+    return 1. - smooth(t,.7,1.7,T)
 def distant(t):
     q = now(t); T = q["time"]
     start = attr(t,"message","INSTANCER","Fac")
-    turn_on = smooth(t,start,start+.29,T)
+    turn_on = (smooth(t,start,start+.29,T) + early(t,T)).min(1.)
     on = turn_on * attr(t,"light","INSTANCER","Fac")
     breath = (T*4.+rnd(t)*45.).sin()*.16
     return emit(t,inst(t,"tip"),on*(1.+breath))
@@ -40,7 +43,8 @@ def low_country():
         high -= 26 * ss(160.,270.,x)
         tier = high/3.6
         return high*.76 + .864*(np.floor(tier)+ss(.57,1.,tier%1.))
-    L = Land((-89,491,-156,413), 2.5 if QUICK else 1.29, hills)
+    L = Land((-89,491,-156,413), 2.5 if QUICK else 1.29, lambda x,y: basin(x,y,hills(x,y)))
+    global VALLEY; VALLEY = L
     SHELF[:,2] += ss(75.,120.,SHELF[:,1]) * (L.at(*SHELF[-1,:2]) - SHELF[-1,2])
     # Linear chains along the branching roads, with the old crossing dark between its abutments.
     points=[]; colors=[]; sizes=[]; strengths=[]; times=[]; r=np.random.default_rng(475)
@@ -180,7 +184,7 @@ def shelf_planting(c):
     r=np.random.default_rng(331)
     for j in (1,-1):
         n=480 if j>0 else 291
-        p=r.uniform(0.,85.,n)
+        p=r.uniform(0.,85.,n); p[(p>39.5)&(p<64.5)]*=.4
         w=r.uniform(.14,1.,n)
         A=shelf(j*(2.21+w*(2.24 if j>0 else .74)),p)
         size=r.uniform(.15,.95,n)**1.7*w*(3.49 if j>0 else 1.58)
@@ -189,13 +193,13 @@ def shelf_planting(c):
             size *= .67+ss(.14,.41,fbm2(p*.17,p*.16,2,73))*.91
         else: A[:,2] -= .31+.39*w
         stand("Fallen plates of shale",A,c,size=size,tilt=r.normal(0,.51,A.shape))
-        p=r.uniform(.24,82.,3*n)
+        p=r.uniform(.24,82.,3*n); p[(p>39.5)&(p<64.5)]*=.4
         w=r.uniform(.0,1.,len(p))
         A=shelf(j*(2.24+w*(1.48 if j>0 else .28)),p)
         A[:,2] += .64*w-.24 if j>0 else -.28
         grow("Low box",A,bushes,["#3e5a33","#4c6535","#69762e"],size=(.21,1.1 if j>0 else .6),seed=31+j)
     # Asymmetric groups growing back into the road cut.
-    P=shelf(4.87,np.array([4.34,7.43,9.6,18.8,22.4,26.,26.7,31.,38.,43.,58.,63.,71.]))
+    P=shelf(4.87,np.array([4.34,7.43,9.6,18.8,22.4,26.,26.7,31.,36.,12.,68.,74.,71.]))
     stand("Hardy pines",P-UP*.37,pines,r.uniform(1.72,2.62,len(P)),
           [.24,.27,.41,.19,.34,.36,.33,.23,.47,.53,.76,.88,.66],tip=C_("#455d3b"),root=C_("#0d1f18"))
 
@@ -250,7 +254,7 @@ def torrent():
 def message(t):
     p = where_(t)[0]; T = now(t)["time"]
     start = attr(t,"message","INSTANCER","Fac")
-    w = smooth(t,start,start+.29,T)
+    w = (smooth(t,start,start+.29,T) + early(t,T)).min(1.)
     h = node(t,"ShaderNodeTexCoord","Object",True).split()[2]
     heart = (1.-smooth(t,0.,.17,(h-.221).abs())) * .58
     threads = noise(t,p,47.,3)

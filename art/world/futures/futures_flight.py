@@ -10,7 +10,7 @@ def fly():
         v(413, (14, 111.5, 18.4), 51, 9.6, 22.4, 4.6), v(424, (30, 123.5, 28.4), 58, 12, 22.4, 2.4), v(435, (47.5, 131.5, 42.6), 50, 15, 22.2, -2.6), v(447, (60, 143, 60), 33, 18, 22, -6.), v(460, (67, 160, 82), 11, 22, 22, -6.4), v(471, (68, 181, 106), -4, 27, 22, -3.), v(480, (66, 203, 128), -9, 31, 22, 0)
     ], every=2, marks=[("arrive", 1), ("rest", 150), ("leave", 330)])
     # white at the start, green light at the end
-    veil([(1, "#dde6f4", .34), (8, "#dde6f4", .12), (17, "#cfdcf2", .024), (28, "#8ea6dc", .006), (44, None, .0006), (70, None, None), (440, None, None), (456, "#2c8f70", .0011), (466, "#66c493", .008), (474, "#a6d3a0", .07), (480, "#b9dbb0", .4)])
+    veil([(1, "#cfdcf2", .012), (17, "#b9cbf0", .008), (30, "#8ea6dc", .003), (46, None, .0006), (70, None, None), (480, None, None)])          # snow blowing over the rim as we come out of the tunnel; nothing but aurora at the end
     for f, k in ((1, .035), (104, .035), (136, 1.), (330, 1.)): pink.data.energy = .12 * k; pink.data.keyframe_insert("energy", frame=f)
     # snow in the air: thick over the rim, slow and sparse by the lake, thick again on the crest
     flake = bit("flake", fluff_("Flying snow", .85), .015); o = drifting("Snow in the air", 4000 if QUICK else 13000, flake, (WIND[0] * 2.4, WIND[1] * 2.4, -1.), box=(44, 44, 26), tints=[C_("#f4f8ff"), C_("#cfdcff")], size=(.6, 1.5), wobble=.7, spin=1.2, near=(2.6, 7.), seed=18, ahead=.4)
@@ -29,7 +29,7 @@ def lights():
     for i, (y0, z0, high, wave, off) in enumerate(((236, 92, 130, 30, 0.), (262, 104, 170, 44, 2.1), (300, 96, 220, 52, 4.4), (356, 90, 270, 64, 1.2), (430, 84, 330, 80, 3.3))):
         n, m = 420, 16; s = np.linspace(-1, 1, n); x = 62 + s * (170 + i * 46); y = y0 + wave * np.sin(s * 5.2 + off) + wave * .42 * np.sin(s * 12.7 + off * 2.); l = np.r_[0, np.cumsum(np.hypot(np.diff(x), np.diff(y)))] / 40.; v = np.linspace(0, 1, m)
         P = np.stack([np.broadcast_to(x, (m, n)) + v[:, None] * high * .12, np.broadcast_to(y, (m, n)) + v[:, None] * high * .1, z0 + 9 * np.sin(s * 3.1 + off) + v[:, None] * high], -1); o = mesh(f"Near aurora {i}", P.reshape(-1, 3), grid(m, n), m_, True, np.stack([np.broadcast_to(l, (m, n)), np.broadcast_to(v[:, None], (m, n))], -1).reshape(-1, 2), {"k": np.broadcast_to(1 - np.abs(s), (m, n)).ravel()}); o.visible_shadow = False
-    for f, k in ((1, 0.), (418, 0.), (446, .5), (464, 1.35), (473, .8), (480, .35)): on["v"].default_value = k; on["v"].keyframe_insert("default_value", frame=f)
+    for f, k in ((1, 0.), (400, 0.), (440, .9), (464, 1.35), (700, 1.35)): on["v"].default_value = k; on["v"].keyframe_insert("default_value", frame=f)
 def slope_lamps():
     """Pairs of snow lanterns down the slope, so there is a way to follow from the rim to the gate. Nobody at the lake can see them."""
     r = np.random.default_rng(8); x = np.linspace(24, 118, 11); y = np.interp(x, [12, 23.4, 36.4, 57, 78, 99, 121], [11.9, 14.3, 16.4, 17.4, 21.6, 21.8, 17.4]); P = np.concatenate([np.column_stack([x + r.normal(0, .5, len(x)), y + e * (3.5 + .012 * x) + r.normal(0, .25, len(x)), 0 * x]) for e in (-1, 1)]); P[:, 2] = L.at(P[:, 0], P[:, 1]) - .06

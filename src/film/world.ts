@@ -4,6 +4,7 @@ import { noisePass } from "../island/land";
 import type { View } from "../island/world";
 import { picture } from "./picture";
 import { fetched, layer, Player, type Layer } from "./player";
+import { wantsFull } from "./quality";
 import { flights, rests, type Clip, type Flight } from "./reels";
 import { seen } from "./seen";
 
@@ -17,7 +18,8 @@ export class World {
   /** The loops and flights next to the stop on screen. The others are closed until somebody comes near them. */
   private readonly loops: (Layer | undefined)[] = [];
   private readonly flying: (Layer | undefined)[] = [];
-  private readonly coming = new Map<string, Promise<Blob>>();
+  /** What is on its way, and how to call it off. */
+  private readonly coming = new Map<string, AbortController>();
   private around = -1;
   private readonly noise = new T.WebGLRenderTarget(256, 256, { depthBuffer: false, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
   /** The flight on screen, by the stop it left. It outlasts the landing, until the scene has finished coming to life. */
@@ -51,7 +53,7 @@ export class World {
 
   private flight(i: number): Flight | undefined { return flights[`${this.shores[i]}-${this.shores[i + 1]}`]; }
 
-  private resting(i: number) { return this.loops[i] ?? this.stills[i]; }
+  private resting(i: number) { const l = this.loops[i]; return l && !l.failed ? l : this.stills[i]; }
 
   /** Loads the pictures first and gives the film around the first stop a few seconds more. The rest turns up while the page is read. */
   async warm(progress: (n: number) => void = () => {}, start = 0) {
@@ -66,11 +68,18 @@ export class World {
   }
 
   private async open(clip: Clip, progress?: (n: number) => void) {
-    const blob = this.coming.get(clip.src) ?? fetched(clip.src, progress);
-    this.coming.set(clip.src, blob);
+    const stop = new AbortController(), get = async (src: string | string[], stop: AbortController) => layer(clip, await fetched(src, progress, stop));
+    this.coming.set(clip.src, stop);
     try {
-      const l = await layer(clip, await blob);
-      if (this.gone) l.dispose(); else this.renderer.initTexture(l.texture);
+      let l: Layer | undefined;
+      if (clip.full && await wantsFull()) {
+        // Whatever is wrong with the large copy, the light one will do.
+        const large = new AbortController(), pass = () => large.abort();
+        stop.signal.addEventListener("abort", pass);
+        l = await get(clip.full, large).catch(error => { if (stop.signal.aborted) throw error; return undefined; });
+      }
+      l ??= await get(clip.src, stop);
+      if (this.gone) { l.twin?.dispose(); l.dispose(); } else this.renderer.initTexture(l.texture);
       return l;
     } finally { this.coming.delete(clip.src); }
   }
@@ -88,18 +97,20 @@ export class World {
       l.twin?.dispose();
       l.dispose();
     });
+    // Nobody is waiting for the film around the place we just left, and it can be large.
+    for (const s of this.shores.keys()) for (const clip of [rests[this.shores[s]].still && rests[this.shores[s]].clip, this.flight(s)?.clip]) if (clip && !wanted.some(w => w.clip === clip)) this.coming.get(clip.src)?.abort();
     let done = 0;
     for (const { shelf, i, clip } of wanted) {
       // Somebody moved on, and a newer call looks after the new place.
       if (this.gone || this.around !== k) return;
-      if (!shelf[i]) try {
+      if (!shelf[i] && !this.coming.has(clip!.src)) try {
         const l = await this.open(clip!, n => progress((done + n) / wanted.length));
         if (this.gone || shelf[i] || !near(i)) { l.twin?.dispose(); l.dispose(); }
         else {
           shelf[i] = l;
           if (shelf === loops && this.player.top === this.stills[i]) this.player.show(l, .8);
         }
-      } catch (error) { console.info("Some film didn't load, so a still or a page turn stands in for it.", error); }
+      } catch (error) { if (this.around === k && !this.gone) console.info("Some film didn't load, so a still or a page turn stands in for it.", error); }
       progress(++done / wanted.length);
     }
   }
@@ -113,7 +124,7 @@ export class World {
   }
 
   /** Whether there is film from here to there. Otherwise the page turns through ink. */
-  flies(from: number, to: number) { return Number.isInteger(from) && to === from + 1 && !!this.flying[from]; }
+  flies(from: number, to: number) { return Number.isInteger(from) && to === from + 1 && this.flying[from]?.failed === false; }
 
   cut(page: number) {
     this.leg = this.alive = -1;
@@ -171,13 +182,14 @@ export class World {
   private fly(view: View) {
     const { page, goal } = view, k = Math.floor(Math.min(page, goal) + 1e-6);
     const off = this.flying[k];
-    if (goal > page && this.leg !== k && off) {
+    if (goal > page && this.leg !== k && off && !off.failed) {
       this.leg = k;
       this.alive = -1;
       off.rewind();
       this.player.show(off, .35);
     }
     if (this.leg < 0) return;
+    if (this.flying[this.leg]!.failed) { this.leg = -1; this.player.show(this.resting(goal), .5); return; }
     const f = this.flight(this.leg)!, v = this.flying[this.leg]!.video!;
     if (page < this.leg + 1) {
       // The film sets the pace. Only a stutter that lasts pulls the two apart.
@@ -198,8 +210,10 @@ export class World {
     const { f } = this.between(page);
     if (!f) return;
     const v = this.leg >= 0 ? this.flying[this.leg]?.video : undefined, at = v ? v.currentTime / f.step : page > 0 ? f.view.length - 1 : 0;
-    const i = Math.min(f.view.length - 2, Math.floor(at)), t = clamp(at - i), a = f.view[i], b = f.view[i + 1];
-    this.point(a.map((x, j) => mix(x, b[j], t)));
+    const i = Math.min(f.view.length - 2, Math.floor(at)), t = clamp(at - i), a = f.view[i], b = f.view[i + 1], turn = (f.turn ?? -1) / f.step;
+    // Where one place gives way to the next, so does the camera: there is nothing in between.
+    if (i < turn && i + 1 >= turn) this.point(at < turn ? a : b);
+    else this.point(a.map((x, j) => mix(x, b[j], t)));
   }
   private point(n: number[]) {
     const c = this.camera, fit = this.effects.film.uFit.value;
@@ -258,6 +272,7 @@ export class World {
 
   dispose() {
     this.gone = true;
+    for (const stop of this.coming.values()) stop.abort();
     this.player.dispose();
     for (const l of [...this.stills, ...this.loops, ...this.flying]) { l?.twin?.dispose(); l?.dispose(); }
     this.effects.dispose();

@@ -80,6 +80,10 @@ def counters():
 
 # Three irregular chains of towns around the imperial crossroads. The two
 # nearest towns determine the seam; the distortion dies away at a plinth.
+TOWN_TURN, CAPITALS = math.radians(21.5), [27, 23, 34, 31, 38]          # with the tray in the middle, the capitals stand around it
+def tray(x, y):
+    """How far out a place on the map lies from the tray with the wooden town: 1 at its rim (gambit_town.py)."""
+    c, s = math.cos(TOWN_TURN), math.sin(TOWN_TURN); return np.hypot((x * c + y * s) / 1.4545, (y * c - x * s) / 1.9394)
 def relief_map():
     r = np.random.default_rng(346)
     sites = [np.zeros((1, 2))]
@@ -87,7 +91,7 @@ def relief_map():
         a = (np.arange(n) + phase + r.uniform(-.11, .11, n)) * math.tau / n
         sites.append(np.column_stack([np.cos(a), np.sin(a)]) * (rad + r.uniform(-.092, .096, (n, 1))))
     sites = np.vstack(sites)
-    capitals = [11, 9, 0, 14, 19]
+    capitals = [11, 9, 0, 14, 19] if "--bare" in args else CAPITALS
     hue = np.argmin(np.linalg.norm(sites[:, None] - sites[capitals][None], axis=-1), axis=1)
     hue[capitals] = np.arange(5)
     # Pale mountain spines and descending channels cut into a dark green ground.
@@ -99,7 +103,7 @@ def relief_map():
         c = np.abs(y - 1.785 - .31 * x - .28 * np.sin(4 * x + .5))
         dist = np.minimum(np.minimum(a, b * 1.19), c * 1.4)
         h = (.09 + high ** 3 * .66 * mountains + .09 * fbm2(x * 2.8, y * 2.8, 3, 61))
-        h = -.035 + h * ss(.037, .177, dist) * ss(3.16, 2.93, np.hypot(x, y))
+        h = -.035 + h * ss(.037, .177, dist) * ss(3.16, 2.93, np.hypot(x, y)) * (1. if "--bare" in args else ss(1.03, 1.15, tray(x, y)))
         return h, 1 - ss(.055, .096, dist)
     u = np.linspace(.001, 3.155, 108 if QUICK else 213)
     a = np.linspace(0., math.tau, 286 if QUICK else 545)
@@ -125,9 +129,9 @@ def relief_map():
     tint = color * (1 - snow) + C_("#ede3c8") * snow
     P = np.stack([x, y, MAP_Z + h], -1)
     skin("Forty provinces", P, material("Silver river", enamel), {"jade": tint, "wire": wire, "waterway": waterway})
-    tokens = hue.copy(); tokens[capitals] += 5
-    stand("Five capitals, thirty-five seals", np.column_stack([sites, MAP_Z + levels]), counters(),
-          yaw=r.uniform(-.33, .24, 40), kind=tokens)
+    tokens = hue.copy(); tokens[capitals] += 5; free = np.full(40, True) if "--bare" in args else tray(*sites.T) > 1.16; turns = r.uniform(-.33, .24, 40)
+    stand("Five capitals, thirty-five seals", np.column_stack([sites, MAP_Z + levels])[free], counters(),
+          yaw=turns[free], kind=tokens[free])
     said("Provinces", len(np.unique(region)), "relief faces", (len(u) - 1) * (len(a) - 1))
 
 drum()

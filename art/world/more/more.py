@@ -170,7 +170,7 @@ build("wishes")
 
 # Joins. Out of green light at the start; at the end the gorge fills with blossom that glows pink.
 def joins():
-    veil([(1, "#b9dbb0", .09), (9, "#b9dbb0", .03), (18, "#b9dbb0", .004), (32, None, .0001), (440, None, .0001), (453, "#f3b9bd", .002), (463, "#ffc6c6", .024), (471, "#ffcfca", .26), (477, "#ffcfca", 2.2), (480, "#ffcfca", 3.)], fog="#8fb1b0")
+    veil([(1, None, .0001), (480, None, .0001)], fog="#8fb1b0")          # clear at both ends: the sky opens the first picture (joins.py, sky), a cherry in bloom closes the last one (blossom)
     x, y = scatter(360 if quick else 900, (-44, 8, 176, 262), lambda x, y: (land.at(x, y) > .4) & (np.abs(x-river(y)[0]) < river(y)[1]*1.4+9) & (np.abs(x-river(y)[0]) > river(y)[1]*.55) & (grade(x, y) < 1.7), 411)
     P = xy(x, y, -.3); P = P[clear(P, 7.2, 11)][:95]; t = np.array([C_(c) for c in ("#ffd3df", "#ffb7cb", "#ffeef1", "#f79fbc")])[np.random.default_rng(3).integers(0, 4, len(P))]
     if len(P): plant("Cherries of the upper river", P, treecol('sakura', 'forest' if quick else 'hero', 2, 5), np.column_stack([np.random.default_rng(4).normal(0, .05, (len(P), 2)), np.random.default_rng(5).uniform(0, 6.28, len(P))]), np.random.default_rng(6).uniform(.6, 1.05, len(P)), .012, .014, seed=7, tip=t, root=t*.7)
@@ -182,5 +182,10 @@ def joins():
     for f, v in ((1, 0.), (398, 0.), (425, .8), (455, 1.15), (480, 1.5)): n.outputs[0].default_value = v; n.outputs[0].keyframe_insert("default_value", frame=f)
     # the sun finds its way down to the fall, rosy from all that blossom
     for i, (a, b, p) in enumerate((((-30, 236, 44), (-26, 256, 8), 52000), ((-10, 222, 34), (-20, 244, 6), 26000), ((-22, 205, 40), (-18, 226, 10), 30000))): spot("Rosy light %d" % i, tuple(np.array(b) + 2.2 * (np.array(a) - b)), b, p * 3., "#ffc4c9", 11.).visible_glossy = False
-joins()
+def bough_ahead():
+    """The cherry the flight ends in: the camera's last second goes right through it (../passage/blossom.py --save)."""
+    import glide; W_ = glide.ways("more")["out"]; J_ = glide.plans()["JOINS"]["more-about"]; i = len(W_) - J_["a"] + J_["turn"]; M_ = glide.turned(W_)[0][i]; s = float(np.linalg.norm(W_[i, :3] - W_[i - 6, :3]) * 10) / 2.75; r_, u_, f_ = M_[:, 0], M_[:, 1], -M_[:, 2]; at = W_[i, :3] - s * (.06 * r_ + 3.32 * f_)
+    with bpy.data.libraries.load(f"{FORGE}/crew/passage/thicket.blend", link=False) as (there, here): here.collections = ["Thicket"]
+    o = bpy.data.objects.new("Bough ahead", None); o.instance_type = "COLLECTION"; o.instance_collection = here.collections[0]; S.collection.objects.link(o); o.matrix_world = Matrix([(*(s * np.array((r_[k], f_[k], u_[k]))).tolist(), float(at[k])) for k in range(3)] + [(0, 0, 0, 1)]); said("the bough ahead, scale", round(s, 2))
+joins(); bough_ahead()
 finish("more")

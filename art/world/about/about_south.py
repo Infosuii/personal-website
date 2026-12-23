@@ -88,7 +88,7 @@ def come_home():
     flight([v(1, G(-13.6, -246.4, 9.2), 13, -9, 24, -3), v(10, G(-12.4, -239, 9.6), 17, -11, 24, -4), v(24, G(-8.2, -221, 9.4), 20, -12.5, 23, -2.4), v(40, (-1.6, -199, 12.2), -5, -9.5, 22, 4.2), v(56, (1.9, -177, 9.6), -13, -7.2, 22, 4.6), v(70, (2.6, -157, 5.6), 5, -4.6, 22, -2.6),
             v(83, (1.8, -137, 2.5), 4, -1.2, 22, -4.2), v(96, (-.4, -111, 1.75), -10, .5, 22, -2.2), v(109, (-2., -84, 2.), -4., 1.6, 22.4, 1.6), v(121, (-2.1, -58, 2.35), 8, 1.8, 23, 3.4), v(133, (-1.3, -28, 2.7), 6.4, 1.7, 23.6, 1.8), v(143, (-.35, -7.4, 2.88), 1.5, 1.6, 24, .3), (150, tuple(EYE), rest_, LENS, 0.),
             (240, tuple(EYE), rest_, LENS, 0.), (330, tuple(EYE), rest_, LENS, 0.), v(350, (-.6, -5.5, 4.6), -.3, .6, 24), v(380, (-3.2, -24, 13.), -1.4, -1.8, 23.4), v(420, (-8., -58, 30.), -3., -3.6, 22.6), v(455, (-13., -96, 50.), -4., -3., 22.), v(480, (-16., -122, 64.), -4.4, -.6, 22.)], every=2, marks=[("arrive", 1), ("rest", 150), ("leave", 330)])
-    # soft pink at the very beginning, clear air from there on
+    # clear air throughout: a cherry in bloom brushes past the lens at the beginning (joins.py, blossom)
     u = dial["haze"].outputs[0]
-    for f, d in ((1, .1), (9, .05), (20, .006), (34, .0006), (60, 0.), (470, 0.), (480, 0.)): u.default_value = d; u.keyframe_insert("default_value", frame=f)
+    for f, d in ((1, 0.), (480, 0.)): u.default_value = d; u.keyframe_insert("default_value", frame=f)
 come_home(); said("the way in")
