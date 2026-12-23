@@ -6,7 +6,7 @@ import data from "../shores.json" with { type: "json" };
 const shores = data as Record<string, { name: string; scene?: boolean; dark?: boolean }>;
 
 const taken = new Set<string>();
-export const main: Project[] = projects.slice(0, 6).filter(p => !!p.shore && (!film || filmed.includes(p.shore)) && !!shores[p.shore]?.scene && !taken.has(p.shore) && taken.add(p.shore));
+export const main: Project[] = projects.slice(0, 6).filter(p => !!p.shore && (film ? filmed.includes(p.shore) : !!shores[p.shore]?.scene) && !taken.has(p.shore) && taken.add(p.shore));
 export const others: Project[] = projects.filter(p => !main.includes(p));
 
 export type Stop = { id: string; name: string; shore: string; light: boolean; project?: Project };

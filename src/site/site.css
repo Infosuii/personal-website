@@ -147,8 +147,9 @@ html:has(.site), body:has(.site) { overflow: hidden; height: 100%; overscroll-be
 .site .pins [data-strong="true"] b { font-size: clamp(1.6rem, 2.1vw, 2.4rem); color: var(--strong); }
 
 .site :is(.trail, .steer) { border-radius: 99px; background: rgb(var(--ground) / .88); padding: .1rem .5rem; transition: background .6s; }
-.site .trail { display: flex; align-items: center; padding-inline: 1rem .5rem; margin-left: -1rem; }
-.site .trail li + li::before { content: ""; display: inline-block; width: 2.4rem; height: 1px; background: rgb(var(--words) / .4); vertical-align: middle; }
+.site .trail { display: flex; align-items: center; min-width: 0; padding-inline: 1rem .5rem; margin: 0 1rem 0 -1rem; }
+.site .trail li { display: flex; align-items: center; min-width: 0; white-space: nowrap; }
+.site .trail li + li::before { content: ""; flex: 0 1 auto; width: 2.4rem; min-width: .5rem; height: 1px; background: rgb(var(--words) / .4); }
 .site .trail a { display: inline-flex; align-items: center; gap: .6rem; min-height: 2.75rem; padding-inline: .6rem; opacity: .9; transition: opacity .3s; }
 .site .trail li:first-child a { padding-left: 0; }
 .site .trail a::before { content: ""; width: .55rem; height: .55rem; rotate: 45deg; border: 1px solid currentColor; transition: background .4s; }
@@ -206,6 +207,8 @@ html:has(.site), body:has(.site) { overflow: hidden; height: 100%; overscroll-be
 .site dialog { color: #171b19; }
 
 @media (max-width: 1240px) { .site .trail li + li::before { width: 1.1rem; } .site .trail a { padding-inline: .4rem; } }
+/* Nine stops only have room for all their names on a wide screen. */
+@media (max-width: 1240px) { .site .trail:has(li:nth-child(9)) a:not([aria-current]) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 @media (max-width: 1080px) { .site .pins { display: none; } .site .trail a:not([aria-current]) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
 @media (max-width: 900px) { .site .page { width: min(60vw, 44rem); } .site .notes { width: 100vw; } .site nav > a:not(:first-of-type) { display: none; } }
 @media (max-height: 700px) { .site h1, .site h2 { font-size: clamp(3rem, 12vh, 6rem); } .site .line { margin-top: 1em; } .site .result { margin-top: 1em; } .site .acts { margin-top: 1.2em; } }

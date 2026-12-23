@@ -83,7 +83,7 @@ const places: Record<string, Pick<Rest, "words" | "mist"> & Partial<Rest>> = {
   riders: { words: "light", mist: [.04, .08, .09] },
   peaks: { words: "light", mist: [.04, .09, .14] },
   college: { words: "dark", mist: [.9, .94, .88], veil: [.44, .8] },
-  about: { words: "dark", mist: [.97, .9, .9] },
+  about: { words: "dark", mist: [.97, .9, .9], veil: [.33, .55] },
 };
 for (const [shore, look] of Object.entries(places)) { const r = place(shore, look); if (r) rests[shore] = r; }
 

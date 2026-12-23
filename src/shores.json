@@ -5,7 +5,7 @@
   "riders": {"name": "Rain on the cedar road", "scene": true, "dark": true},
   "terraces": {"name": "The river of lanterns", "scene": true, "dark": true},
   "chess960": {"name": "The garden of 960"},
-  "peaks": {"name": "Ninety stones"},
+  "peaks": {"name": "Ninety stones", "dark": true},
   "scales": {"name": "The gate on the water"},
   "pass": {"name": "The golden pass"},
   "frontline": {"name": "The lit village"},
