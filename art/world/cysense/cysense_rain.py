@@ -55,7 +55,7 @@ def wet_places():
     P = np.stack([by_board(a, b, 2.08 + .42 * (1 - abs(b) / .8)) for a, b in zip(r.uniform(-2, 2, 260), r.uniform(-.78, .3, 260))]); splashes("Rain on the shakes", P, (.012, .03), 5)
 
 def aloft():
-    snow = bit("flake", mote_("Snowflake", .55), .017); o = drifting("Snow above the pass", 9000, snow, (-2.6, -1.6, -2.4), box=(44, 44, 30), tints=[C_("#f4fbff"), C_("#dcebf2")], size=(.7, 1.7), wobble=.7, spin=1.2, near=(1.5, 3.5), seed=8, ahead=.4); swell(o, (1, 392, 428), (0., 0., 1.))
+    snow = bit("flake", fluff_("Snowflake", .7), .016); o = drifting("Snow above the pass", 9000, snow, (-2.6, -1.6, -2.4), box=(44, 44, 30), tints=[C_("#f4fbff"), C_("#dcebf2")], size=(.7, 1.7), wobble=.7, spin=1.2, near=(1.5, 3.5), seed=8, ahead=.4); swell(o, (1, 392, 428), (0., 0., 1.))
     leaves_ = drifting("Torn cedar and maple", 150, bit("leaf", mote_("Torn leaf"), .2), (-4.6, -2.2, -1.5), box=(30, 30, 12), tints=[C_("#7d9a3f"), C_("#8f5a24"), C_("#4d6a31")], size=(.3, .62), wobble=.9, spin=3.4, near=(3., 5.5), seed=11, floor=RZ, ahead=.4)
 
 sheets()

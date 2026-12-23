@@ -17,10 +17,9 @@ def scarp(points, sign_, h, step, seed):
     grow("Jade shelves",ledges[:len(pts)*2]-.14*UP,bushes,["#489334","#aaca3b","#62863a"],
          "#193923",(.35,1.24),seed=seed)
 scarp([(-55,116),(-41,116.6),(-32.2,119.6),(-31.5,125),(-31.6,135),(-36,145)],1,10.1,3.1,65)
-scarp([(-39,155),(-33,159),(-31,164),(-29.6,172),(-30,178),(-31,185),(-35,194)],1,19.,4.,82)
-scarp([(-36,189),(-32,197),(-27.5,207),(-29,219),(-35,228),(-41,242)],1,24.,4.8,37)
-scarp([(1,176),(-7,181),(-6.7,191),(-2,199),(-.5,208),(-4,222),(-11,227),(-13,237)],-1,25.,4.,106)
 scarp([(32,26),(24,40),(29,59),(22,69),(26,83),(26,102),(32,119),(37,131)],-1,23.,4.7,194)
+
+# The walls of the canyon beyond the gate have a part of their own, more_canyon.py.
 
 # Keep tall growth out of the travelling lens, including the approach below the ledge.
 def clear(P, w, h):
@@ -45,7 +44,7 @@ def bamboo_hills():
         core = (x<-62-.19*(y-94)) | (x>22+.135*(y-87)) | (y>256) | (y<34)
         core |= ((x>12)&(y>34)&(y<102)) | ((x<-47)&(y<87)) | ((x<-62)&(y<147))
         core &= (np.abs(x)>14)|(y>38)|(y<-9)
-        return core & (grade(x,y)<1.31)&(land.at(x,y)>1.3)&offroad(x,y)
+        return core & (grade(x,y)<1.31)&(land.at(x,y)>1.3)&offroad(x,y)&(land.sample(uncut,x,y)-land.at(x,y)<.6)&(land.sample(uncut,x-1.6,y-1.6)-land.at(x-1.6,y-1.6)<3)&(land.sample(uncut,x+1.6,y-1.6)-land.at(x+1.6,y-1.6)<3)
     x,y = scatter(8200 if quick else 19700,(-146,144,-19,316),forest,83)
     P = xy(x,y,-.81)
     ok = clear(P,7,25)

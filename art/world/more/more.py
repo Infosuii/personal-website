@@ -162,6 +162,7 @@ build("books")
 build("town")
 build("garden")
 build("wood")
+build("canyon")
 veils("Morning", [((-52,177,16),125,16,.42), ((-87,248,35),156,23,.61),
                   ((0,370,37),468,41,.89)], bare("Mist", veil_("#aedec1","#ffe7b6")))
 
@@ -171,7 +172,7 @@ build("wishes")
 def joins():
     veil([(1, "#b9dbb0", .09), (9, "#b9dbb0", .03), (18, "#b9dbb0", .004), (32, None, .0001), (440, None, .0001), (453, "#f3b9bd", .002), (463, "#ffc6c6", .024), (471, "#ffcfca", .26), (477, "#ffcfca", 2.2), (480, "#ffcfca", 3.)], fog="#8fb1b0")
     x, y = scatter(360 if quick else 900, (-44, 8, 176, 262), lambda x, y: (land.at(x, y) > .4) & (np.abs(x-river(y)[0]) < river(y)[1]*1.4+9) & (np.abs(x-river(y)[0]) > river(y)[1]*.55) & (grade(x, y) < 1.7), 411)
-    P = xy(x, y, -.3); P = P[clear(P, 5.6, 11)][:95]; t = np.array([C_(c) for c in ("#ffd3df", "#ffb7cb", "#ffeef1", "#f79fbc")])[np.random.default_rng(3).integers(0, 4, len(P))]
+    P = xy(x, y, -.3); P = P[clear(P, 7.2, 11)][:95]; t = np.array([C_(c) for c in ("#ffd3df", "#ffb7cb", "#ffeef1", "#f79fbc")])[np.random.default_rng(3).integers(0, 4, len(P))]
     if len(P): plant("Cherries of the upper river", P, treecol('sakura', 'forest', 3, 5), np.column_stack([np.random.default_rng(4).normal(0, .05, (len(P), 2)), np.random.default_rng(5).uniform(0, 6.28, len(P))]), np.random.default_rng(6).uniform(.6, 1.05, len(P)), .012, .014, seed=7, tip=t, root=t*.7)
     said("cherries on the upper river", len(P))
     petals = drifting("Blossom in the gorge", 1500 if quick else 5200, bit("petal", mote_("Blossom in the gorge", .9), .042), (1.6, -2.6, -.7), box=(40, 46, 26), tints=[C_("#ffdbe4"), C_("#ffc0d1"), C_("#fff3f3")], size=(.7, 1.5), wobble=.7, spin=2.6, near=(2.2, 4.6), seed=12, ahead=.42)
@@ -180,6 +181,6 @@ def joins():
     g.links.new(n.outputs[0], m.inputs["Scale"]); g.links.new(m.outputs[0], i)
     for f, v in ((1, 0.), (398, 0.), (425, .8), (455, 1.15), (480, 1.5)): n.outputs[0].default_value = v; n.outputs[0].keyframe_insert("default_value", frame=f)
     # the sun finds its way down to the fall, rosy from all that blossom
-    for i, (a, b, p) in enumerate((((-30, 236, 44), (-26, 256, 8), 52000), ((-10, 222, 34), (-20, 244, 6), 26000), ((-22, 205, 40), (-18, 226, 10), 30000))): spot("Rosy light %d" % i, a, b, p, "#ffc4c9", 11.).visible_glossy = False
+    for i, (a, b, p) in enumerate((((-30, 236, 44), (-26, 256, 8), 52000), ((-10, 222, 34), (-20, 244, 6), 26000), ((-22, 205, 40), (-18, 226, 10), 30000))): spot("Rosy light %d" % i, tuple(np.array(b) + 2.2 * (np.array(a) - b)), b, p * 3., "#ffc4c9", 11.).visible_glossy = False
 joins()
 finish("more")

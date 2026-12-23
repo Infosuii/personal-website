@@ -58,8 +58,12 @@ def sill():
     land.Z += (h*front-.5-land.Z)*mask
     lagoon = water("The lip", "#2a7161", .37, flow=(.04,-1.3))
     skin("Sill", xyz(np.array([[-38,-22]]), np.array([[278],[258.7]]), 31.4), lagoon)
+    # White spray, not grey: the fall stands in the shade of its own canyon.
+    plain = _air_heaps
+    globals()["_air_heaps"] = lambda name, C, R, heat, alpha, *a, **k: plain(name, C, np.asarray(R)*1.35, heat, np.asarray(alpha)*.5, *a, **{**k, "lit": "#ffffff", "dark": "#a9d3da", "glow": .25})
     for i,(dx,w,l,z) in enumerate([(-4.4,3.8,6.4,31.5),(.5,7.1,7.6,31.53),(4.2,2.7,5,31.46)]):
         fall("Cataract",(-30+dx,258.8,z),0,w,seed=200+i,throw=l)
+    globals()["_air_heaps"] = plain
 sill()
 
 # The mill run comes out under the palisade and breaks into the red gate pool.
@@ -72,7 +76,23 @@ def sluice():
         k.beam(Q[:-1],Q[1:],.73,1.3,"#757065",kind="stone")
     k.beam(P[:-1]-UP*.59, P[1:]-UP*.59,4.85,.59,"#595643",kind="stone")
     for p,d in zip(P[1:],D[1:]):
-        k.beam(p-UP*14,p-UP*.88,2.6,2.6,"#635e4d",kind="stone")
+        # Piers of fitted stone, every course laid across the one below.
+        r = np.random.default_rng(int(p[1]*7))
+        yaw, top = yaw_to(d), p[2]-.92
+        u, v = np.array([cos(yaw),sin(yaw),0.]), np.array([-sin(yaw),cos(yaw),0.])
+        z, n = top, 0
+        while z > top-13.4:
+            h = r.uniform(.42,.68)
+            grow_ = 1.+.018*n
+            cuts_ = np.sort(np.r_[-1.3,r.uniform(-.75,-.2),r.uniform(.3,.85),1.3])*grow_
+            for a_,b_ in zip(cuts_,cuts_[1:]):
+                for s in (-1,1):
+                    e,f = (u,v) if n%2 else (v,u)
+                    at = p*(1,1,0)+UP*(z-h*.5)+e*(a_+b_)*.5+f*(.66*s*grow_+r.normal(0,.03))
+                    k.box(at,(b_-a_-.05,1.24*grow_,h-.045),["#6f6a58","#5c5847","#7a7461","#666e55","#57604a"][r.integers(0,5)],
+                          yaw+(0. if n%2 else pi/2)+r.normal(0,.016),kind="stone")
+            z -= h
+            n += 1
         k.beam(p-d*2.7-UP*1.1,p+d*2.7-UP*1.1,.68,.62,OLD)
     k.done("Old spillway")
     skin("Race",np.stack([P-D*2, P+D*2],1),water("Race", "#237967", .37, flow=(.75,-1.3)))
@@ -98,6 +118,27 @@ def dye():
     put(t,p.inputs["Emission Color"],earth*(gold*.18))
     put(t,p.inputs["Emission Strength"],1.)
 dye()
+# Beyond the gate the river comes through a canyon. Its walls of split stone (more_canyon.py) stand along this line, rock on the left of it, and the hills make room for them.
+rim_ = bend_([(x, y, 0.) for x, y in ((-36,159), (-31.5,156.2), (-27.4,157.8), (-25.3,161.5), (-24.8,166), (-24.6,172), (-24.6,180), (-24.4,186), (-24.2,191), (-24.6,196), (-24.4,201), (-23,206), (-21.8,210.5),
+    (-22,215), (-24.4,220), (-24.8,225), (-27.6,230), (-31.4,235), (-34.4,240), (-37,245), (-39,249.6), (-39.6,253.6), (-37,256.8), (-33,257.4), (-27,257.4), (-21,256.9), (-16.4,254.6), (-14.3,250), (-14.1,245), (-12.5,240),
+    (-12.1,235), (-12.1,230), (-11.9,225), (-10.4,220), (-8.8,215), (-7.4,210), (-6.8,205), (-8.4,200), (-8.9,195), (-10.2,190), (-11.7,185), (-13.1,180), (-11.8,175), (-8.7,170), (-4.9,165.4), (-.8,162.6), (4,161.8), (9,164))], 560)[:, :2]
+rimlong = np.r_[0, np.cumsum(np.hypot(*np.diff(rim_, axis=0).T))]
+rimleft = np.gradient(rim_, axis=0) @ np.array([[0., 1.], [-1., 0.]]); rimleft /= np.linalg.norm(rimleft, axis=1)[:, None]
+uncut = land.Z.copy()
+def room():
+    i, j = land.x.searchsorted([-60, 24]); u, v = land.y.searchsorted([146, 274])
+    box = np.s_[u:v, i:j]
+    x, y, z = land.X[box], land.Y[box], land.Z[box]
+    best, at_ = np.full(x.shape, 1e9), np.zeros(x.shape, int)
+    for k, (a, b) in enumerate(rim_):
+        d = (x-a)**2+(y-b)**2
+        m = d < best
+        best[m], at_[m] = d[m], k
+    behind = np.sqrt(best)*np.sign((x-rim_[at_,0])*rimleft[at_,0]+(y-rim_[at_,1])*rimleft[at_,1])
+    toe = .5+1.7*np.exp(np.minimum(behind,0)/2.2)+.6*fbm2(x/4,y/4,3,61)
+    low = np.where(behind > 0, z-(z+4.)*ss(5.3,3.7,behind), np.minimum(z,toe))
+    land.Z[box] = z+(low-z)*ss(3,11,rimlong[at_])*ss(rimlong[-1]-2,rimlong[-1]-9,rimlong[at_])
+room()
 land.build("The eight landings",stonewall,{"way":paths,"gold":goldway})
 
 # Deep pools, moving water, and a little white fringe just inside the bank.
@@ -121,8 +162,11 @@ def crossings():
         for x,y,z in (a,b): k.box((x,y,z-.39),(1.55,wide+.64,.77),"#716d60",yaw_to(d),kind="stone")
     span((-32.6,106,5.25),(-19,108,1.12),2.45,1.62)
     span((-46,51,1.05),(-16,45,1.25),2.6,3.15)
-    A,B = (-31.6,184,20),(-5,184,15.6)
-    P = hanging("Listening bridge",A,B,2.4,2.6)
+    A,B = (-26.9,184,20.15),(-9.7,184,15.75)
+    P = hanging("Listening bridge",A,B,1.7,2.6)
+    for x,z,l in ((-28.9,20.02,4.4),(-7.5,15.62,4.8)):
+        for i in range(int(l/.31)): k.box((x-l*.5+.31*(i+.5),184,z),(.27,2.9,.13),OLD)
+        for y in (182.8,185.2): k.box((x,y,z-.2),(l,.24,.26),OLD)
     string_of("Bridge lamps", [P+(0,1.43,1.69)], lamps("Small amber"), 3.5, .85)
     for i,y in [(4,80),(5,111),(7,144)]:
         curve = along(walks[i],.25)

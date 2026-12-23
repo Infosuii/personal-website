@@ -125,6 +125,11 @@ def gusts(name, paths, width=.5, speed=.16, color="#ffffff", power=1.1, alpha=.5
     return mesh(name, np.concatenate(V), np.concatenate(F), bare(name, make), True, np.concatenate(U), {"phase": np.concatenate(A), "k": np.concatenate(K)})
 
 # ================================================================ small things on the wind
+def fluff_(name, glow=.7):
+    """Snow in the air: bright, and soft at its edges."""
+    def make(t):
+        n, i = node(t, "ShaderNodeNewGeometry", "Normal", True), node(t, "ShaderNodeNewGeometry", "Incoming", True); x = t.nodes.new("ShaderNodeMixShader"); put(t, x.inputs[0], smooth(t, .1, .85, n.dot(i).abs()) * .92); t.links.new(t.nodes.new("ShaderNodeBsdfTransparent").outputs[0], x.inputs[1]); t.links.new(emit(t, inst(t, "tip"), glow), x.inputs[2]); return x.outputs[0]
+    return material(name, make)
 mote_ = lambda name, glow=0.: material(name, lambda t: surface(t, inst(t, "tip") * (.7 + .5 * rnd(t)), .6, spec=.2, through=.45) if not glow else emit(t, inst(t, "tip"), glow))
 bits = {}
 def bit(kind, mat, size=1.):
@@ -142,8 +147,8 @@ def drifting(name, n, col, velocity, box=(60, 60, 36), tints=((1, 1, 1),), size=
     r = np.random.default_rng(seed); o = dots(name, r.uniform(0, 1, (n, 3))); tag(o, "size", r.uniform(*size, n)); tag(o, "phase", r.uniform(0, math.tau, n)); tag(o, "kind", r.integers(0, 999, n), "INT"); tag(o, "slow", r.uniform(.75, 1.2, n)); tag(o, "turn", r.uniform(-1, 1, (n, 3)) if spin else np.zeros((n, 3)), "FLOAT_VECTOR"); tag(o, "tip", np.array([C_(c) for c in tints])[r.integers(0, len(tints), n)], "FLOAT_COLOR"); g = Geo(name); T, ph = g.T, g.at("phase"); L = tuple(float(v) for v in box)
     if follow is None: x = g.n("GeometryNodeObjectInfo", transform_space="RELATIVE"); x.inputs["Object"].default_value = cam; eye = E(g.t, x.outputs["Location"], True)
     else: eye = vec(g.t, *map(float, follow))
-    c = eye + (0., L[1] * ahead, 0.); v = tuple(float(a) for a in velocity); inv = tuple(1. / a for a in L); w = g.pos * L + vec(g.t, *v) * (T * g.at("slow")) - c; f = w._v("MULTIPLY", inv)._v("FRACTION"); p = c + (f - .5) * L + vec(g.t, (T * 1.1 + ph).sin(), (T * .9 + ph * 1.7).sin(), (T * 1.4 + ph * 2.3).sin() * .5) * wobble; d = (p - eye).len(); g.move(position=p); k = g.at("size") * smooth(g.t, near[0], near[1], d)
-    if floor is not None: k = k * smooth(g.t, floor, floor + .3, p.split()[2])
+    c = eye + (0., L[1] * ahead, 0.); v = tuple(float(a) for a in velocity); inv = tuple(1. / a for a in L); w = g.pos * L + vec(g.t, *v) * (T * g.at("slow")) - c; f = w._v("MULTIPLY", inv)._v("FRACTION"); p = c + (f - .5) * L + vec(g.t, (T * 1.1 + ph).sin(), (T * .9 + ph * 1.7).sin(), (T * 1.4 + ph * 2.3).sin() * .5) * wobble; g.move(position=p); k = g.at("size") * smooth(g.t, near[0], near[1], (g.pos - eye).len())      # g.pos: where they are after the move
+    if floor is not None: k = k * smooth(g.t, floor, floor + .3, g.pos.split()[2])
     if spin: turn = g.at("turn", "FLOAT_VECTOR") * (T * spin + ph)
     else: q_ = Vector(velocity).to_track_quat("-Z", "Y").to_euler(); turn = vec(g.t, *q_)
     g.dress(col, g.at("kind", "INT"), turn, k); return g.on(o)

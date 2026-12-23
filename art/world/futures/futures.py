@@ -35,9 +35,18 @@ def drift(x,y):
     comb = fbm2(a/8,b/.88,4,35)
     dust = fbm2(a/23,b/5.8,4,31)*.62 + comb*.49 + fbm2(a/2.7,b/.34,3,32)*.16
     return .135*ss(.015,.48,dust-.235+.59*ss(-2.2,-.4,L.at(x,y)))-.032
+def wide_drift(x,y):
+    """From above: long tongues of snow, a few broad and many thin, that wander as the wind does. By the lanterns it becomes the fine drift."""
+    a,b = wind2(x,y)
+    b = b + 11*fbm2(x/85,y/85,3,77)
+    t = fbm2(a/70,b/17,4,31)*.8 + fbm2(a/33,b/4.3,4,35)*.5 + fbm2(a/12,b/1.7,3,32)*.17
+    far = .135*ss(.0,.6,t-.3+.74*ss(-2.6,-.3,L.at(x,y)+.9*fbm2(x/19,y/19,3,12)))-.032
+    out = np.hypot(np.maximum(np.maximum(-57.4-x,x-41.4),0), np.maximum(np.maximum(6.6-y,y-71.4),0))
+    m = ss(17,1,out)
+    return far*(1-m) + drift(x,y)*m
 for name, box, step in (("Near", (-60, 44, 4, 74), .4 if QUICK else .18), ("Far", (-250, 130, -150, 260), 2.4 if QUICK else .48)):
-    D = Land(box, step, drift); near = name == "Near"; hole = (D.X > -57.4) & (D.X < 41.4) & (D.Y > 6.6) & (D.Y < 71.4); D.Z = np.where(hole & (not near), -1.5, D.Z); D.build(name + " drifts", snow)
-    I = Land(box, step * 2, lambda x, y: 0 * x - (0. if near else .02)); I.build(name + " ice", bpy.data.materials.get("Ice") or material("Ice", ice_()), {"dust": ss(-.05, .02, drift(I.X, I.Y)) * .75}, None if near else ~((I.X > -54) & (I.X < 38) & (I.Y > 10) & (I.Y < 68)))
+    near = name == "Near"; lie = drift if near else wide_drift; D = Land(box, step, lie); hole = (D.X > -57.4) & (D.X < 41.4) & (D.Y > 6.6) & (D.Y < 71.4); D.Z = np.where(hole & (not near), -1.5, D.Z); D.build(name + " drifts", snow)
+    I = Land(box, step * 2, lambda x, y: 0 * x - (0. if near else .02)); I.build(name + " ice", bpy.data.materials.get("Ice") or material("Ice", ice_()), {"dust": np.maximum(ss(-.05, .02, lie(I.X, I.Y)) * .75, .5 * ss(-2.4, -.5, L.at(I.X, I.Y) + 1.1 * fbm2(I.X / 9, I.Y / 9, 3, 13)))}, None if near else ~((I.X > -54) & (I.X < 38) & (I.Y > 10) & (I.Y < 68)))
 bank = wind_bank(L)
 said("lake")
 
@@ -99,7 +108,7 @@ winter_hut(L)
 wood_sledge()
 winter_offerings()
 circling_hawk((SP[-1,0],SP[-1,1],67.))
-flake_col = bit("flake",mote_("Lake crystals",.67),.015)
+flake_col = bit("flake",fluff_("Lake crystals",.8),.015)
 drifting("Shore flurries",1050,flake_col,(.49,.17,-.37),box=(43,45,24),
          tints=("#e2ecff","#b0d0f9"), size=(.43,1.18), wobble=.28, spin=1.1,
          near=(3.,6.), floor=.15, seed=452)
