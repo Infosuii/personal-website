@@ -88,6 +88,9 @@ Leave the name off to rebuild all of them. The scripts expect an NVIDIA card.
 
 I'm also rebuilding the island as filmed Blender scenes, in [`art/world`](art/world).
 `npm run dev:film` runs the site with the clips made so far.
+As a flight enters a place, the place's name comes up over the film. What it is made of (embers,
+rain, frost) is set in [`src/film/matter.ts`](src/film/matter.ts), and when it comes and goes in
+`names` in [`src/film/reels.ts`](src/film/reels.ts). [`src/film/title.ts`](src/film/title.ts) draws it.
 
 ## Gallery sources
 
