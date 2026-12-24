@@ -2,7 +2,9 @@ import { launch, Spring } from "../island/guide";
 import type { World as Island } from "../island/world";
 import type { Driver } from "./slides";
 
-export type State = { stop: number; moving: boolean; ink: boolean; read: boolean; ready: boolean; revealing?: boolean; dusk?: boolean; sky?: boolean };
+export type State = { stop: number; moving: boolean; ink: boolean; read: boolean; ready: boolean; revealing?: boolean; dusk?: boolean; sky?: boolean;
+  /** The camera is coming to rest at `stop`, so its words can already come in. */
+  near?: boolean };
 export type Cue = { label: number; x: number; y: number; show: number; lane?: number };
 
 /** What a journey needs from the world, whether it is drawn live or played from film. */
@@ -15,6 +17,8 @@ type World = Pick<Island, "cut" | "resize" | "tone" | "gust" | "seconds" | "ease
   dusk?(page: number): boolean;
   /** The same for the menu, which has the sky behind it. */
   sky?(): boolean | undefined;
+  /** Whether the flight is so close to its end that the words there can come in. */
+  near?(): boolean;
 };
 
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -84,8 +88,11 @@ export class Journey implements Driver {
 
   /** The write-up opens in front of the scene, which stays as it is. */
   open = false;
+  /** Where the write-up was asked for before the camera had quite come to rest. */
+  private asked?: [x: number, y: number];
   /** Opens the write-up: the scene soaks away into a drawing on paper, spreading from the button. */
   read(open: boolean, x = .3, y = .4) {
+    if (this.state.near) this.asked = open ? [x, y] : undefined;
     if (open === this.state.read || this.goal !== this.page) return;
     if (this.open) { this.set({ read: open }); this.wake(); return; }
     this.world.effects.hold(x, y);
@@ -97,6 +104,7 @@ export class Journey implements Driver {
   go(to: number, cut = false) {
     to = clamp(Math.round(to), 0, this.count - 1);
     if (to === this.goal && (!cut || this.goal === this.page)) return;
+    if (to !== this.goal) this.asked = undefined;
     const read = this.state.read;
     if (cut || read || this.still || Math.abs(to - this.page) > 1.001 || this.world.flies?.(this.page, to) === false) {
       this.world.effects.hold(to > this.page ? 1 : 0, .5, 1);
@@ -120,14 +128,18 @@ export class Journey implements Driver {
     const going = Math.sign(this.goal - this.page);
     if (!going) this.go(this.goal + dir);
     else if (dir !== going) this.go(this.goal - going);
-    else if (this.flown > 1.2) this.go(this.goal, true);
+    // There is nothing left to skip once the camera is coming to rest.
+    else if (this.flown > 1.2 && !this.state.near) this.go(this.goal, true);
   }
 
   private arrive() {
     this.pace.set(0);
     this.beat.time = this.beat.frames = 0;
     this.wheel.lock = performance.now() + 420;
-    this.set({ stop: this.goal, moving: false, dusk: undefined, sky: undefined });
+    this.set({ stop: this.goal, moving: false, near: undefined, dusk: undefined, sky: undefined });
+    const asked = this.asked;
+    this.asked = undefined;
+    if (asked) this.read(true, ...asked);
   }
 
   onWheel(e: WheelEvent) {
@@ -182,7 +194,7 @@ export class Journey implements Driver {
     }
     const rest = Math.round(this.page), { ink, read, moving } = this.state;
     this.world.render({ dt, page: this.page, goal: this.goal, stage: this.stage, pointer: this.pointer, still: this.still, veil: .68, ink, read: read && !this.open, focus: this.strip });
-    if (moving) this.set({ dusk: this.world.dusk?.(this.page), sky: this.world.sky?.() });
+    if (moving) this.set({ dusk: this.world.dusk?.(this.page), sky: this.world.sky?.(), ...this.goal !== this.page && this.world.near?.() && { near: true, stop: this.goal } });
     if (this.state.revealing && this.world.uncovered) this.set({ revealing: false });
     this.onCues(this.world.labels(rest).map(({ lane }, label) => {
       const at = this.world.project(rest, label);

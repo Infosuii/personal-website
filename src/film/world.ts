@@ -137,6 +137,11 @@ export class World {
     const [text, kind] = to.project ? [to.name, to.project.category] : to.id === "more" ? ["More projects", "In the bamboo grove"] : ["About me", "Om Dhande"];
     this.title.write({ text, kind, matter: matters[to.shore] }).catch(error => console.info("The next place goes without its name.", error));
   }
+  /** The words of a place come in as the camera slows to a stop there, once its name has cleared away. */
+  near() {
+    const f = this.leg < 0 ? undefined : this.flight(this.leg), now = this.flying[this.leg]?.video?.currentTime ?? 0;
+    return !!f && now >= Math.max(f.land - 2.1, (f.name?.[1] ?? 0) + 1.25);
+  }
   /** How long ago the name of the place ahead came up, and how long ago it began to go. */
   private named(): [number, number] | undefined {
     const f = this.leg < 0 ? undefined : this.flight(this.leg), now = this.flying[this.leg]?.video?.currentTime ?? 0;

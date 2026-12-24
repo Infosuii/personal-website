@@ -112,8 +112,8 @@ export function Site() {
   const [opened, setOpened] = useState(false);
   /** The project view lies over the scene, which can hold still meanwhile. */
   const [laid, setLaid] = useState(false);
-  const { stop, moving, ink, read, ready } = state, here = stops[stop], last = stops.length - 1, settled = ready && !state.revealing, shown = settled && !moving && !read;
-  const chosen = stop === grove ? pick : null;
+  const { stop, moving, ink, read, ready } = state, here = stops[stop], last = stops.length - 1, settled = ready && !state.revealing, shown = settled && (!moving || !!state.near) && !read;
+  const chosen = stop === grove ? pick : null, soaked = useSoaked(shown);
 
   const start = useCallback(() => {
     const j = driver.current;
@@ -250,10 +250,10 @@ export function Site() {
         {(labels[stop] ?? []).map((l, i) => <span key={`${stop}-${i}`} data-strong={l.strong}><em><b>{l.text}</b>{l.note && <i>{l.note}</i>}</em></span>)}
       </div>
 
-      {Signs && ready && !failed && <Suspense><Signs key={here.shore} shore={here.shore} shown={shown} project={here.project} others={others} open={(n, e) => { slide.current = n; if (Exhibit && here.project?.technical) { picked.current = n; look(e); } else setGallery(here.project!); }} visit={(e, p) => travel(e, { pick: p })}/></Suspense>}
+      {Signs && ready && !failed && <Suspense><Signs key={here.shore} shore={here.shore} shown={shown && !moving} project={here.project} others={others} open={(n, e) => { slide.current = n; if (Exhibit && here.project?.technical) { picked.current = n; look(e); } else setGallery(here.project!); }} visit={(e, p) => travel(e, { pick: p })}/></Suspense>}
 
       <header className="bar" data-tone={sky === undefined || sky === light ? undefined : sky ? "light" : "dark"} inert={!ready}>
-        <a href="#home" className="brand" aria-label="Om Dhande, home" onClick={e => travel(e, { stop: 0 })}><Crest/><span data-shown={stop > 0 && !moving}>Om Dhande</span></a>
+        <a href="#home" className="brand" aria-label="Om Dhande, home" onClick={e => travel(e, { stop: 0 })}><Crest/><span data-shown={stop > 0 && (!moving || !!state.near)}>Om Dhande</span></a>
         <nav aria-label="Main">
           <button type="button" aria-haspopup="dialog" aria-keyshortcuts="/" title="Search projects (/)" onClick={() => setIndex(true)}>Projects</button>
           <a href={cvPath} target="_blank" rel="noopener">CV</a>
@@ -280,7 +280,7 @@ export function Site() {
       {here.project && <Lead key={here.id} project={here.project} shown={shown} look={look} open={() => { slide.current = 0; setGallery(here.project!); }}/>}
       {here.project?.technical && (Exhibit && !failed ? ready && <Suspense><Exhibit key={`${here.id}-notes`} project={here.project} shore={here.shore} shown={read && settled} first={pressed} settle={setLaid} close={close} zoom={n => { slide.current = n; setGallery(here.project!); }}/></Suspense> : <Notes key={`${here.id}-notes`} project={here.project} shown={read && settled} close={close}/>)}
 
-      {stop === grove && <section className="page" data-scroll data-shown={shown && !chosen} inert={!shown || !!chosen} aria-labelledby="more-title">
+      {stop === grove && <section className="page" data-scroll data-shown={soaked && !chosen} inert={!shown || !!chosen} aria-labelledby="more-title">
         <div className="story">
           <h2 id="more-title" tabIndex={-1}>More projects</h2>
           <ol className="strips" data-scroll>
@@ -295,7 +295,7 @@ export function Site() {
       </section>}
       {chosen && <Other key={chosen.id} project={chosen} shown={shown} open={() => { slide.current = 0; setGallery(chosen); }} back={e => travel(e, {})}/>}
 
-      {here.id === "about" && <section className="page" data-scroll data-shown={shown} inert={!shown} aria-labelledby="about-title">
+      {here.id === "about" && <section className="page" data-scroll data-shown={soaked} inert={!shown} aria-labelledby="about-title">
         <div className="story">
           <h2 id="about-title" tabIndex={-1}>About me</h2>
           <p className="line">{about.intro}</p>
@@ -309,7 +309,7 @@ export function Site() {
       </section>}
       {here.id === "about" && (Me && !failed ? ready && <Suspense><Me shore={here.shore} shown={read && settled} settle={setLaid} close={close} visit={(e, id) => travel(e, spot(`#${id}`))}/></Suspense> : <AboutNotes shown={read && settled} close={close} visit={(e, id) => travel(e, spot(`#${id}`))}/>)}
 
-      <p className="skip" data-shown={moving} aria-hidden="true">Scroll again to skip</p>
+      <p className="skip" data-shown={moving && !state.near} aria-hidden="true">Scroll again to skip</p>
       <footer className="bar" inert={!ready}>
         <ol className="trail" aria-label="Stops">
           {stops.map((s, i) => <li key={s.id}><a href={`#${s.id}`} aria-current={i === stop ? "step" : undefined} onClick={e => travel(e, { stop: i })}><span>{s.name}</span></a></li>)}
