@@ -76,6 +76,8 @@ uniform vec2 uPixel,uSize;
 float h(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float sq(float x){return x*x;}
 float sat(float x){return clamp(x,0.,1.);}
+// Forms get an outline only where it is known how far away they are.
+#define LINED mix(uDeep.y,uDeep.x,uMix)
 ${painted}
 vec3 sheet(vec2 uv,vec2 q){
   vec3 c=inked(uv),paper=vec3(.952,.936,.89);
@@ -130,6 +132,7 @@ export function picture(renderer: T.WebGLRenderer) {
     uniforms: { ...film, ...look, ...sumi.uniforms, uNoise: shared.uNoise, uTime: shared.uTime, uAspect: { value: 1 }, uPixel: { value: new T.Vector2(1, 1) }, uSize: { value: new T.Vector2(1, 1) }, uBefore: { value: before.texture as T.Texture | null } },
     fragmentShader: composite,
   });
+  for (const pass of [final, lit]) pass.prepare(renderer);
   return {
     film, look, dusk, reach,
     resize(w: number, h: number) {

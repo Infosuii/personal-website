@@ -59,9 +59,11 @@ npm run projects -- help
   draws it.
 - There are two copies of the film. The light one is in this repository. The full one, at
   2560 by 1440, takes 1.5 GB, which is too much for git, so without its files the site
-  only has the light one. A visitor starts with the light copy, and the full one takes over
-  while they look around, if their graphics card can keep up. On a fast line it comes at
-  once ([`quality.ts`](src/film/quality.ts)). `?film=light` and `?film=full` pick one.
+  only has the light one. The first place is painted in ink while its film loads, and opens
+  in full quality as soon as that will play to its end ([`player.ts`](src/film/player.ts)). A
+  flight sets off once the rest of it will get here in time. On a line below about 40 Mbit/s
+  the light copy comes first and the full one takes over later, and a weak graphics card
+  keeps the light one ([`quality.ts`](src/film/quality.ts)). `?film=light` and `?film=full` pick one.
 - A browser that can't play AV1, or has no WebCodecs, gets still pictures and turns the
   page between them. Without WebGL the pictures in `public/stills/` take over. With
   reduced motion nothing flies. Phones get a short note with contact links.

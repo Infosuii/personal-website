@@ -1,5 +1,6 @@
 import * as T from "three";
 import { clamp } from "../island/globals";
+import { Pieces } from "./pieces";
 import { loads } from "./quality";
 import type { Clip } from "./reels";
 import { Spool } from "./spool";
@@ -17,10 +18,12 @@ export class Layer {
   fine = false;
   /** A second copy of a loop, so its start can fade in over its end. */
   twin?: Layer;
+  /** Done once all of the film is here, if it could be opened before that. */
+  whole?: Promise<unknown>;
   /** How close everything in a still picture is. */
   readonly near?: T.Texture;
   constructor(readonly clip: Clip, private readonly source: HTMLVideoElement | ImageBitmap | Spool, near?: ImageBitmap, private readonly closed: () => void = () => {}) {
-    if (source instanceof Spool) { this.spool = source; this.texture = source.texture; return; }
+    if (source instanceof Spool) { this.spool = source; this.whole = source.whole; this.texture = source.texture; return; }
     if (source instanceof HTMLVideoElement) {
       this.video = source;
       this.texture = new T.VideoTexture(source);
@@ -79,6 +82,7 @@ export async function fetched(src: string | string[], progress: (n: number) => v
     const answer = await fetch(url, { signal: stop.signal });
     if (!answer.ok || !answer.body) throw new Error(`Could not load ${url}: ${answer.status}`);
     const size = Number(answer.headers.get("content-length")) || 24e6, got: BlobPart[] = [], reader = answer.body.getReader();
+    loads.expect(size);
     // A part of a clip has no type of its own.
     const says = answer.headers.get("content-type") ?? "";
     if (/^(image|video)\//.test(says)) type = says;
@@ -103,17 +107,72 @@ const ready = (v: HTMLVideoElement) => new Promise<void>((yes, no) => {
   check();
 });
 
+const screen = (url: string, from?: number) => {
+  const v = document.createElement("video");
+  v.muted = v.playsInline = true;
+  v.preload = "auto";
+  v.src = url;
+  if (from) v.currentTime = from;
+  return v;
+};
+const picture = (b: Blob) => createImageBitmap(b, { imageOrientation: "flipY" }), depth = async (clip: Clip) => clip.near ? picture(await fetched(clip.near)) : undefined;
+
+const kind = 'video/mp4; codecs="av01.0.12M.10"';
+/** Whether this browser plays a film that is still arriving. */
+export const early = typeof MediaSource !== "undefined" && MediaSource.isTypeSupported(kind);
+/** How much of a loop's length its rest may take to arrive, once it plays. Lines are not steady. */
+const steady = .85;
+
+/** Opens the full copy of a loop as soon as it will play to its end without a stop, and hands over the whole film later. Gives up if that would take longer than somebody has patience for. */
+export async function hurried(clip: Clip, patience: number, stop: AbortController, progress: (n: number) => void = () => {}) {
+  const media = new MediaSource(), url = URL.createObjectURL(media), v = screen(url, clip.from), pieces = new Pieces(), from = clip.from ?? 0, all: BlobPart[] = [], begun = performance.now();
+  loads.start();
+  loads.expect(clip.weight!);
+  let here = 0, open = false, fed: Promise<unknown> = new Promise(yes => media.addEventListener("sourceopen", yes, { once: true })), sink: SourceBuffer;
+  const feed = (piece?: Uint8Array<ArrayBuffer>) => fed = fed.then(() => new Promise<void>((yes, no) => {
+    if (media.readyState !== "open") return yes();
+    if (!piece) { media.endOfStream(); return yes(); }
+    sink ??= media.addSourceBuffer(kind);
+    sink.onupdateend = () => yes();
+    sink.onerror = () => no(new Error("The film would not play while it was arriving"));
+    sink.appendBuffer(piece);
+  }));
+  const near = depth(clip);
+  return new Promise<{ first: Layer; whole: Promise<Blob> }>((yes, no) => {
+    const whole = (async () => {
+      for (const part of clip.full!) {
+        const answer = await fetch(part, { signal: stop.signal });
+        if (!answer.ok || !answer.body) throw new Error(`Could not load ${part}: ${answer.status}`);
+        for (const reader = answer.body.getReader(); ;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          all.push(value as Uint8Array<ArrayBuffer>);
+          here += value.length;
+          loads.add(value.length);
+          for (const piece of pieces.add(value as Uint8Array<ArrayBuffer>)) feed(piece).catch(no);
+          if (open || !pieces.seconds) continue;
+          const gone = (performance.now() - begun) / 1e3, wait = Math.max(0, loads.takes(clip.weight! - here) - (pieces.seconds - from) * steady), ahead = Math.min(1, pieces.ready / (from + 1));
+          if (wait > patience && here > 3e6 && gone > 1) throw new Error("It would take too long");
+          progress(Math.min(ahead, gone / (gone + wait)));
+          if (ahead < 1 || wait > 0) continue;
+          open = true;
+          fed.then(() => ready(v)).then(async () => yes({ first: new Layer(clip, v, await near, () => { URL.revokeObjectURL(url); void near.then(n => n?.close()); }), whole })).catch(no);
+        }
+      }
+      feed().catch(no);
+      return new Blob(all, { type: "video/mp4" });
+    })().finally(() => loads.stop());
+    whole.catch(no);
+  }).catch(error => { stop.abort(); v.removeAttribute("src"); v.load(); URL.revokeObjectURL(url); throw error; });
+}
+
 export async function layer(clip: Clip, blob: Blob): Promise<Layer> {
-  const picture = (b: Blob) => createImageBitmap(b, { imageOrientation: "flipY" }), near = clip.near ? await picture(await fetched(clip.near)) : undefined;
+  const near = await depth(clip);
   if (blob.type.startsWith("image/")) return new Layer(clip, await picture(blob), near, () => near?.close());
   // The clip stays in memory for as long as its address does.
   let users = 0;
   const url = URL.createObjectURL(blob), closed = () => { if (--users <= 0) { URL.revokeObjectURL(url); near?.close(); } }, open = async () => {
-    const v = document.createElement("video");
-    v.muted = v.playsInline = true;
-    v.preload = "auto";
-    v.src = url;
-    if (clip.from) v.currentTime = clip.from;
+    const v = screen(url, clip.from);
     users++;
     try { await ready(v); } catch (error) { v.removeAttribute("src"); v.load(); closed(); throw error; }
     return new Layer(clip, v, near, closed);

@@ -29,6 +29,15 @@ void main(){
   gl_FragColor=vec4(clamp(vec3(y+1.5748*r,y-.1873*b-.4681*r,y+1.8556*b),0.,1.),1.);
 }`;
 
+const mixer = () => new Pass({ fragmentShader: blend, uniforms: { uA: { value: null }, uB: { value: null }, uPart: { value: 0 } } });
+const developer = (width: number, height: number, deep: boolean) => new Pass({
+  fragmentShader: develop,
+  uniforms: { uDeep: { value: deep ? 1 : 0 }, ...Object.fromEntries(["uY", "uU", "uV"].map((n, i) => { const t = new T.DataTexture(null, i ? width / 2 : width, i ? height / 2 : height, T.RedIntegerFormat, deep ? T.UnsignedShortType : T.UnsignedByteType); t.unpackAlignment = deep ? 2 : 1; return [n, { value: t }]; })) },
+});
+let prepared: Pass[] | undefined;
+/** Has the graphics card get ready for flights before there is one. */
+export function prepare(renderer: T.WebGLRenderer) { (prepared ??= [mixer(), developer(2, 2, true)]).forEach(p => p.prepare(renderer)); }
+
 /** Whether this browser can unpack a film by itself. */
 export const winds = typeof VideoDecoder !== "undefined" && typeof Worker !== "undefined";
 
@@ -47,9 +56,9 @@ export class Spool {
   readonly whole: Promise<void>;
   private arrive!: () => void;
   private got = 0;
-  private readonly begun = performance.now();
+  private bytes = 0;
   private readonly target: T.WebGLRenderTarget;
-  private readonly mixed = new Pass({ fragmentShader: blend, uniforms: { uA: { value: null }, uB: { value: null }, uPart: { value: 0 } } });
+  private readonly mixed = mixer();
   private developer?: Pass;
   private readonly arrived = new Map<number, VideoFrame | Planes>();
   /** The groups that are here, and those among them with frames left out, because they had gone by or went by too fast to be seen. */
@@ -63,8 +72,8 @@ export class Spool {
   /** Whether the moment asked for last could not be shown, not even nearly. */
   late = true;
 
-  /** Opens a film as soon as its first frames have arrived. The rest keeps coming. */
-  static async open(parts: string[], stop: AbortSignal) {
+  /** Opens a film as soon as its first frames have arrived. The rest keeps coming: about this many bytes in all. */
+  static async open(parts: string[], size: number, stop: AbortSignal) {
     const worker = new Unwind();
     loads.start();
     try {
@@ -73,11 +82,11 @@ export class Spool {
         worker.onerror = e => no(new Error(e.message));
         stop.addEventListener("abort", () => no(new Error("Nobody is waiting for this film any more")));
         worker.postMessage({ film: parts.map(p => new URL(p, location.href).href) } satisfies Order);
-      }));
+      }), size);
     } catch (error) { worker.terminate(); loads.stop(); throw error; }
   }
 
-  private constructor(private readonly worker: Worker, private readonly about: About) {
+  private constructor(private readonly worker: Worker, private readonly about: About, private readonly size: number) {
     this.target = new T.WebGLRenderTarget(about.width, about.height, { depthBuffer: false, generateMipmaps: false });
     this.texture = this.target.texture;
     let done = false;
@@ -87,19 +96,22 @@ export class Spool {
         if (this.wanted.includes(Math.floor(data.at / about.group))) this.arrived.set(data.at, data.picture);
         else this.drop(data.picture);
       } else if ("group" in data) { if (this.wanted.includes(data.group)) this.here.add(data.group); }
-      else if ("got" in data) { this.got = data.got; loads.add(data.bytes); if (this.complete) this.arrive(); }
+      else if ("got" in data) { this.got = data.got; this.bytes += data.bytes; loads.add(data.bytes); if (this.complete) this.arrive(); }
       else if ("error" in data) { console.info("The film stopped unwinding.", data.error); this.failed = true; this.arrive(); }
     };
   }
 
   /** Whether all of the film is here. */
   get complete() { return this.got >= this.about.count; }
-  /** Whether somebody can set off now. The film may still be on its way, as long as it gets here before it is needed. */
-  able(back: boolean) {
-    const { count, group, rate } = this.about, left = count - this.got;
-    if (this.failed || !left) return !this.failed;
-    return !back && this.got >= group * 2 && left / this.got * (performance.now() - this.begun) / 1e3 < count / rate * .9;
+  /** About how many seconds it takes until somebody can set off, on a flight that lasts this long. The film may still be arriving then, as long as each moment of it gets here before it is due. */
+  left(back: boolean, seconds: number) {
+    const { count, group } = this.about, { got, bytes, size } = this;
+    // The first frames are much heavier than most, so they say little about the rest.
+    const rest = got < group * 8 ? Math.max(0, size - bytes) : bytes / got * (count - got);
+    return this.complete ? 0 : Math.max(got < group * 4 ? .1 : 0, loads.takes(rest) - (back ? 0 : seconds));
   }
+  /** How fast it can go on from a moment without running out of film. */
+  most(time: number) { return this.complete ? Infinity : Math.max(0, this.got / this.about.rate - time - .6) * 1.5; }
 
   private find(at: number) { return shelf.find(s => s.of === this && s.at === at); }
 
@@ -172,7 +184,7 @@ export class Spool {
         renderer.initTexture(s.texture);
       } else {
         const { data, deep } = picture, make = deep ? Uint16Array : Uint8Array, size = deep ? 2 : 1, y = width * height;
-        const p = this.developer ??= new Pass({ fragmentShader: develop, uniforms: { uDeep: { value: deep ? 1 : 0 }, ...Object.fromEntries(["uY", "uU", "uV"].map((n, i) => { const t = new T.DataTexture(null, i ? width / 2 : width, i ? height / 2 : height, T.RedIntegerFormat, deep ? T.UnsignedShortType : T.UnsignedByteType); t.unpackAlignment = size; return [n, { value: t }]; })) } });
+        const p = this.developer ??= developer(width, height, deep);
         for (const [n, from, long] of [["uY", 0, y], ["uU", y, y / 4], ["uV", y * 1.25, y / 4]] as const) { const t = p.uniforms[n].value as T.DataTexture; t.image.data = new make(data, from * size, long); t.needsUpdate = true; }
         p.render(renderer, s.plate!);
       }

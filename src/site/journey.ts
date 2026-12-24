@@ -9,8 +9,8 @@ export type State = { stop: number; moving: boolean; ink: boolean; read: boolean
   hint?: string };
 export type Cue = { label: number; x: number; y: number; show: number; lane?: number };
 
-/** A flight that can follow the scrolling: the second it lands, the second it stands at now, which place on the page a second is, how fast it may run there, and a way to show one. */
-type Reel = { land: number; now?: number; at(time: number): number; most(time: number): number; show(time: number, speed: number): number };
+/** A flight that can follow the scrolling: the second it lands, the second it stands at now, which place on the page a second is, how fast it may run there either way, and a way to show one. */
+type Reel = { land: number; now?: number; at(time: number): number; most(time: number, back?: boolean): number; show(time: number, speed: number): number };
 
 /** What a journey needs from the world, whether it is drawn live or played from film. */
 type World = Pick<Island, "cut" | "resize" | "tone" | "gust" | "seconds" | "ease" | "act" | "guided" | "perform" | "render" | "uncovered" | "turning" | "project" | "cue" | "dispose"> & {
@@ -18,6 +18,8 @@ type World = Pick<Island, "cut" | "resize" | "tone" | "gust" | "seconds" | "ease
   labels(i: number): { lane?: number }[];
   /** Says no when there is no way to fly from here to there. */
   flies?(from: number, to: number): boolean;
+  /** About how many seconds it takes until there is one, while its film is still loading. */
+  soon?(from: number, to: number): number | undefined;
   /** Whether it is dark enough on the way there that words over the picture have to be light. */
   dusk?(page: number): boolean;
   /** The same for the menu, which has the sky behind it. */
@@ -26,6 +28,8 @@ type World = Pick<Island, "cut" | "resize" | "tone" | "gust" | "seconds" | "ease
   near?(): boolean;
   /** The flight after a stop, if it can follow the scrolling. */
   reel?(k: number): Reel | undefined;
+  /** Whether the first place is on the sheet already, in ink. */
+  sketched?: boolean;
 };
 
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -43,6 +47,8 @@ export class Journey implements Driver {
   private readonly wheel = { at: 0, size: 0, sum: 0, lock: 0, hold: false };
   /** The flight somebody is scrolling through: the second it shows, how fast it runs, the second the wheel asks for, how long the wheel has been still, and which way it went last. `auto` is its direction when it goes by itself, after a key or a link. */
   private ride?: { k: number; time: number; speed: number; aim: number; idle: number; way: number; auto: number };
+  /** Where somebody wants to go as soon as the film of the way there is here, since when, and how much of the wait is over. */
+  private wish?: { to: number; since: number; part: number };
   private pointer?: { x: number; y: number };
   private state: State;
   private strip = -1;
@@ -66,10 +72,10 @@ export class Journey implements Driver {
     this.onState(s);
   }
 
-  /** The first picture soaks through the paper from the seal. */
+  /** The first picture soaks through the paper, or the drawing on it, from the seal. */
   begin(x: number, y: number, read: boolean) {
     this.world.cut(this.page);
-    this.world.effects.paper(x, y);
+    this.world.effects[this.world.sketched ? "hold" : "paper"](x, y);
     this.set({ ready: true, revealing: !this.still, read });
     this.wake();
   }
@@ -87,7 +93,7 @@ export class Journey implements Driver {
     if (still && (this.ride || this.page !== this.goal)) this.go(this.goal, true);
     this.wake();
   }
-  setBusy(busy: boolean) { this.busy = busy; this.wake(); }
+  setBusy(busy: boolean) { this.busy = busy; if (busy) this.stay(); this.wake(); }
 
   setInk(ink: boolean, x = .9, y = .94) {
     if (ink === this.state.ink) return;
@@ -105,6 +111,7 @@ export class Journey implements Driver {
     if (this.state.near) this.asked = open ? [x, y] : undefined;
     if (this.asked && this.ride) this.board(this.state.stop, this.state.stop > this.ride.k ? 1 : -1);
     if (open === this.state.read || this.goal !== this.page) return;
+    this.stay();
     if (this.open) { this.set({ read: open }); this.wake(); return; }
     this.world.effects.hold(x, y);
     this.set({ read: open, revealing: !this.still });
@@ -114,10 +121,17 @@ export class Journey implements Driver {
   /** One stop along flies there. Anything further turns the page through ink. */
   go(to: number, cut = false) {
     to = clamp(Math.round(to), 0, this.count - 1);
+    if (this.wish?.to === to && !cut) return;
+    this.stay();
     if (!cut && (this.ride || Math.abs(to - this.page) === 1) && this.board(to, to > (this.ride?.k ?? this.page - .5) ? 1 : -1)) return;
     if (to === this.goal && !this.ride && (!cut || this.goal === this.page)) return;
     if (to !== this.goal) this.asked = undefined;
     const read = this.state.read;
+    if (!cut && !read && !this.still && Math.abs(to - this.page) === 1 && this.world.soon?.(this.page, to) !== undefined) {
+      this.wish = { to, since: performance.now(), part: 0 };
+      this.wake();
+      return;
+    }
     if (cut || read || this.still || Math.abs(to - this.page) > 1.001 || this.world.flies?.(this.page, to) === false) {
       this.world.effects.hold(to > this.page ? 1 : 0, .5, 1);
       this.page = this.goal = to;
@@ -133,6 +147,19 @@ export class Journey implements Driver {
     }
     this.wake();
   }
+  /** Stays put until the film of the way there is here, and then sets off by itself. If that would take too long, the page turns instead. */
+  private wait(w: NonNullable<Journey["wish"]>) {
+    const { to, since } = w, left = this.world.soon?.(this.page, to), gone = (performance.now() - since) / 1000;
+    if (left && gone + left < 14) {
+      w.part = Math.max(w.part, gone / (gone + left));
+      this.set({ hint: `Loading the way there, ${Math.floor(w.part * 100)}%` });
+      return;
+    }
+    this.stay();
+    if (left || !this.board(to, to > this.page ? 1 : -1)) this.go(to, true);
+  }
+  /** Nobody wants to leave any more. */
+  private stay() { if (this.wish) { this.wish = undefined; this.set({ hint: undefined }); } }
   next() { this.push(1); }
   previous() { this.push(-1); }
 
@@ -175,10 +202,10 @@ export class Journey implements Driver {
   private steer(dt: number) {
     const r = this.ride!, reel = this.world.reel?.(r.k);
     if (!reel) { this.go(this.goal, true); return; }
-    const { land } = reel, before = r.speed, pull = 4, most = reel.most(r.time);
+    const { land } = reel, before = r.speed, pull = 4, most = reel.most(r.time, (r.auto || r.aim - r.time) < 0);
     r.idle += dt;
     this.flown += dt;
-    if (r.auto) { r.aim = r.auto > 0 ? land : 0; r.speed += (r.auto * (r.auto > 0 ? 1 : Math.min(1.3, most)) - r.speed) * (1 - Math.exp(-3 * dt)); }
+    if (r.auto) { r.aim = r.auto > 0 ? land : 0; r.speed += (r.auto * Math.min(r.auto > 0 ? 1 : 1.3, most) - r.speed) * (1 - Math.exp(-3 * dt)); }
     else {
       // Between two places the film never quite stops, or rain and leaves would hang in the air. Close to one it settles there.
       if (r.idle > .35) r.aim = r.aim > land - (r.way > 0 ? 1.4 : .5) ? land : r.aim < (r.way < 0 ? 1.4 : .2) ? 0 : r.aim + .1 * dt;
@@ -267,6 +294,7 @@ export class Journey implements Driver {
     if (document.hidden) return;
     const dt = Math.min(.05, this.last ? (now - this.last) / 1000 : 1 / 60);
     this.last = now;
+    if (this.wish) this.wait(this.wish);
     if (this.ride) this.steer(dt);
     else if (this.goal !== this.page) {
       const k = Math.floor(Math.min(this.page, this.goal) + 1e-6), dir = Math.sign(this.goal - this.page), before = this.page;

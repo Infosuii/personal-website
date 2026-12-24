@@ -11,8 +11,9 @@ async function ready(page: Page) {
 }
 async function at(page: Page, id: string) {
   await expect(page.locator("main.site")).toHaveAttribute("data-moving", "false", { timeout: 25000 });
+  // Somebody who sets off before the film of the way is here waits for it first.
+  await expect(page.locator(`section.page[data-shown="true"] #${id}-title`)).toHaveCount(1, { timeout: 40000 });
   await expect(page.locator(`#${id}-title`)).toBeVisible();
-  await expect(page.locator(`section.page[data-shown="true"] #${id}-title`)).toHaveCount(1);
 }
 /** Whether flights run here. Without a graphics card the site shows still scenes. */
 const flies = (page: Page) => page.getByRole("button", { name: "Pause motion" }).count().then(Boolean);
@@ -90,7 +91,7 @@ test("a flight follows the scrolling, forwards and back", async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`#${main[0].id}$`));
 });
 
-test("on an ordinary line the full film takes over from the light one", async ({ page }) => {
+test("on an ordinary line a place opens with the full film", async ({ page }) => {
   test.setTimeout(60000);
   test.skip(!existsSync("src/film/full/capital.0"), "The full film isn't here");
   type Shown = { world?: { player: { top?: { fine: boolean; video?: unknown } } } };
@@ -101,8 +102,9 @@ test("on an ordinary line the full film takes over from the light one", async ({
   await ready(page);
   test.skip(!await flies(page), "Still scenes");
   test.skip(!await page.evaluate(async () => (await navigator.mediaCapabilities.decodingInfo({ type: "file", video: { contentType: 'video/mp4; codecs="av01.0.12M.10"', width: 2560, height: 1440, bitrate: 5e7, framerate: 60 } })).smooth), "Too much for this graphics card");
-  await expect.poll(shown, { timeout: 15000 }).toBe("light");
-  await expect.poll(shown, { timeout: 30000 }).toBe("full");
+  // It may still be the picture dissolving into the film, but never the light copy.
+  await expect.poll(shown, { timeout: 5000 }).not.toBe("still");
+  expect(await shown()).toBe("full");
 });
 
 test("search opens any project, moves focus to it, and Back returns", async ({ page }) => {

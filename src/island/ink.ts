@@ -108,8 +108,11 @@ void main(){
   gl_FragColor=vec4(sum.xy/total,clamp((hair/laid-.5)*2.4+.5,0.,1.),here.z*(here.w>.5?1.:-1.));
 }`;
 
-/** Paper, washes and line. Runs at full size inside the last pass. */
+/** Paper, washes and line. Runs at full size inside the last pass. `LINED` says how much of the line to draw. */
 export const painted = /* glsl */`
+#ifndef LINED
+#define LINED 1.
+#endif
 uniform sampler2D uWash,uDepth,uGrain;
 uniform vec2 uLens;
 ${anchored}
@@ -150,7 +153,7 @@ vec3 inked(vec2 uv){
     // Loaded at the start of a stroke, starved at the end of it.
     float dry=smoothstep(.2,.5,hair+.55*(g.r-.4)+.4*exp(-d*.05));
     float small=smoothstep(.045,.16,contour(hand,px*press,mid)),big=smoothstep(.1,.45,contour(hand,px*press*2.2,mid));
-    line=(small*.7*order+big*.62*mix(.3,1.,order))*dry*mix(.16,1.,exp(-d*.012))*step(d,900.);
+    line=(small*.7*order+big*.62*mix(.3,1.,order))*dry*mix(.16,1.,exp(-d*.012))*step(d,900.)*LINED;
   }
   float red=smoothstep(.3,.7,w.y);
   ink=1.-(1.-sat(ink))*(1.-sat(line)*(1.-.45*red));
@@ -177,6 +180,7 @@ export function ink(renderer: T.WebGLRenderer, scene: T.WebGLRenderTarget) {
   const tensor = new Pass({ uniforms: map(), fragmentShader: grain });
   const blur = new Pass({ uniforms: { ...map(), uWay: { value: new T.Vector2() } }, fragmentShader: settle });
   const brush = new Pass({ uniforms: { ...map(), uFlow: { value: flow[0].texture }, uNoise: shared.uNoise, uSize: { value: 1 }, uUnproject: unproject, uEye: eye }, fragmentShader: strokes });
+  for (const pass of [first, tensor, blur, brush]) pass.prepare(renderer);
   const run = (p: Pass, from: T.WebGLRenderTarget, to: T.WebGLRenderTarget) => { p.uniforms.uMap.value = from.texture; p.uniforms.uTexel.value.set(1 / from.width, 1 / from.height); p.render(renderer, to); };
   return {
     /** What the last pass needs to finish the sheet. */

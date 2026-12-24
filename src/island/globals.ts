@@ -87,6 +87,8 @@ export class Pass {
     this.scene.add(mesh);
   }
   get uniforms() { return this.material.uniforms; }
+  /** Has the graphics card get ready for it, so the first time doesn't take longer than the others. */
+  prepare(renderer: T.WebGLRenderer) { renderer.compile(this.scene, flat); }
   render(renderer: T.WebGLRenderer, target: T.WebGLRenderTarget | null) {
     renderer.setRenderTarget(target);
     renderer.render(this.scene, flat);

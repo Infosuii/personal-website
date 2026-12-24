@@ -98,7 +98,7 @@ function Other({ project, shown, open, back }: { project: Project; shown: boolea
 }
 
 export function Site() {
-  const canvas = useRef<HTMLCanvasElement>(null), pins = useRef<HTMLDivElement>(null), trail = useRef<HTMLOListElement>(null), progress = useRef(0);
+  const canvas = useRef<HTMLCanvasElement>(null), pins = useRef<HTMLDivElement>(null), trail = useRef<HTMLOListElement>(null), progress = useRef(0), hint = useRef("");
   const driver = useRef<Driver>(null), focus = useRef(false), from = useRef<[number, number]>([.3, .4]);
   const [first] = useState(() => spot(location.hash));
   const [state, setState] = useState<State>(() => ({ stop: first.stop, moving: false, read: false, ink: memory.get("look") === "ink", ready: false }));
@@ -115,10 +115,12 @@ export function Site() {
   const { stop, moving, ink, read, ready } = state, here = stops[stop], last = stops.length - 1, settled = ready && !state.revealing, shown = settled && (!moving || !!state.near) && !read;
   const chosen = stop === grove ? pick : null, soaked = useSoaked(shown);
 
-  const start = useCallback(() => {
+  const start = useCallback((x: number, y: number) => {
     const j = driver.current;
-    if (j instanceof Journey) j.begin(.5, .5, spot(location.hash).read);
+    if (j instanceof Journey) j.begin(x, y, spot(location.hash).read);
   }, []);
+  /** Paints the first place in ink while its film loads. */
+  const painter = useRef<(part: number) => boolean>(undefined), draw = useCallback((part: number) => painter.current?.(part) ?? false, []);
 
   useEffect(() => {
     const abort = new AbortController(), { signal } = abort, on = { signal, passive: true };
@@ -181,10 +183,11 @@ export function Site() {
       // Without a graphics card every frame is a wait, so show the scenes as pictures.
       if (world.software) setReduce(true);
       j.setStill(calm() || world.software);
+      addEventListener("resize", () => j.resize(), on);
+      if ("sketch" in world) painter.current = part => world.sketch(j.page, part);
       await world.warm(n => { progress.current = Math.max(progress.current, n); }, j.page);
       if (signal.aborted) return;
       listen(j);
-      addEventListener("resize", () => j.resize(), on);
       addEventListener("pointermove", e => { if (e.pointerType === "mouse") j.onPointer(e.clientX, e.clientY); }, on);
       document.addEventListener("pointerleave", () => j.onLeave(), on);
       document.addEventListener("visibilitychange", () => j.wake(), on);
@@ -252,6 +255,8 @@ export function Site() {
     return () => removeEventListener("keydown", key);
   }, [gallery, index, read, ready, chosen, visit, last]);
 
+  const hinted = state.hint === undefined ? moving && !state.near : !!state.hint;
+  if (hinted) hint.current = state.hint || "Scroll again to skip";
   const lit = ready && !ink && (!read || !!Exhibit), light = lit && (state.dusk ?? here.light), sky = lit ? state.sky : undefined;
   return (
     <main className="site" data-tone={light ? "light" : "dark"} data-ready={ready} data-opened={opened} data-moving={moving} data-read={read} data-look={ink || (read && !Exhibit) ? "ink" : "colour"} data-view={Exhibit && "board"} data-failed={failed} data-shore={here.shore}>
@@ -320,7 +325,7 @@ export function Site() {
       </section>}
       {here.id === "about" && (Me && !failed ? ready && <Suspense><Me shore={here.shore} shown={read && settled} settle={setLaid} close={close} visit={(e, id) => travel(e, spot(`#${id}`))}/></Suspense> : <AboutNotes shown={read && settled} close={close} visit={(e, id) => travel(e, spot(`#${id}`))}/>)}
 
-      <p className="skip" data-shown={state.hint === undefined ? moving && !state.near : !!state.hint} aria-hidden="true">{state.hint === undefined ? "Scroll again to skip" : "Keep scrolling"}</p>
+      <p className="skip" data-shown={hinted} data-soon={!moving} aria-hidden="true">{hint.current}</p>
       <footer className="bar" inert={!ready}>
         <ol className="trail" aria-label="Stops" ref={trail}>
           {stops.map((s, i) => <li key={s.id} style={{ "--i": i } as CSSProperties}><a href={`#${s.id}`} aria-current={i === stop ? "step" : undefined} onClick={e => travel(e, { stop: i })}><span>{s.name}</span></a></li>)}
@@ -331,10 +336,10 @@ export function Site() {
           <button type="button" disabled={stop === last} onClick={() => driver.current?.next()} aria-label="Next stop"><ArrowDown size={20} strokeWidth={1.6}/></button>
         </div>
       </footer>
-      {!failed && <div className="cover" data-lifted={ready} aria-hidden={ready}><Loader progress={progress} onStamped={start} still={reduce}/>
+      {!failed && <div className="cover" data-lifted={ready} aria-hidden={ready}><Loader progress={progress} draw={draw} onStamped={start} still={reduce}/>
         {/* On a slow line there is something to read, and a way on, before the island is ready. */}
         <p className="wait" inert={ready}><b>Om Dhande</b><a href={cvPath}>CV</a><a href={profile}>GitHub</a><a href={linkedIn}>LinkedIn</a><a href={`mailto:${email}`}>Email</a></p></div>}
-      <span className="sr-only" role="status">{!ready ? "Loading" : moving ? "" : read ? "Write-up open" : chosen?.title ?? (stop ? here.project?.title ?? here.name : "Om Dhande")}</span>
+      <span className="sr-only" role="status">{!ready ? "Loading" : moving ? "" : state.hint ? "Loading the way there" : read ? "Write-up open" : chosen?.title ?? (stop ? here.project?.title ?? here.name : "Om Dhande")}</span>
       {gallery && <Gallery project={gallery} first={slide.current} close={() => setGallery(null)}/>}
       {index && <Index current={chosen?.id ?? here.id} close={() => setIndex(false)} select={p => { setIndex(false); visit(spot(`#${p.id}`)); }}/>}
     </main>
