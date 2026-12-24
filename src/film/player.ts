@@ -13,6 +13,8 @@ export class Layer {
   readonly video?: HTMLVideoElement;
   readonly spool?: Spool;
   private broken = false;
+  /** Whether this is the full copy. */
+  fine = false;
   /** A second copy of a loop, so its start can fade in over its end. */
   twin?: Layer;
   /** How close everything in a still picture is. */

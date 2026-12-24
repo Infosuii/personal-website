@@ -1,4 +1,6 @@
-/** The film comes in two copies. The full one is all but indistinguishable from the frames as they were drawn, and large, so it's for fast lines. Everyone else gets a light one. */
+import { parts as sizes } from "../../content/film.json" with { type: "json" };
+
+/** The film comes in two copies. The full one is all but indistinguishable from the frames as they were drawn, and large. So most visitors see a light one first, until the full one is there. */
 const best = import.meta.glob<string>("./full/*.[0-9]", { eager: true, query: "?url", import: "default" }), slim = import.meta.glob<string>("./clips/*.[0-9]", { eager: true, query: "?url", import: "default" });
 const asked = new URLSearchParams(location.search).get("film"), here = /^(localhost|127\.|\[::1\])/.test(location.hostname);
 /** Bytes a second, over everything that has been loading at the same time. */
@@ -19,11 +21,13 @@ function whole(parts: Record<string, string>, name: string) {
   return found.length && found.every((p, i) => p.endsWith(`.${i}`)) ? found.map(p => parts[p]) : undefined;
 }
 export const full = (name: string) => whole(best, name), light = (name: string) => whole(slim, name);
+/** How many bytes the full copy of a clip has. */
+export const weight = (name: string) => Object.entries(sizes).reduce((sum, [part, { bytes }]) => part.slice(0, -2) === name ? sum + bytes : sum, 0) || Infinity;
 
-/** Whether to load the full copy. A flight has up to 300 MB of it, and two of them are in memory at a time. */
-export async function wantsFull() {
+/** Whether to load the full copy of a clip now, if it may take this many seconds to get here. A flight has up to 300 MB of it, and two of them are in memory at a time. */
+export async function wantsFull(bytes: number, patience: number) {
   if (asked === "light" || asked === "full") return asked === "full";
   if (!await smooth) return false;
   const { connection, deviceMemory = 8 } = navigator as Navigator & { connection?: { saveData?: boolean }; deviceMemory?: number };
-  return here || (!connection?.saveData && deviceMemory >= 8 && pace > 2e7);
+  return here || (!connection?.saveData && deviceMemory >= 8 && (pace > 2e7 || bytes / pace < patience));
 }

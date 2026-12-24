@@ -3,13 +3,15 @@ import homeStill from "./clips/home.webp?url";
 import beaconsStill from "./clips/beacons.webp?url";
 import type { Quad } from "./lay";
 import { turns, type Turn } from "./menu";
-import { full, light } from "./quality";
+import { full, light, weight } from "./quality";
 import { winds } from "./spool";
 
 export type Clip = {
   src: string;
   /** The same clip in full quality, in parts, for those who can have it. */
   full?: string[];
+  /** How many bytes that is. */
+  weight?: number;
   /** A flight follows the scrolling, so it comes in short groups of frames that the page unpacks itself (IVF), and in parts too. */
   wound?: string[];
   /** Seconds the end of a loop dissolves into its start. The picture is filmed to match over that stretch. */
@@ -61,8 +63,8 @@ export type Flight = {
 const files = import.meta.glob<string>("./clips/*.{mp4,webp}", { eager: true, query: "?url", import: "default" });
 /** The film is in AV1. A browser that can't play it, like Safari on a Mac before the M3, gets the still pictures and turns the page between them. */
 const av1 = document.createElement("video").canPlayType('video/mp4; codecs="av01.0.09M.10"') !== "";
-const film = (name: string): Pick<Clip, "src" | "full"> | undefined => { const src = files[`./clips/${name}.mp4`]; return av1 && src ? { src, full: full(name) } : undefined; };
-const flight = (name: string): Clip | undefined => { const wound = light(`${name}.ivf`); return av1 && winds && wound ? { src: name, wound, full: full(`${name}.ivf`) } : undefined; };
+const film = (name: string): Pick<Clip, "src" | "full" | "weight"> | undefined => { const src = files[`./clips/${name}.mp4`]; return av1 && src ? { src, full: full(name), weight: weight(name) } : undefined; };
+const flight = (name: string): Clip | undefined => { const wound = light(`${name}.ivf`); return av1 && winds && wound ? { src: name, wound, full: full(`${name}.ivf`), weight: weight(`${name}.ivf`) } : undefined; };
 const moving = (name: string, still: string, more: Omit<Clip, "src">): Clip => { const clip = film(name); return clip ? { ...clip, ...more } : { src: still }; };
 
 const done = timing.lit[4] + 1, ladder = [["87th", "v48–v50"], ["54th", "v61"], ["68th", "v92"], ["63rd", "v106"], ["41st", "v112"]];

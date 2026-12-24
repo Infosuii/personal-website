@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { projects } from "../src/projects";
 import { address, grove, main, others, spot, stops } from "../src/site/stops";
@@ -87,6 +88,21 @@ test("a flight follows the scrolling, forwards and back", async ({ page }) => {
   await at(page, main[0].id);
   await page.waitForTimeout(800);
   await expect(page).toHaveURL(new RegExp(`#${main[0].id}$`));
+});
+
+test("on an ordinary line the full film takes over from the light one", async ({ page }) => {
+  test.setTimeout(60000);
+  test.skip(!existsSync("src/film/full/capital.0"), "The full film isn't here");
+  type Shown = { world?: { player: { top?: { fine: boolean; video?: unknown } } } };
+  const shown = () => page.evaluate(() => { const top = (window as unknown as Shown).world?.player.top; return top?.video ? top.fine ? "full" : "light" : "still"; });
+  await (await page.context().newCDPSession(page)).send("Network.emulateNetworkConditions", { offline: false, latency: 20, downloadThroughput: 4e6, uploadThroughput: -1 });
+  // Not localhost, which always gets the full film.
+  await page.goto("http://visitor.localhost:5173/#gambit");
+  await ready(page);
+  test.skip(!await flies(page), "Still scenes");
+  test.skip(!await page.evaluate(async () => (await navigator.mediaCapabilities.decodingInfo({ type: "file", video: { contentType: 'video/mp4; codecs="av01.0.12M.10"', width: 2560, height: 1440, bitrate: 5e7, framerate: 60 } })).smooth), "Too much for this graphics card");
+  await expect.poll(shown, { timeout: 15000 }).toBe("light");
+  await expect.poll(shown, { timeout: 30000 }).toBe("full");
 });
 
 test("search opens any project, moves focus to it, and Back returns", async ({ page }) => {
