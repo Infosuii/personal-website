@@ -2,17 +2,20 @@ import * as T from "three";
 import { approach, clamp, mix, Pass, shared, smooth } from "../island/globals";
 import { noisePass } from "../island/land";
 import type { View } from "../island/world";
+import { stops } from "../site/stops";
 import { picture } from "./picture";
 import { fetched, layer, Player, type Layer } from "./player";
 import { wantsFull } from "./quality";
 import { flights, rests, type Clip, type Flight } from "./reels";
 import { seen } from "./seen";
+import { Title } from "./title";
 
 /** The same island, filmed. Each stop is a loop and each flight a clip, and this keeps them in step with the page. */
 export class World {
   readonly software: boolean;
   readonly effects: ReturnType<typeof picture>;
   private readonly player = new Player();
+  private readonly title: Title;
   /** The first picture of every stop. They are small and always at hand. */
   private readonly stills: Layer[] = [];
   /** The loops and flights next to the stop on screen. The others are closed until somebody comes near them. */
@@ -48,6 +51,7 @@ export class World {
     new Pass({ fragmentShader: noisePass }).render(renderer, this.noise);
     shared.uNoise.value = this.noise.texture;
     this.effects = picture(renderer);
+    this.title = new Title(renderer);
   }
   private readonly renderer: T.WebGLRenderer;
 
@@ -87,6 +91,7 @@ export class World {
   /** Keeps the film around a stop open, what is needed first at the front, and lets go of the rest. */
   private async tend(k: number, progress: (n: number) => void = () => {}) {
     this.around = k;
+    this.letter();
     const { loops, flying } = this, near = (i: number) => Math.abs(i - this.around) < 2;
     const wanted = ([[loops, k], [flying, k], [loops, k + 1], [loops, k - 1], [flying, k + 1]] as const)
       .map(([shelf, i]) => ({ shelf, i, clip: shelf === flying ? i < this.shores.length - 1 ? this.flight(i)?.clip : undefined : rests[this.shores[i]]?.still ? rests[this.shores[i]].clip : undefined }))
@@ -121,6 +126,18 @@ export class World {
     const size = this.renderer.getDrawingBufferSize(new T.Vector2());
     this.aspect = w / h;
     this.effects.resize(size.x, size.y);
+    this.letter();
+  }
+
+  /** Has the name of the next place ready before anybody sets off for it. */
+  private letter() {
+    const from = this.leg < 0 ? this.around : this.leg, to = stops.find(s => s.shore === this.shores[from + 1]);
+    if (to?.project && this.flight(from)?.name) this.title.write({ text: to.name, kind: to.project.category }, rests[to.shore].mist).catch(error => console.info("The next place goes without its name.", error));
+  }
+  /** How long ago the name of the place ahead came up, and how long ago it began to go. It is gone when the camera lands. */
+  private named(): [number, number] | undefined {
+    const f = this.leg < 0 ? undefined : this.flight(this.leg), now = this.flying[this.leg]?.video?.currentTime ?? 0;
+    return f?.name && now >= f.name ? [now - f.name, now - f.land + 2.9] : undefined;
   }
 
   /** Whether there is film from here to there. Otherwise the page turns through ink. */
@@ -199,7 +216,7 @@ export class World {
     } else {
       v.playbackRate = 1;
       const next = this.resting(this.leg + 1);
-      if (v.ended || v.currentTime >= (f.meets ?? v.duration - .75)) { this.alive = this.leg + 1; this.leg = -1; this.player.show(next, .7); }
+      if (v.ended || v.currentTime >= (f.meets ?? v.duration - .75)) { this.alive = this.leg + 1; this.leg = -1; this.player.show(next, .7); this.letter(); }
     }
   }
 
@@ -268,6 +285,7 @@ export class World {
     look.uInk.value = ink ? 1 : 0;
     if (ink) { this.aim(page); this.effects.dusk.value = this.glow(page); }
     this.effects.render(this.camera);
+    this.title.draw(dt, this.named(), ink);
   }
 
   dispose() {
@@ -276,6 +294,7 @@ export class World {
     this.player.dispose();
     for (const l of [...this.stills, ...this.loops, ...this.flying]) { l?.twin?.dispose(); l?.dispose(); }
     this.effects.dispose();
+    this.title.dispose();
     this.noise.dispose();
     this.renderer.dispose();
   }
