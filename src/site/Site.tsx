@@ -198,9 +198,11 @@ export function Site() {
     if (!ready || moving) return;
     const hash = address({ stop, pick: chosen, read });
     if (location.hash !== hash && (location.hash || stop)) history.replaceState(history.state, "", hash);
-    if (settled) setOpened(true);
     if (focus.current && settled && !read) { focus.current = false; document.getElementById(`${chosen?.id ?? here.id}-title`)?.focus({ preventScroll: true }); }
   }, [stop, moving, read, ready, settled, chosen, here]);
+
+  // The menus come in with the first picture, even for somebody who sets off at once.
+  useEffect(() => { if (settled) setOpened(true); }, [settled]);
 
   /** Every link inside the site ends up here. */
   const visit = useCallback((to: Partial<Spot>) => {

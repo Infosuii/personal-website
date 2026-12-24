@@ -45,8 +45,8 @@ export type Flight = {
   step: number; page: number[]; view: number[][];
   /** When the first place's camera gives way to the second's. */
   turn?: number;
-  /** When the name of the place it leads to comes up. */
-  name?: number;
+  /** When the name of the place it leads to comes up, and when it goes again. */
+  name?: [from: number, to: number];
   /** What the page takes for the same way, once it is up to speed. */
   seconds?: number;
   /** Where along the way the light goes, as places on the page: still day, and gone. */
@@ -101,13 +101,14 @@ const places: Record<string, Pick<Rest, "words" | "mist"> & Partial<Rest>> = {
 };
 for (const [shore, look] of Object.entries(places)) { const r = place(shore, look); if (r) rests[shore] = r; }
 
-/** The flights that announce the place they enter, a second after they have come through into it. */
-const heralded = ["beacons-scaffold"];
+/** How long after a flight has come through into a place its name comes up there, and how long it stays before it goes. The clouds, the water and the sky take a moment to clear. */
+const names: Record<string, [after: number, stays: number]> = { scaffold: [1, 4.75], capital: [1.3, 4.8], terraces: [1, 4.8], riders: [1.9, 4.8], peaks: [1, 4.8], college: [1.7, 4.8], about: [.4, 3.4] };
 /** Keyed by the two stops they join. */
 export const flights: Record<string, Flight> = {};
 for (const path of Object.keys(files)) {
   const name = path.slice(8, -4), t = notes[`./clips/${name}.json`] as Timing | undefined, clip = path.endsWith(".mp4") ? film(name) : undefined;
-  if (clip && t?.page) flights[name] = name === "home-beacons" ? { clip, land: timing.land, done, meets: 15.267, step: timing.step, page: timing.page, view: timing.view, dusk: [.44, .58] } : { clip, ...t, done: t.land + 2.5, meets: t.land, name: heralded.includes(name) ? t.turn! + 1 : undefined };
-  const f = flights[name], [a, b] = name.split("-").map(shore => rests[shore]);
+  if (clip && t?.page) flights[name] = name === "home-beacons" ? { clip, land: timing.land, done, meets: 15.267, step: timing.step, page: timing.page, view: timing.view, dusk: [.44, .58], name: [7, 10.3] } : { clip, ...t, done: t.land + 2.5, meets: t.land };
+  const f = flights[name], [a, b] = name.split("-").map(shore => rests[shore]), [after, stays] = names[name.split("-")[1]] ?? [];
+  if (f?.turn && after && stays) f.name = [f.turn + after, f.turn + after + stays];
   if (f && a && b) f.menu = turns(name, f.land, s => { const i = Math.min(f.page.length - 1, s / f.step), k = Math.floor(i); return f.page[k] + ((f.page[k + 1] ?? f.page[k]) - f.page[k]) * (i - k); }, a, b);
 }

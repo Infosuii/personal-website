@@ -6,6 +6,7 @@ import { stops } from "../site/stops";
 import { picture } from "./picture";
 import { fetched, layer, Player, type Layer } from "./player";
 import { wantsFull } from "./quality";
+import { matters } from "./matter";
 import { flights, rests, type Clip, type Flight } from "./reels";
 import { seen } from "./seen";
 import { Title } from "./title";
@@ -132,12 +133,14 @@ export class World {
   /** Has the name of the next place ready before anybody sets off for it. */
   private letter() {
     const from = this.leg < 0 ? this.around : this.leg, to = stops.find(s => s.shore === this.shores[from + 1]);
-    if (to?.project && this.flight(from)?.name) this.title.write({ text: to.name, kind: to.project.category }, rests[to.shore].mist).catch(error => console.info("The next place goes without its name.", error));
+    if (!to || !this.flight(from)?.name) return;
+    const [text, kind] = to.project ? [to.name, to.project.category] : to.id === "more" ? ["More projects", "In the bamboo grove"] : ["About me", "Om Dhande"];
+    this.title.write({ text, kind, matter: matters[to.shore] }).catch(error => console.info("The next place goes without its name.", error));
   }
-  /** How long ago the name of the place ahead came up, and how long ago it began to go. It is gone when the camera lands. */
+  /** How long ago the name of the place ahead came up, and how long ago it began to go. */
   private named(): [number, number] | undefined {
     const f = this.leg < 0 ? undefined : this.flight(this.leg), now = this.flying[this.leg]?.video?.currentTime ?? 0;
-    return f?.name && now >= f.name ? [now - f.name, now - f.land + 2.9] : undefined;
+    return f?.name && now >= f.name[0] ? [now - f.name[0], now - f.name[1]] : undefined;
   }
 
   /** Whether there is film from here to there. Otherwise the page turns through ink. */
