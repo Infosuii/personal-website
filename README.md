@@ -132,5 +132,5 @@ specifies its own path.
 - [Cysense](https://github.com/Infosuii/Cysense): desktop map and phone route.
 - [Mandate](https://github.com/Infosuii/Mandate): portfolio, analyst decisions and trustee review.
 
-The gallery viewer uses components from Hack Design. The three fonts are self-hosted via
+The gallery viewer uses components from Hack Design. The four fonts are self-hosted via
 Fontsource. See `public/` for licence notices.
