@@ -69,6 +69,18 @@ test("one push of the wheel moves one stop, however long it coasts", async ({ pa
   await expect(page).toHaveURL(new RegExp(`#${main[0].id}$`));
 });
 
+test("whoever keeps scrolling stops at a place only for a moment", async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto("/");
+  await ready(page);
+  test.skip(!await flies(page), "Still scenes");
+  // A notch every tenth of a second, without ever letting go.
+  await page.evaluate(() => { setInterval(() => dispatchEvent(new WheelEvent("wheel", { deltaY: 100, bubbles: true, cancelable: true })), 100); });
+  await at(page, main[0].id);
+  await expect(page.locator("main.site")).toHaveAttribute("data-moving", "true", { timeout: 6000 });
+  await at(page, main[1].id);
+});
+
 test("a flight follows the scrolling, forwards and back", async ({ page }) => {
   test.setTimeout(90000);
   await page.goto("/");

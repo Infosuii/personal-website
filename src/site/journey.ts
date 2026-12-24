@@ -237,6 +237,7 @@ export class Journey implements Driver {
     this.beat.time = this.beat.frames = 0;
     this.wheel.lock = performance.now() + 900;
     this.wheel.hold = true;
+    this.wheel.sum = 0;
     this.set({ stop: this.goal, moving: false, near: undefined, hint: undefined, dusk: undefined, sky: undefined });
     const asked = this.asked;
     this.asked = undefined;
@@ -249,7 +250,7 @@ export class Journey implements Driver {
     const notch = Math.abs((e as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY ?? 0), r = this.ride;
     const now = performance.now(), size = Math.abs(e.deltaY) * (e.deltaMode ? 24 : 1), dir = Math.sign(e.deltaY), w = this.wheel, way = dir * (notch && notch % 120 === 0 && Math.abs(notch - size * 3) > 1 ? notch / 1.2 : size);
     // A trackpad keeps sending the tail of an old flick. Only a pause or a fresh push counts as new.
-    const fresh = now - w.at > 160 || size > w.size * 1.7 + 6;
+    const fresh = now - w.at > 160 || size > w.size * 1.7 + 6, coasting = size < 4 || size < w.size * .97;
     w.at = now;
     w.size += (size - w.size) * .4;
     if (r) {
@@ -264,10 +265,12 @@ export class Journey implements Driver {
       return;
     }
     if (this.goal !== this.page) { if (fresh) this.push(dir); return; }
-    // One long scroll ends at a place. It takes a new one to leave it again.
+    // A long scroll stops at a place for a moment. A new one leaves it again, and so does going on with it, but not the tail of an old flick, which only gets weaker.
     if (fresh) { w.hold = false; w.sum = 0; }
-    if (w.hold || now < w.lock) return;
+    if (now < w.lock || (w.hold && coasting)) return;
     w.sum += size * dir;
+    if (w.hold && Math.abs(w.sum) < 200) return;
+    w.hold = false;
     if (Math.abs(w.sum) < 24) return;
     w.sum = 0;
     if (this.board(this.goal + dir, 0)) { this.onWheel(e); return; }
