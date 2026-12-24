@@ -84,7 +84,7 @@ def glide_hand(): return (.41, .43)
 # ---------------------------------------------------------------- More to About: through a cherry in bloom that brushes past the lens (crew/passage/blossom.py)
 def blossom_ready(h, w, J): return dict(wob=cloud(h, w, 4, 3, .5, 51))
 def blossom(a, b, t, j, J, R):
-    L = layer("blossom", j + 1, a.shape[1], 0) * float(1 - soft(J["long"] - 9, J["long"] - 1, j)); k = soft(-5.5, 5.5, np.float32(j - J["turn"]) + (R["wob"] - .5) * 9)[..., None]; return a * (1 - k) + over(b, L) * k          # the bough on this side hangs in More's canyon itself
+    L = layer("blossom", min(max(j + 1, 45), 109), a.shape[1], 0) * float(1 - soft(J["long"] - 9, J["long"] - 1, j)); k = soft(-5.5, 5.5, np.float32(j - J["turn"]) + (R["wob"] - .5) * 9)[..., None]; return a * (1 - k) + over(b, L) * k          # the bough on this side hangs in More's canyon itself. It is drawn from 45 to 109: before that nothing of it shows, and after that it is all but gone
 
 # ---------------------------------------------------------------- Cysense to Futures: the rain stands still, and one drop of it holds the winter. A few pictures of what lies around are all it needs (crew/passage/drop-*.png): light is bent at the drop's skin as in any raindrop, twice, so the other place hangs in it upside down, turns over as we come close, and is all there is once we are inside
 WATER = 1.333; BEAD = .005
