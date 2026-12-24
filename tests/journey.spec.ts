@@ -67,6 +67,28 @@ test("one push of the wheel moves one stop, however long it coasts", async ({ pa
   await expect(page).toHaveURL(new RegExp(`#${main[0].id}$`));
 });
 
+test("a flight follows the scrolling, forwards and back", async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto("/");
+  await ready(page);
+  test.skip(!await flies(page), "Still scenes");
+  await page.waitForFunction(() => (window as unknown as { world: { flies(from: number, to: number): boolean } }).world.flies(0, 1), null, { timeout: 30000 });
+  await page.mouse.move(900, 500);
+  const along = () => page.locator(".trail").evaluate(el => +getComputedStyle(el).getPropertyValue("--page"));
+  const scroll = async (notches: number, by: number) => { for (let i = 0; i < notches; i++) { await page.mouse.wheel(0, by); await page.waitForTimeout(90); } };
+  await scroll(6, 100);
+  // Once the camera has caught up with the wheel it only drifts, somewhere on the way.
+  await expect.poll(() => page.evaluate(() => (window as unknown as { journey: { ride?: { speed: number } } }).journey.ride?.speed), { timeout: 20000 }).toBeLessThan(.2);
+  expect(await along()).toBeGreaterThan(.03);
+  expect(await along()).toBeLessThan(.8);
+  await scroll(12, -100);
+  await at(page, "home");
+  await scroll(30, 100);
+  await at(page, main[0].id);
+  await page.waitForTimeout(800);
+  await expect(page).toHaveURL(new RegExp(`#${main[0].id}$`));
+});
+
 test("search opens any project, moves focus to it, and Back returns", async ({ page }) => {
   await page.goto("/");
   await ready(page);
@@ -99,7 +121,7 @@ test("Look closer opens a write-up with its own address", async ({ page }) => {
   await page.getByRole("button", { name: "Look closer" }).click();
   const sheet = page.getByRole("article", { name: `How ${project.title} works` });
   await expect(sheet).toBeVisible();
-  await expect(sheet).toBeFocused();
+  await expect.poll(() => sheet.evaluate(el => el.contains(document.activeElement))).toBe(true);
   await expect(page).toHaveURL(new RegExp(`#${project.id}/notes$`));
   for (const s of project.technical!.sections) await expect(sheet.getByRole("heading", { name: s.title })).toBeAttached();
   await page.keyboard.press("Escape");
@@ -130,20 +152,20 @@ test("every other project can be read in the grove", async ({ page }) => {
 test("the gallery retries, plays clips on request and gives focus back", async ({ page }) => {
   const project = projects.find(p => p.slides.length > 1 && p.slides[0].video)!, [first, second] = project.slides, clips: string[] = [];
   page.on("request", r => { if (r.resourceType() === "media") clips.push(r.url()); });
-  await page.route(`**${first.src}`, r => r.abort(), { times: 1 });
+  await page.route(`**${second.src}`, r => r.abort(), { times: 1 });
   await page.goto(`/#${project.id}`);
   await ready(page);
   await at(page, project.id);
   const open = page.locator('section.page[data-shown="true"]').getByRole("button", { name: "Gallery" });
   await open.click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Retry image" }).click();
   await expect(dialog.getByAltText(first.caption)).toBeVisible();
   expect(clips).toEqual([]);
   await dialog.getByRole("button", { name: "Play clip" }).click();
   await expect.poll(() => dialog.locator("video").evaluate((v: HTMLVideoElement) => v.muted && v.currentTime > 0)).toBe(true);
   await page.mouse.wheel(0, 400);
   await dialog.getByRole("button", { name: "Next screenshot" }).click();
+  await dialog.getByRole("button", { name: "Retry image" }).click();
   await expect(dialog.getByAltText(second.caption)).toBeVisible();
   await dialog.getByRole("button", { name: "Zoom in" }).click();
   await expect.poll(() => dialog.locator('.image-pan[data-zoom="true"]').evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
@@ -207,7 +229,7 @@ test("phones get a short note and none of the scene", async ({ browser }) => {
   const page = await context.newPage(), heavy: string[] = [];
   page.on("request", r => { if (/island|three|webp/.test(r.url())) heavy.push(r.url()); });
   await page.goto("/");
-  await expect(page.getByText("isn’t available on mobile")).toBeVisible();
+  await expect(page.getByText("isn’t designed for phones")).toBeVisible();
   await expect(page.getByRole("link", { name: "View CV" })).toHaveAttribute("href", cv);
   expect(heavy).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

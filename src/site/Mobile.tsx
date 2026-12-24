@@ -17,7 +17,7 @@ export function Mobile() {
     <main className="mobile">
       <Crest/>
       <h1>Om Dhande</h1>
-      <p>This website isn’t available on mobile. Open it on a computer to see my projects.</p>
+      <p>This website isn’t designed for phones.</p>
       <nav aria-label="Contact">
         <a href={cvPath}>View CV</a><a href={`mailto:${email}`}>Email</a><a href={linkedIn}>LinkedIn</a><a href={github}>GitHub</a>
       </nav>

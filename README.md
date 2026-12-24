@@ -1,19 +1,20 @@
 # Om Dhande
 
-My portfolio, at [omdhande.pages.dev](https://omdhande.pages.dev/). It's one island
-drawn in Three.js. You start under a red maple and scroll from project to project,
-following something each time: an eagle, an ember, a letter, a koi, a swallow.
+My portfolio, at [omdhande.pages.dev](https://omdhande.pages.dev/). It's one island,
+modelled in Blender and filmed. You start under a red maple and scroll from project to
+project. The camera flies there as you scroll, and turns round when you do.
 
-![Om Dhande's name beside a red maple in a field of silver grass](public/social.jpg)
+![Om Dhande's name in a field of silver grass, beside a red maple, a gate and a pagoda](public/social.jpg)
 
-Each main project has a scene that acts out what it does. DOOMSDAY's signal fires
+Each main project has a place that acts out what it does. DOOMSDAY's signal fires
 stand at the heights of its ladder ranks, and Jane Avenue's river carries 2,000
-lanterns for its 2,000 simulations. **Look closer** turns the scene into an ink
-drawing beside a technical write-up. **Ink** at the top right redraws the whole site.
+lanterns for its 2,000 simulations. **Look closer** opens a technical write-up beside
+the project's pictures. **Ink** at the top right repaints the whole film in brush strokes.
 
 | Do this | To |
 |---|---|
-| Scroll, arrow keys or space | Fly to the next stop. Go the other way to turn round, or press on to skip the flight |
+| Scroll | Fly along, forwards or back, as far as you scroll |
+| Arrow keys or space | Fly to the next stop. The other way turns round, and pressing on skips the flight |
 | `/` | Search every project |
 | Escape | Close whatever is open |
 
@@ -31,7 +32,7 @@ Every project has its own address, such as `/#gambit`. Add `/notes` for its writ
 ## Edit the projects
 
 [content/projects.json](content/projects.json) holds all of them, in order. The first
-six can have a scene of their own and the rest go to the bamboo grove.
+six can have a place of their own and the rest go to the bamboo grove.
 
 ```sh
 npm run projects -- list
@@ -39,29 +40,35 @@ npm run projects -- edit gambit --line 'A new sentence.' --dry-run
 npm run projects -- help
 ```
 
-[AGENTS.md](AGENTS.md) covers every field, and how to add a scene. The About page is in
+[AGENTS.md](AGENTS.md) covers every field. The About page is in
 `src/site/about.tsx`. To update the CV, replace `public/Om-Dhande-CV.pdf`.
 
 ## How it works
 
 - `src/site/` is the page: the words, search, keyboard and scrolling.
-- `src/island/` is the world. `land.ts` raises the island on the graphics card,
-  `grass.ts` grows it, `places/` dresses each stop and `guide.ts` plans the flights.
-- `breeze.ts` turns gusts into springs on the graphics card. Grass, flowers, branches and
-  lanterns lean from it and swing back, and `cloth.ts` hangs the banners as real cloth.
-- `ink.ts` paints the Ink look in a few passes: it finds which way each form runs, lays
-  strokes along it, then adds washes, brush line and paper.
-- Each flight is worked out in advance as one smooth line, with a different one for the
-  way back. A test measures them and fails if the camera jolts, loses its guide or
-  barely moves.
-- Everything loads, compiles and is drawn once behind the loading screen, which also
-  times a few frames to choose a level of detail. File names contain a hash and
-  `public/_headers` lets browsers keep them, so a second visit downloads very little.
-- With reduced motion, or no graphics card, the scenes stand still. Without WebGL the
-  pictures in `public/stills/` take over. Phones get a short note with contact links.
+- `src/film/` plays the film. A stop is a looping clip. A flight is packed in groups of
+  16 frames: [`unwind.ts`](src/film/unwind.ts) unpacks them away from the page, and
+  [`spool.ts`](src/film/spool.ts) shows the moment the scroll has reached, at any speed
+  and both ways.
+- Every stop comes with a picture of how far away everything is. With it
+  [`picture.ts`](src/film/picture.ts) leans the scene as your pointer moves, nearer things
+  more than distant ones, and paints the Ink look.
+- As a flight enters a place, the place's name comes up over the film. What it is made of
+  (embers, rain, frost) is set in [`matter.ts`](src/film/matter.ts), when it comes and
+  goes in `names` in [`reels.ts`](src/film/reels.ts), and [`title.ts`](src/film/title.ts)
+  draws it.
+- There are two copies of the film. The light one is in this repository. The full one, at
+  2560 by 1440, takes 1.5 GB, which is too much for git, so without its files the site
+  only has the light one. [`quality.ts`](src/film/quality.ts) gives a visitor the full copy
+  if their line and graphics card can keep up.
+- A browser that can't play AV1, or has no WebCodecs, gets still pictures and turns the
+  page between them. Without WebGL the pictures in `public/stills/` take over. With
+  reduced motion nothing flies. Phones get a short note with contact links.
 
-The grass follows Eric Wohllaib's 2021 GDC talk on *Ghost of Tsushima*, which is also
-where the idea of following the wind comes from.
+[`art/world`](art/world) has the scripts that build and film the island. `src/island/` is
+the version before that, drawn live in Three.js. `npm run dev:island` still opens it. Its
+grass follows Eric Wohllaib's 2021 GDC talk on *Ghost of Tsushima*, which is also where
+the idea of following something from place to place comes from.
 
 ## Test and deploy
 
@@ -71,29 +78,29 @@ CHROME_PATH=/path/to/chromium npm run test:site
 npm run build
 ```
 
-Serve `dist/` from the root of any static host. It needs no server or keys.
+Serve `dist/` from the root of any static host. It needs no server or keys, and no file
+is larger than 25 MB. Afterwards `npm run live -- https://omdhande.pages.dev` checks that
+the address serves exactly what was built.
 
 ## Artwork
 
-I model everything in Python with headless Blender: buildings, birds, leaves, flowers.
-[uv](https://docs.astral.sh/uv/) fetches Blender as a library, so there's nothing to install.
+I model everything in Python with headless Blender, from the castle down to the fishing
+rods in the boats. The film's scripts are in [`art/world`](art/world), with their own notes.
+While the dev server runs, this photographs every stop for browsers without WebGL and for
+link previews:
+
+```sh
+CHROME_PATH=/path/to/chromium npm run stills
+```
+
+The models of the island drawn live have separate scripts.
+[uv](https://docs.astral.sh/uv/) fetches Blender as a library for them, so there's nothing
+to install. Leave the name off to rebuild all of them. They expect an NVIDIA card.
 
 ```sh
 uv run --no-project --python 3.11 --with 'bpy==4.5.*' --with pillow python art/island/kit.py pagoda
 uv run --no-project --python 3.11 --with 'bpy==4.5.*' --with pillow python art/island/foliage.py lily
-CHROME_PATH=/path/to/chromium npm run stills
 ```
-
-Leave the name off to rebuild all of them. The scripts expect an NVIDIA card.
-
-I'm also rebuilding the island as filmed Blender scenes, in [`art/world`](art/world).
-`npm run dev:film` runs the site with them. A stop is a looping clip, and a flight follows the
-scrolling, forwards and back: [`src/film/unwind.ts`](src/film/unwind.ts) unpacks it in groups of 16
-frames, and [`src/film/spool.ts`](src/film/spool.ts) shows the moment the scroll has reached. That
-takes a browser with WebCodecs that can play AV1. Any other gets still pictures.
-As a flight enters a place, the place's name comes up over the film. What it is made of (embers,
-rain, frost) is set in [`src/film/matter.ts`](src/film/matter.ts), and when it comes and goes in
-`names` in [`src/film/reels.ts`](src/film/reels.ts). [`src/film/title.ts`](src/film/title.ts) draws it.
 
 ## Gallery sources
 

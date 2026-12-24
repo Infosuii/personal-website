@@ -48,8 +48,9 @@ films: the way in, 7.5 seconds at rest, and the way out.
   took longer than drawing it.
 - `cut.sh` fills in the other frames with [RIFE](https://github.com/nihui/rife-ncnn-vulkan) and
   cuts every clip twice: a light copy for the repository, and one that is all but indistinguishable
-  from the frames. That one is far too large for git, so it lives with a release in parts of 24 MB,
-  and `npm run film -- fetch` gets it. `legs.mjs` writes down where the camera is during each
+  from the frames. That one, 1.5 GB in parts of 24 MB, is far too large for git. `content/film.json`
+  lists its parts, `npm run film -- check` says whether they are all here, and without them the
+  site shows the light copy. `legs.mjs` writes down where the camera is during each
   flight, and `publish.sh` puts everything where the site looks for it.
 - `cutter.sh` watches the films grow and runs both of those for each clip as soon as every frame it
   needs is there.
@@ -61,4 +62,4 @@ films: the way in, 7.5 seconds at rest, and the way out.
   menu between light and dark words by it.
 
 The scripts expect to sit next to `data/`, baked land and models exported from the site, which is
-too big for the repository. `npm run dev:film` opens the site with the filmed clips in place.
+too big for the repository. `npm run dev` opens the site with the filmed clips in place.

@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:film": "vite --mode film",
+    "dev:island": "vite --mode island",
     "film": "node scripts/film.mjs",
+    "live": "node scripts/live.mjs",
     "art": "uv run --no-project --python 3.12 --with-requirements art/requirements.txt python art/shore.py",
     "art:review": "node scripts/review-art.mjs",
     "test:art": "uv run --no-project --python 3.12 --with-requirements art/requirements.txt python -m unittest discover -s art",

@@ -1,4 +1,4 @@
-// npm run film -- list | fetch | check: the film in full quality. It is far too large for git, so it lives with a release, in parts a host will take, and content/film.json says what belongs to it.
+// npm run film -- list | check | fetch: the film in full quality, in parts a host will take. It is far too large for git, so content/film.json says what belongs to it. fetch gets it from a release, if there is one.
 import { createHash } from "node:crypto";
 import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { Readable } from "node:stream";
@@ -19,7 +19,8 @@ if (what === "list") {
   const missing = [];
   for (const [name, p] of Object.entries(known.parts)) if (!await right(name, p)) missing.push([name, p]);
   if (!missing.length) console.log("The full film is here.");
-  else if (what === "check") { console.log(`${missing.length} of ${Object.keys(known.parts).length} parts are missing. The site then shows the light copies. npm run film -- fetch gets them.`); }
+  else if (what === "check") { console.log(`${missing.length} of ${Object.keys(known.parts).length} parts are missing. The site then shows the light copies.${known.release ? " npm run film -- fetch gets them." : ""}`); }
+  else if (!known.release) { console.error("The full film isn't published anywhere. Without it the site shows the light copies."); process.exitCode = 1; }
   else {
     mkdirSync(folder, { recursive: true });
     const get = async ([name, p]) => {

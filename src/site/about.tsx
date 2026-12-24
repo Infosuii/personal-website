@@ -40,7 +40,7 @@ export const about: { intro: string; blocks: Block[]; site: Block[] } = {
   site: film ? [
     { title: "The places", text: ["All of them are modelled in Blender by Python scripts, from the castle down to the fishing rods in the boats. No model or texture was downloaded."] },
     { title: "The film", text: ["Every place and every flight is filmed at 2560 by 1440 and plays at 60 frames a second. When you stop, the picture still leans a little with your pointer, nearer things more than distant ones."] },
-    { title: "The flights", text: ["None of them cuts to the next scene. An ember burns through the picture, a lake closes over the lens, and a drop of rain holds the next place upside down until you fall into it."] },
+    { title: "The flights", text: ["They run as you scroll, forwards or back. None of them cuts to the next scene. An ember burns through the picture, a lake closes over the lens, and a drop of rain holds the next place upside down until you fall into it."] },
     { title: "The ink", text: ["Ink mode isn’t a second film. While the picture plays, a shader redraws it in brush strokes and pools of wash, and leaves anything red alone."] },
   ] : [
     { title: "The grass", text: ["Every blade is its own curve, bent by one shared wind. Three levels of detail keep up to about 170,000 of them moving at once."] },

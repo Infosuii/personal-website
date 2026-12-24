@@ -1,6 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { anywhere, flights } from "../src/island/flights";
-import { stops } from "../src/site/stops";
+import { stops as all } from "../src/site/stops";
+import shores from "../src/shores.json" with { type: "json" };
+
+/** The island that is drawn live, `npm run dev:island`. It has no scene for a place that was only ever filmed. */
+const stops = all.filter(s => !s.project || "scene" in shores[s.shore as keyof typeof shores]);
 
 // Lively, but never rough. Metres, degrees and seconds.
 const most = { turn: 60, accel: 32, speed: 32 }, least = { speed: 11, climb: 5 };
@@ -8,7 +12,7 @@ type Bench = { plot(o: { from: number; to: number; seconds?: number; turnAt?: nu
 
 test("every flight moves, never jolts and keeps its guide in the picture", async ({ page }) => {
   test.setTimeout(240000);
-  await page.goto(`/lab.html?stops=${stops.map(s => s.shore)}`);
+  await page.goto(`http://127.0.0.1:5174/lab.html?stops=${stops.map(s => s.shore)}`);
   await page.waitForFunction(() => "ready" in window, null, { timeout: 120000 });
   const measure = async (o: Parameters<Bench["plot"]>[0]) => {
     const text = await page.evaluate(o => (window as unknown as Bench).plot(o), o);

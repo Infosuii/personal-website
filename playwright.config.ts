@@ -11,9 +11,10 @@ export default defineConfig({
     viewport: { width: 1280, height: 900 },
     launchOptions: { executablePath: process.env.CHROME_PATH, args: ["--use-angle=gl", "--ignore-gpu-blocklist"] },
   },
-  webServer: {
-    command: "npm run dev -- --host 127.0.0.1 --port 5173 --strictPort",
-    url: baseURL,
+  // The site, and the island drawn live for the test of its flights.
+  webServer: ([["dev", 5173], ["dev:island", 5174]] as const).map(([script, port]) => ({
+    command: `npm run ${script} -- --host 127.0.0.1 --port ${port} --strictPort`,
+    url: `http://127.0.0.1:${port}`,
     reuseExistingServer: !process.env.CI,
-  },
+  })),
 });

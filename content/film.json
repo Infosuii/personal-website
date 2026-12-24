@@ -1,0 +1,293 @@
+{
+ "release": "",
+ "parts": {
+  "about.0": {
+   "bytes": 24000000,
+   "sha": "430c1d8009013851"
+  },
+  "about.1": {
+   "bytes": 3907044,
+   "sha": "9de1ecc7cb4ec383"
+  },
+  "beacons-scaffold.ivf.0": {
+   "bytes": 24000000,
+   "sha": "1bc528cf8d9b3f6b"
+  },
+  "beacons-scaffold.ivf.1": {
+   "bytes": 24000000,
+   "sha": "36bbc5bbf1dc4997"
+  },
+  "beacons-scaffold.ivf.2": {
+   "bytes": 24000000,
+   "sha": "b5a24522aa5842a4"
+  },
+  "beacons-scaffold.ivf.3": {
+   "bytes": 6661607,
+   "sha": "d28054b740d14ff9"
+  },
+  "beacons.0": {
+   "bytes": 24000000,
+   "sha": "46b165736f4681dc"
+  },
+  "beacons.1": {
+   "bytes": 24000000,
+   "sha": "45f16db7b0e52cd9"
+  },
+  "beacons.2": {
+   "bytes": 4099884,
+   "sha": "362ef6f658e6c6f2"
+  },
+  "capital-terraces.ivf.0": {
+   "bytes": 24000000,
+   "sha": "6667081eae6d39dc"
+  },
+  "capital-terraces.ivf.1": {
+   "bytes": 24000000,
+   "sha": "3944c25c3b55c158"
+  },
+  "capital-terraces.ivf.2": {
+   "bytes": 24000000,
+   "sha": "3c648e2b9cc254fa"
+  },
+  "capital-terraces.ivf.3": {
+   "bytes": 24000000,
+   "sha": "776973f7abf5070b"
+  },
+  "capital-terraces.ivf.4": {
+   "bytes": 24000000,
+   "sha": "e4acb5d5fa88246d"
+  },
+  "capital-terraces.ivf.5": {
+   "bytes": 14646998,
+   "sha": "8d126bbff43ae0d0"
+  },
+  "capital.0": {
+   "bytes": 11229632,
+   "sha": "51d1feb3ddb1740e"
+  },
+  "college-about.ivf.0": {
+   "bytes": 24000000,
+   "sha": "44416f93779e49a0"
+  },
+  "college-about.ivf.1": {
+   "bytes": 24000000,
+   "sha": "f831997e6ee6c61b"
+  },
+  "college-about.ivf.2": {
+   "bytes": 24000000,
+   "sha": "3ef980ac9c819343"
+  },
+  "college-about.ivf.3": {
+   "bytes": 24000000,
+   "sha": "04009ad5a574ad32"
+  },
+  "college-about.ivf.4": {
+   "bytes": 24000000,
+   "sha": "79e976fa5f939d0d"
+  },
+  "college-about.ivf.5": {
+   "bytes": 24000000,
+   "sha": "40b593cc2e6d465d"
+  },
+  "college-about.ivf.6": {
+   "bytes": 24000000,
+   "sha": "e6ae2a18388d1c20"
+  },
+  "college-about.ivf.7": {
+   "bytes": 24000000,
+   "sha": "1601081dfd3e0c79"
+  },
+  "college-about.ivf.8": {
+   "bytes": 24000000,
+   "sha": "180ce55841800712"
+  },
+  "college-about.ivf.9": {
+   "bytes": 17638704,
+   "sha": "105f019b358aeeb3"
+  },
+  "college.0": {
+   "bytes": 24000000,
+   "sha": "a6c93685f1359716"
+  },
+  "college.1": {
+   "bytes": 5611476,
+   "sha": "3766926dc8db8640"
+  },
+  "home-beacons.ivf.0": {
+   "bytes": 24000000,
+   "sha": "756d1fd5626e36a9"
+  },
+  "home-beacons.ivf.1": {
+   "bytes": 24000000,
+   "sha": "7b9f644a484f0e83"
+  },
+  "home-beacons.ivf.2": {
+   "bytes": 24000000,
+   "sha": "49862ebccb7a5fc2"
+  },
+  "home-beacons.ivf.3": {
+   "bytes": 24000000,
+   "sha": "1a56a5345700a122"
+  },
+  "home-beacons.ivf.4": {
+   "bytes": 24000000,
+   "sha": "0fcf72a8ed6ff9a9"
+  },
+  "home-beacons.ivf.5": {
+   "bytes": 24000000,
+   "sha": "3b7d84de7a51c04c"
+  },
+  "home-beacons.ivf.6": {
+   "bytes": 24000000,
+   "sha": "f9f9d25c610fd905"
+  },
+  "home-beacons.ivf.7": {
+   "bytes": 3165371,
+   "sha": "08f18abe918d8f1a"
+  },
+  "home.0": {
+   "bytes": 24000000,
+   "sha": "48d5341ef3bd53aa"
+  },
+  "home.1": {
+   "bytes": 24000000,
+   "sha": "f77fe71a53eb8f67"
+  },
+  "home.2": {
+   "bytes": 24000000,
+   "sha": "81244c33271097d0"
+  },
+  "home.3": {
+   "bytes": 11941656,
+   "sha": "f3ee618fd5a373ad"
+  },
+  "peaks-college.ivf.0": {
+   "bytes": 24000000,
+   "sha": "3e0477eb84324813"
+  },
+  "peaks-college.ivf.1": {
+   "bytes": 24000000,
+   "sha": "e204e4d60fe8d992"
+  },
+  "peaks-college.ivf.2": {
+   "bytes": 24000000,
+   "sha": "d55f70101923cfb8"
+  },
+  "peaks-college.ivf.3": {
+   "bytes": 24000000,
+   "sha": "58e68441fa9a7926"
+  },
+  "peaks-college.ivf.4": {
+   "bytes": 24000000,
+   "sha": "09781a1f99e716fe"
+  },
+  "peaks-college.ivf.5": {
+   "bytes": 24000000,
+   "sha": "dc713575777b132f"
+  },
+  "peaks-college.ivf.6": {
+   "bytes": 24000000,
+   "sha": "b30b3a1841a91a9c"
+  },
+  "peaks-college.ivf.7": {
+   "bytes": 5338177,
+   "sha": "a9c51041837adee4"
+  },
+  "peaks.0": {
+   "bytes": 12638426,
+   "sha": "9500e1eb4e1149e4"
+  },
+  "riders-peaks.ivf.0": {
+   "bytes": 24000000,
+   "sha": "1e653f8b9774b0ed"
+  },
+  "riders-peaks.ivf.1": {
+   "bytes": 24000000,
+   "sha": "7b9051a29bb6deb4"
+  },
+  "riders-peaks.ivf.2": {
+   "bytes": 24000000,
+   "sha": "9c508f19c978013d"
+  },
+  "riders-peaks.ivf.3": {
+   "bytes": 24000000,
+   "sha": "281b7f1a115a83e4"
+  },
+  "riders-peaks.ivf.4": {
+   "bytes": 22218524,
+   "sha": "ade6f9b59bfa2848"
+  },
+  "riders.0": {
+   "bytes": 24000000,
+   "sha": "227420cff04828e7"
+  },
+  "riders.1": {
+   "bytes": 14357487,
+   "sha": "3790d801731ac49b"
+  },
+  "scaffold-capital.ivf.0": {
+   "bytes": 24000000,
+   "sha": "04013e4419c44f98"
+  },
+  "scaffold-capital.ivf.1": {
+   "bytes": 24000000,
+   "sha": "ac6da1271d694d9f"
+  },
+  "scaffold-capital.ivf.2": {
+   "bytes": 24000000,
+   "sha": "f2786730ac8ae504"
+  },
+  "scaffold-capital.ivf.3": {
+   "bytes": 24000000,
+   "sha": "4575eeb0b2eaf329"
+  },
+  "scaffold-capital.ivf.4": {
+   "bytes": 21151358,
+   "sha": "5101c88fb502d93e"
+  },
+  "scaffold.0": {
+   "bytes": 8385650,
+   "sha": "96b8691cd6d15ca0"
+  },
+  "terraces-riders.ivf.0": {
+   "bytes": 24000000,
+   "sha": "24cd649b64056c5a"
+  },
+  "terraces-riders.ivf.1": {
+   "bytes": 24000000,
+   "sha": "4d7abf3fd66d5a85"
+  },
+  "terraces-riders.ivf.2": {
+   "bytes": 24000000,
+   "sha": "7be69d8690379334"
+  },
+  "terraces-riders.ivf.3": {
+   "bytes": 24000000,
+   "sha": "e0a7e78955861a63"
+  },
+  "terraces-riders.ivf.4": {
+   "bytes": 24000000,
+   "sha": "41166eeb3922e660"
+  },
+  "terraces-riders.ivf.5": {
+   "bytes": 24000000,
+   "sha": "e6815d79f7712bd0"
+  },
+  "terraces-riders.ivf.6": {
+   "bytes": 24000000,
+   "sha": "67db066e6b8cf638"
+  },
+  "terraces-riders.ivf.7": {
+   "bytes": 24000000,
+   "sha": "fcbdb89da683471f"
+  },
+  "terraces-riders.ivf.8": {
+   "bytes": 8661707,
+   "sha": "831870af1e71b523"
+  },
+  "terraces.0": {
+   "bytes": 7504564,
+   "sha": "aac9864b5886ba35"
+  }
+ }
+}

@@ -15,10 +15,10 @@ import { Slides, type Driver } from "./slides";
 import { address, grove, others, spot, stops, strips, type Spot } from "./stops";
 
 /** Only the filmed version has things in its picture to press. */
-const Signs = import.meta.env.MODE === "film" ? lazy(() => import("../film/Signs")) : undefined;
+const Signs = import.meta.env.MODE !== "island" ? lazy(() => import("../film/Signs")) : undefined;
 /** A project up close, in the filmed version. ?view=paper shows the older view on paper, to compare. */
-const Exhibit = import.meta.env.MODE === "film" && new URLSearchParams(location.search).get("view") !== "paper" ? lazy(() => import("../film/Exhibit")) : undefined;
-const Me = import.meta.env.MODE === "film" && Exhibit ? lazy(() => import("../film/Exhibit").then(m => ({ default: m.Me }))) : undefined;
+const Exhibit = import.meta.env.MODE !== "island" && new URLSearchParams(location.search).get("view") !== "paper" ? lazy(() => import("../film/Exhibit")) : undefined;
+const Me = import.meta.env.MODE !== "island" && Exhibit ? lazy(() => import("../film/Exhibit").then(m => ({ default: m.Me }))) : undefined;
 
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const plainClick = (e: MouseEvent) => !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
@@ -161,7 +161,7 @@ export function Site() {
     };
     (async () => {
       progress.current = .04;
-      const { World } = await (import.meta.env.MODE === "film" ? import("../film/world") : import("../island/world"));
+      const { World } = await (import.meta.env.MODE !== "island" ? import("../film/world") : import("../island/world"));
       await document.fonts.load('600 60px "Cormorant Garamond Variable"').catch(() => {});
       if (signal.aborted) return;
       const world = await World.create(canvas.current!, stops.map(s => s.shore), strips, n => { progress.current = Math.max(progress.current, n); });

@@ -4,7 +4,7 @@
 order. To change a project, edit that file and nothing else.
 
 - The **first six** projects are the main ones. Each gets its own stop once its
-  `shore` has a finished 3D scene (`npm run projects -- shores` shows which).
+  `shore` is filmed (`filmed` in `src/film/on.ts` lists those places).
 - **Everything else** appears by itself in the bamboo grove ("More") and in search.
   A main project without a scene waits there too, so new projects are never lost.
 - The top row of the grove is a placeholder for a new quant project: the `.kept` row in
@@ -46,28 +46,26 @@ npm run projects -- check
 
 Run `npm run projects -- check` after any edit, then open `/#<id>` to look at it.
 
-## Adding a scene
+## Adding a place
 
-A scene is one file in `src/island/places/`, listed in `places/index.ts`, plus
-`"scene": true` in `src/shores.json` (`"dark": true` if the sky needs light words).
-Copy the closest existing scene. `src/island/flights.ts` says how to fly there and
-which guide to follow. Then:
+A place is modelled and filmed in Blender. `art/world/README.md` describes every step, and
+`publish.sh` puts the finished clips in `src/film/clips/` and the place in `filmed`. Then:
 
-1. `npm run dev` and open `/lab.html?stops=home,<shore>`. In the console,
-   `look({page: 1, w: 1440, h: 900})` draws a frame and `plot({from: 0, to: 1})`
-   prints how fast the camera moves and where the guide sits in the picture.
-2. `npm run test:site` fails if a flight jolts, loses its guide, turns faster than 60
-   degrees a second or barely moves. Om has turned down both extremes: nearly 200
-   degrees a second felt violent and 25 felt lifeless.
-3. Add the shore to `shores` in `scripts/stills.mjs`. Then, with the dev server running
-   and `CHROME_PATH` set, `npm run stills` photographs every listed stop for browsers
-   without WebGL.
+1. `npm run dev` and scroll into the place and back out. The camera should stay calm and
+   cinematic, and every flight follows something else or crosses over in another way.
+   Home to DOOMSDAY sets the pace: about 13 metres and 20 degrees a second. Om has turned
+   down both extremes: nearly 200 degrees a second felt violent and 25 felt lifeless.
+2. With the dev server running and `CHROME_PATH` set, `npm run stills` photographs every
+   stop in colour and in ink, for browsers without WebGL, and the picture for link previews.
 
-Models and leaves come from Python scripts in `art/island/` that run in headless
-Blender. See the README.
+`npm run dev:island` opens the version before the film, which was drawn live. It isn't on
+the site any more, so leave `src/island/places/` and `scene` in `src/shores.json` alone.
+The film still uses the ink and a few helpers from `src/island/`.
 
 ## Before you finish
 
 `npm run build` checks the catalogue and types. `npm test` runs the tool's tests and
 the browser tests. For the browser tests set `CHROME_PATH` to a Chromium with WebGL.
-There is no phone version on purpose: phones get a short note with contact links.
+There is no phone version on purpose: phones are told that the site isn't designed for
+them, and get the contact links. After a deployment, `npm run live -- ADDRESS` compares
+what the address serves with `dist/`.

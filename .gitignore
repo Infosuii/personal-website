@@ -1,5 +1,6 @@
 node_modules/
 dist/
+.wrangler/
 .audit/
 .preview/
 __pycache__/
@@ -13,5 +14,5 @@ playwright-report/
 test-results/
 content/projects.json.tmp
 
-# The film in full quality, about a gigabyte. It is kept with the releases.
+# The film in full quality, 1.5 GB. content/film.json lists its parts.
 src/film/full/

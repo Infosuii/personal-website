@@ -1,11 +1,8 @@
 import { ArrowUpRight, Search, X } from "lucide-react";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { Dialog } from "../components/Gallery";
-import { film } from "../film/on";
-import { projects as all, type Project } from "../projects";
-import { main } from "./stops";
+import { projects, type Project } from "../projects";
 
-const projects = film ? main : all;
 const entries = projects.map(project => ({
   project, text: [project.title, project.id, project.category, project.status, project.line, project.summary, project.note, project.linkLabel, project.technical?.stack, project.url.split("/").pop()].join(" ").toLowerCase(),
 }));
