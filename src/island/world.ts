@@ -38,6 +38,8 @@ export type View = {
   read: boolean;
   /** Which strip of paper in the grove is chosen. */
   focus?: number;
+  /** Somebody is moving the flight with the scroll wheel. */
+  riding?: boolean;
 };
 
 /** Whatever leads the way: its meshes, and how they follow the motion. */

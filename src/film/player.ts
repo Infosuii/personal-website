@@ -1,21 +1,24 @@
 import * as T from "three";
 import { clamp } from "../island/globals";
-import { timed } from "./quality";
+import { loads } from "./quality";
 import type { Clip } from "./reels";
+import { Spool } from "./spool";
 
 /** Whether the browser plays no film at all without being asked, as Safari in low power mode may decide. */
 let refused = false;
 
-/** One picture that can be on screen: a still, or a video with its own playhead. */
+/** One picture that can be on screen: a still, a video with its own playhead, or a flight that follows the scrolling. */
 export class Layer {
   readonly texture: T.Texture;
   readonly video?: HTMLVideoElement;
+  readonly spool?: Spool;
   private broken = false;
   /** A second copy of a loop, so its start can fade in over its end. */
   twin?: Layer;
   /** How close everything in a still picture is. */
   readonly near?: T.Texture;
-  constructor(readonly clip: Clip, private readonly source: HTMLVideoElement | ImageBitmap, near?: ImageBitmap, private readonly closed: () => void = () => {}) {
+  constructor(readonly clip: Clip, private readonly source: HTMLVideoElement | ImageBitmap | Spool, near?: ImageBitmap, private readonly closed: () => void = () => {}) {
+    if (source instanceof Spool) { this.spool = source; this.texture = source.texture; return; }
     if (source instanceof HTMLVideoElement) {
       this.video = source;
       this.texture = new T.VideoTexture(source);
@@ -41,7 +44,9 @@ export class Layer {
     this.texture.needsUpdate = true;
   }
   /** It won't play, so a still or a page turn has to stand in for it. */
-  get failed() { return refused || this.broken; }
+  get failed() { return this.spool ? this.spool.failed : refused || this.broken; }
+  /** Seconds into the film. */
+  get time() { return this.spool?.time ?? this.video?.currentTime ?? 0; }
   fail(error: DOMException) {
     if (error.name === "NotAllowedError") refused ||= !document.hidden;
     else if (error.name !== "AbortError") this.broken = true;
@@ -55,6 +60,7 @@ export class Layer {
   }
   dispose() {
     const v = this.video;
+    if (this.spool) { this.spool.dispose(); return; }
     if (v) { v.pause(); v.removeAttribute("src"); v.load(); } else (this.source as ImageBitmap).close();
     this.texture.dispose();
     this.near?.dispose();
@@ -64,8 +70,9 @@ export class Layer {
 
 /** Fetches a clip whole, so a seek or a replay never waits on the network. A large one comes in parts, and is no use if one of them is missing. */
 export async function fetched(src: string | string[], progress: (n: number) => void = () => {}, stop = new AbortController()) {
-  const all = [src].flat(), begun = performance.now(), done = all.map(() => 0);
-  let bytes = 0, type = "video/mp4";
+  const all = [src].flat(), done = all.map(() => 0);
+  let type = "video/mp4";
+  loads.start();
   const pieces = await Promise.all(all.map(async (url, i) => {
     const answer = await fetch(url, { signal: stop.signal });
     if (!answer.ok || !answer.body) throw new Error(`Could not load ${url}: ${answer.status}`);
@@ -77,13 +84,12 @@ export async function fetched(src: string | string[], progress: (n: number) => v
       const { done: end, value } = await reader.read();
       if (end) break;
       got.push(value as Uint8Array<ArrayBuffer>);
-      bytes += value.length;
+      loads.add(value.length);
       done[i] = Math.min(1, (n += value.length) / size);
       progress(done.reduce((x, y) => x + y) / all.length);
     }
     return got;
-  })).catch(error => { stop.abort(); throw error; });
-  timed(bytes, performance.now() - begun);
+  })).catch(error => { stop.abort(); throw error; }).finally(() => loads.stop());
   progress(1);
   return new Blob(pieces.flat(), { type });
 }

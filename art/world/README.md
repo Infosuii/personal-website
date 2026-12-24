@@ -53,11 +53,12 @@ films: the way in, 7.5 seconds at rest, and the way out.
   flight, and `publish.sh` puts everything where the site looks for it.
 - `cutter.sh` watches the films grow and runs both of those for each clip as soon as every frame it
   needs is there.
+- `wound.sh` packs the flights once more from the same frames, for scrolling: every 16 frames start
+  with a whole picture, so the page can go to any of them and run the film both ways.
 - `near.sh` draws how close everything is, which lets the page lean a picture in depth and paint it in
   ink. Rain, snow, petals and birds stay out of it, because they have moved on by the time anyone looks.
 - `skies.mjs` notes how bright the sky is behind the menu all along each flight. The page switches the
   menu between light and dark words by it.
-- `apple.sh` makes a second copy of every clip in HEVC, for Safari on Macs that can't play AV1.
 
 The scripts expect to sit next to `data/`, baked land and models exported from the site, which is
 too big for the repository. `npm run dev:film` opens the site with the filmed clips in place.

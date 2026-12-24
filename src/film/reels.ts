@@ -3,12 +3,15 @@ import homeStill from "./clips/home.webp?url";
 import beaconsStill from "./clips/beacons.webp?url";
 import type { Quad } from "./lay";
 import { turns, type Turn } from "./menu";
-import { full } from "./quality";
+import { full, light } from "./quality";
+import { winds } from "./spool";
 
 export type Clip = {
   src: string;
   /** The same clip in full quality, in parts, for those who can have it. */
   full?: string[];
+  /** A flight follows the scrolling, so it comes in short groups of frames that the page unpacks itself (IVF), and in parts too. */
+  wound?: string[];
   /** Seconds the end of a loop dissolves into its start. The picture is filmed to match over that stretch. */
   loop?: number;
   /** Where a loop starts over, if not at the beginning. */
@@ -56,11 +59,10 @@ export type Flight = {
 };
 
 const files = import.meta.glob<string>("./clips/*.{mp4,webp}", { eager: true, query: "?url", import: "default" });
-const copies = import.meta.glob<string>("./clips/hevc/*.mp4", { eager: true, query: "?url", import: "default" });
-const plays = (codecs: string) => document.createElement("video").canPlayType(`video/mp4; codecs="${codecs}"`) !== "";
-/** The film is in AV1. Safari only plays that on the newest chips, so other Macs and iPads get a copy in HEVC, and a browser that plays neither gets the still pictures. */
-const av1 = plays("av01.0.09M.10"), hevc = !av1 && plays("hvc1.2.4.L123.B0");
-const film = (name: string): Pick<Clip, "src" | "full"> | undefined => { const src = av1 ? files[`./clips/${name}.mp4`] : hevc ? copies[`./clips/hevc/${name}.mp4`] : undefined, best = av1 ? full(name) : []; return src ? { src, ...(best.length ? { full: best } : {}) } : undefined; };
+/** The film is in AV1. A browser that can't play it, like Safari on a Mac before the M3, gets the still pictures and turns the page between them. */
+const av1 = document.createElement("video").canPlayType('video/mp4; codecs="av01.0.09M.10"') !== "";
+const film = (name: string): Pick<Clip, "src" | "full"> | undefined => { const src = files[`./clips/${name}.mp4`]; return av1 && src ? { src, full: full(name) } : undefined; };
+const flight = (name: string): Clip | undefined => { const wound = light(`${name}.ivf`); return av1 && winds && wound ? { src: name, wound, full: full(`${name}.ivf`) } : undefined; };
 const moving = (name: string, still: string, more: Omit<Clip, "src">): Clip => { const clip = film(name); return clip ? { ...clip, ...more } : { src: still }; };
 
 const done = timing.lit[4] + 1, ladder = [["87th", "v48–v50"], ["54th", "v61"], ["68th", "v92"], ["63rd", "v106"], ["41st", "v112"]];
@@ -105,9 +107,9 @@ for (const [shore, look] of Object.entries(places)) { const r = place(shore, loo
 const names: Record<string, [after: number, stays: number]> = { scaffold: [1, 4.35], capital: [1.3, 4.8], terraces: [1, 4.8], riders: [1.9, 4.8], peaks: [1, 4.8], college: [1.7, 4.8], about: [.4, 3.4] };
 /** Keyed by the two stops they join. */
 export const flights: Record<string, Flight> = {};
-for (const path of Object.keys(files)) {
-  const name = path.slice(8, -4), t = notes[`./clips/${name}.json`] as Timing | undefined, clip = path.endsWith(".mp4") ? film(name) : undefined;
-  if (clip && t?.page) flights[name] = name === "home-beacons" ? { clip, land: timing.land, done, meets: 15.267, step: timing.step, page: timing.page, view: timing.view, dusk: [.44, .58], name: [6.4, 9.6] } : { clip, ...t, done: t.land + 2.5, meets: t.land };
+for (const path of Object.keys(notes)) {
+  const name = path.slice(8, -5), t = notes[path] as Timing, clip = flight(name);
+  if (clip && t.page) flights[name] = name === "home-beacons" ? { clip, land: timing.land, done, meets: 15.267, step: timing.step, page: timing.page, view: timing.view, dusk: [.44, .58], name: [6.4, 9.6] } : { clip, ...t, done: t.land + 2.5, meets: t.land };
   const f = flights[name], [a, b] = name.split("-").map(shore => rests[shore]), [after, stays] = names[name.split("-")[1]] ?? [];
   if (f?.turn && after && stays) f.name = [f.turn + after, f.turn + after + stays];
   if (f && a && b) f.menu = turns(name, f.land, s => { const i = Math.min(f.page.length - 1, s / f.step), k = Math.floor(i); return f.page[k] + ((f.page[k + 1] ?? f.page[k]) - f.page[k]) * (i - k); }, a, b);

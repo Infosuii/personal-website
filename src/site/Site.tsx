@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpRight, CirclePlay, Images, Mail, Pause, Play, ScanSearch } from "lucide-react";
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { Gallery } from "../components/Gallery";
 import { profile, type Project } from "../projects";
 import { about, Email } from "./about";
@@ -98,7 +98,7 @@ function Other({ project, shown, open, back }: { project: Project; shown: boolea
 }
 
 export function Site() {
-  const canvas = useRef<HTMLCanvasElement>(null), pins = useRef<HTMLDivElement>(null), progress = useRef(0);
+  const canvas = useRef<HTMLCanvasElement>(null), pins = useRef<HTMLDivElement>(null), trail = useRef<HTMLOListElement>(null), progress = useRef(0);
   const driver = useRef<Driver>(null), focus = useRef(false), from = useRef<[number, number]>([.3, .4]);
   const [first] = useState(() => spot(location.hash));
   const [state, setState] = useState<State>(() => ({ stop: first.stop, moving: false, read: false, ink: memory.get("look") === "ink", ready: false }));
@@ -123,19 +123,29 @@ export function Site() {
   useEffect(() => {
     const abort = new AbortController(), { signal } = abort, on = { signal, passive: true };
     let mine: Driver | null = null;
-    const listen = (d: Driver & { onWheel(e: WheelEvent): void }) => {
+    const listen = (d: Driver & { onWheel(e: WheelEvent): void; follows?: boolean; drag?(way: number, off?: boolean): void }) => {
       addEventListener("wheel", e => {
         // Let long lists and the write-up scroll first.
         const box = (e.target as Element).closest?.("[data-scroll]");
         if (box && box.scrollHeight > box.clientHeight + 2) return;
         d.onWheel(e);
       }, on);
-      // Tablets: a swipe up or down is one push of the wheel.
-      let touch: { x: number; y: number } | undefined;
-      addEventListener("touchstart", e => { const t = e.touches[0]; touch = e.touches.length === 1 && !(e.target as Element).closest?.("[data-scroll],dialog") ? { x: t.clientX, y: t.clientY } : undefined; }, on);
+      // Tablets: a finger drags a flight along and lets it run out. Where flights don't follow, a swipe up or down is one push of the wheel.
+      let touch: { x: number; y: number; last: number; time: number; speed: number } | undefined;
+      addEventListener("touchstart", e => { const t = e.touches[0]; touch = e.touches.length === 1 && !(e.target as Element).closest?.("[data-scroll],dialog") ? { x: t.clientX, y: t.clientY, last: t.clientY, time: e.timeStamp, speed: 0 } : undefined; }, on);
+      addEventListener("touchmove", e => {
+        const y = e.touches[0].clientY;
+        if (!touch || !d.follows) return;
+        const way = touch.last - y, ms = Math.max(1, e.timeStamp - touch.time);
+        touch.speed += (way / ms - touch.speed) * .5;
+        touch.last = y;
+        touch.time = e.timeStamp;
+        d.drag?.(way * 1.6);
+      }, on);
       addEventListener("touchend", e => {
         const t = e.changedTouches[0], from = touch;
         touch = undefined;
+        if (from && d.follows) { if (e.timeStamp - from.time < 60) d.drag?.(from.speed * 400, true); return; }
         if (!from || Math.abs(t.clientY - from.y) < 60 || Math.abs(t.clientY - from.y) < Math.abs(t.clientX - from.x)) return;
         if (t.clientY < from.y) d.next(); else d.previous();
       }, on);
@@ -166,6 +176,7 @@ export function Site() {
         }
       });
       j.open = !!Exhibit;
+      j.onPage = page => trail.current?.style.setProperty("--page", page.toFixed(4));
       world.resize(innerWidth, innerHeight, devicePixelRatio);
       // Without a graphics card every frame is a wait, so show the scenes as pictures.
       if (world.software) setReduce(true);
@@ -309,10 +320,10 @@ export function Site() {
       </section>}
       {here.id === "about" && (Me && !failed ? ready && <Suspense><Me shore={here.shore} shown={read && settled} settle={setLaid} close={close} visit={(e, id) => travel(e, spot(`#${id}`))}/></Suspense> : <AboutNotes shown={read && settled} close={close} visit={(e, id) => travel(e, spot(`#${id}`))}/>)}
 
-      <p className="skip" data-shown={moving && !state.near} aria-hidden="true">Scroll again to skip</p>
+      <p className="skip" data-shown={state.hint === undefined ? moving && !state.near : !!state.hint} aria-hidden="true">{state.hint === undefined ? "Scroll again to skip" : "Keep scrolling"}</p>
       <footer className="bar" inert={!ready}>
-        <ol className="trail" aria-label="Stops">
-          {stops.map((s, i) => <li key={s.id}><a href={`#${s.id}`} aria-current={i === stop ? "step" : undefined} onClick={e => travel(e, { stop: i })}><span>{s.name}</span></a></li>)}
+        <ol className="trail" aria-label="Stops" ref={trail}>
+          {stops.map((s, i) => <li key={s.id} style={{ "--i": i } as CSSProperties}><a href={`#${s.id}`} aria-current={i === stop ? "step" : undefined} onClick={e => travel(e, { stop: i })}><span>{s.name}</span></a></li>)}
         </ol>
         <div className="steer">
           {!reduce && !failed && <button type="button" onClick={() => setPaused(!paused)} aria-label={paused ? "Play motion" : "Pause motion"} title={paused ? "Play motion" : "Pause motion"}>{paused ? <Play size={16} fill="currentColor" strokeWidth={0}/> : <Pause size={17} fill="currentColor" strokeWidth={0}/>}</button>}

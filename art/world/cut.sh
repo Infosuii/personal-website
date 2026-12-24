@@ -11,20 +11,27 @@ between() { # FOLDER FIRST LAST: every frame from FIRST to LAST in FOLDER-all. F
     T=$(mktemp -d "$f-mid.XXXX"); mkdir "$T/odd" "$T/mid"; n=0
     for ((k = s; k <= s + 80 && k <= b + 1; k += 2)); do [ -s "$f/$(printf %04d $k).png" ] || continue; n=$((n + 1)); ln "$f/$(printf %04d $k).png" "$T/odd/$(printf %08d $n).png"; done
     if [ $n -gt 1 ]; then
+      while [ -e out/here ] && [ $(($(date +%s) - $(stat -c %Y out/here))) -lt 20 ]; do sleep 2; done       # somebody is looking at the page
       for try in 1 2 3 4 5 6 7 8; do       # it crashes when the films fill the card's memory, so it waits for room and tries again
         for ((k = 0; k < 90; k++)); do [ "$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits)" -gt "${ROOM:-3900}" ] && break; sleep 2; done
-        (cd "$R" && ./rife-ncnn-vulkan -i "$W/$T/odd" -o "$W/$T/mid" -m rife-v2.3 -j 2:1:3 > /dev/null 2>&1) || true
+        (cd "$R" && ./rife-ncnn-vulkan -i "$W/$T/odd" -o "$W/$T/mid" -m rife-v2.3 -j "${THREADS:-4:1:8}" > /dev/null 2>&1) || true
         [ "$(ls "$T/mid" | wc -l)" -ge $((n * 2 - 1)) ] && ! find "$T/mid" -size 0 | grep -q . && break; rm -f "$T/mid"/*; sleep 5
       done; fi
     for ((k = s; k <= s + 80 && k <= b; k++)); do local p="$f/$(printf %04d $k).png" d="$f-all/$(printf %04d $k).png"; [ -s "$d" ] && continue; if [ -s "$p" ]; then ln "$p" "$d"; else mv "$T/mid/$(printf %08d $((k - s + 1))).png" "$d"; fi; done; rm -rf "$T"
   done; }
 export SVT_LOG=1; INFO=(-pix_fmt yuv420p10le -color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv -movflags +faststart); TO="out_color_matrix=bt709:out_range=tv,format=yuv420p10le"
-good=(-c:v libsvtav1 -preset "$PRE" -crf "$FULL" -g 60 -svtav1-params tune=0:film-grain=0:enable-variance-boost=1 "${INFO[@]}"); light=(-c:v libsvtav1 -preset "$PRE" -crf "$CRF" -g 60 -svtav1-params tune=0:film-grain=0:enable-variance-boost=1 "${INFO[@]}")
+LABEL=(-bsf:v av1_metadata=color_primaries=1:transfer_characteristics=1:matrix_coefficients=1)      # or Chrome takes the wrong colours
+good=("${LABEL[@]}" -c:v libsvtav1 -preset "$PRE" -crf "$FULL" -g 60 -svtav1-params tune=0:film-grain=0:enable-variance-boost=1 "${INFO[@]}"); light=("${LABEL[@]}" -c:v libsvtav1 -preset "$PRE" -crf "$CRF" -g 60 -svtav1-params tune=0:film-grain=0:enable-variance-boost=1 "${INFO[@]}")
 go() { nice -n 8 ffmpeg -y -v error "$@"; }
 # A host takes files up to 25 MB. A light copy over that is made again from the full one, a little rougher each time, until it fits.
-fit() { local q=$((CRF + 7)) rough=("${light[@]}"); while [ "$(stat -c %s "$NEW/$1.mp4")" -gt 24500000 ] && [ $q -le 60 ]; do rough[5]=$q; go -i "$2" -vf "scale=$LW:-2:flags=lanczos,format=yuv420p10le" "${rough[@]}" "$NEW/$1.new.mp4"; mv "$NEW/$1.new.mp4" "$NEW/$1.mp4"; q=$((q + 3)); done; }          # NAME FULL-COPY
+fit() { local q=$((CRF + 7)) rough=("${light[@]}"); while [ "$(stat -c %s "$NEW/$1.mp4")" -gt 24500000 ] && [ $q -le 60 ]; do rough[7]=$q; go -i "$2" -vf "scale=$LW:-2:flags=lanczos,format=yuv420p10le" "${rough[@]}" "$NEW/$1.new.mp4"; mv "$NEW/$1.new.mp4" "$NEW/$1.mp4"; q=$((q + 3)); done; }          # NAME FULL-COPY
 parts() { rm -f "$NEW/full/$1".[0-9]; split -b 24000000 -d -a 1 "$2" "$NEW/full/$1."; rm "$2"; }          # NAME FILE
-one() { local t; t=$(mktemp "$NEW/full/$4.XXXX.mp4"); go -framerate 60 -start_number "$2" -i "$1/%04d.png" -filter_complex "[0]split[a][b];[a]scale=$TO[f];[b]scale=$LW:-2:flags=lanczos:$TO[l]" -map "[f]" -frames:v "$3" "${good[@]}" "$t" -map "[l]" -frames:v "$3" "${light[@]}" "$NEW/$4.mp4"; fit "$4" "$t"; parts "$4" "$t"; }                       # FOLDER FIRST COUNT NAME
+# For scrolling, a flight is packed in short closed groups of frames, so that the page can unpack it from anywhere and run it both ways (src/film/unwind.ts): WOUND=1 cut.sh flight FROM TO.
+# The graphics card packs it. On these films it does so as well as the processor and in a fraction of the time: at QP 60 Cysense's rain is 43.2 dB from the drawn frames, where the clip with long groups was 40.9.
+wind() { local d=$W/out/wound n="out_color_matrix=bt709:out_range=tv,format=p010le" c=(-c:v av1_nvenc -preset p7 -tune hq -rc constqp -g 16 -bf 7 -b_ref_mode each -strict_gop 1 -no-scenecut 1 -forced-idr 1 "${INFO[@]:2:8}" "${LABEL[@]}"); mkdir -p "$d"
+  go -threads 4 -framerate 60 -start_number "$2" -i "$1/%04d.png" -filter_complex "[0]split[a][b];[a]scale=$n[f];[b]scale=$LW:-2:flags=lanczos:$n[l]" \
+    -map "[f]" -frames:v "$3" "${c[@]}" -qp "${QP:-60}" -f ivf "$d/$4.full.new" -map "[l]" -frames:v "$3" "${c[@]}" -qp "${LQP:-115}" -f ivf "$d/$4.light.new"; mv "$d/$4.light.new" "$d/$4.light"; mv "$d/$4.full.new" "$d/$4.full"; }                       # FOLDER FIRST COUNT NAME
+one() { [ -z "$WOUND" ] || { wind "$@"; return; }; local t; t=$(mktemp "$NEW/full/$4.XXXX.mp4"); go -framerate 60 -start_number "$2" -i "$1/%04d.png" -filter_complex "[0]split[a][b];[a]scale=$TO[f];[b]scale=$LW:-2:flags=lanczos:$TO[l]" -map "[f]" -frames:v "$3" "${good[@]}" "$t" -map "[l]" -frames:v "$3" "${light[@]}" "$NEW/$4.mp4"; fit "$4" "$t"; parts "$4" "$t"; }                       # FOLDER FIRST COUNT NAME
 # A flight is the first place's way out, the join (joins.py paints it, from out/joins.json) and the second place's way in with its first second of rest, all as one row of numbered links.
 flight() { # FROM TO NAME
   local a=$1 b=$2 d=out/cut/$1-$2 long at start na nb k n=0; python=$HOME/.local/opt/blender-5.3.1-linux-x64/5.3/python/bin/python3.13; $python glide.py > /dev/null; read -r long at start na nb < <($python -c "import json; j = json.load(open('out/joins.json'))['$a-$b']; print(j['long'], j['a'], j['b'], j['out'], j['in'])")

@@ -4,11 +4,12 @@ import { noisePass } from "../island/land";
 import type { View } from "../island/world";
 import { stops } from "../site/stops";
 import { picture } from "./picture";
-import { fetched, layer, Player, type Layer } from "./player";
+import { fetched, layer, Layer, Player } from "./player";
 import { wantsFull } from "./quality";
 import { matters } from "./matter";
 import { flights, rests, type Clip, type Flight } from "./reels";
 import { seen } from "./seen";
+import { clear, Spool } from "./spool";
 import { Title } from "./title";
 
 /** The same island, filmed. Each stop is a loop and each flight a clip, and this keeps them in step with the page. */
@@ -68,37 +69,37 @@ export class World {
       this.stills[i] = await this.open(picture);
       progress(.1 + .4 * ++got / this.shores.length);
     }));
-    await Promise.race([this.tend(start, n => progress(.5 + .5 * n)), new Promise(r => setTimeout(r, 6000))]);
+    await Promise.race([new Promise<void>(ready => void this.tend(start, n => progress(.5 + .5 * n), ready)), new Promise(r => setTimeout(r, 6000))]);
     progress(1);
   }
 
   private async open(clip: Clip, progress?: (n: number) => void) {
-    const stop = new AbortController(), get = async (src: string | string[], stop: AbortController) => layer(clip, await fetched(src, progress, stop));
+    const stop = new AbortController(), attempt = async (src: string | string[]) => {
+      const inner = new AbortController();
+      stop.signal.addEventListener("abort", () => inner.abort());
+      return clip.wound ? new Layer(clip, await Spool.open([src].flat(), inner.signal)) : layer(clip, await fetched(src, progress, inner));
+    };
     this.coming.set(clip.src, stop);
     try {
       let l: Layer | undefined;
-      if (clip.full && await wantsFull()) {
-        // Whatever is wrong with the large copy, the light one will do.
-        const large = new AbortController(), pass = () => large.abort();
-        stop.signal.addEventListener("abort", pass);
-        l = await get(clip.full, large).catch(error => { if (stop.signal.aborted) throw error; return undefined; });
-      }
-      l ??= await get(clip.src, stop);
-      if (this.gone) { l.twin?.dispose(); l.dispose(); } else this.renderer.initTexture(l.texture);
+      // Whatever is wrong with the large copy, the light one will do.
+      if (clip.full && await wantsFull()) l = await attempt(clip.full).catch(error => { if (stop.signal.aborted) throw error; console.info("The light copy of a film has to do.", error); return undefined; });
+      l ??= await attempt(clip.wound ?? clip.src);
+      if (this.gone) { l.twin?.dispose(); l.dispose(); } else if (!l.spool) this.renderer.initTexture(l.texture);
       return l;
     } finally { this.coming.delete(clip.src); }
   }
 
-  /** Keeps the film around a stop open, what is needed first at the front, and lets go of the rest. */
-  private async tend(k: number, progress: (n: number) => void = () => {}) {
+  /** Keeps the film around a stop open, what is needed first at the front, and lets go of the rest. `ready` hears when the stop itself and the way on from it are there. */
+  private async tend(k: number, progress: (n: number) => void = () => {}, ready: () => void = () => {}) {
     this.around = k;
     this.letter();
-    const { loops, flying } = this, near = (i: number) => Math.abs(i - this.around) < 2;
-    const wanted = ([[loops, k], [flying, k], [loops, k + 1], [loops, k - 1], [flying, k + 1]] as const)
-      .map(([shelf, i]) => ({ shelf, i, clip: shelf === flying ? i < this.shores.length - 1 ? this.flight(i)?.clip : undefined : rests[this.shores[i]]?.still ? rests[this.shores[i]].clip : undefined }))
+    const { loops, flying } = this, near = (shelf: (Layer | undefined)[], i: number) => shelf === flying ? i === this.around || i === this.around - 1 : Math.abs(i - this.around) < 2;
+    const wanted = ([[loops, k], [flying, k], [loops, k + 1], [flying, k - 1], [loops, k - 1]] as const)
+      .map(([shelf, i]) => ({ shelf, i, clip: shelf === flying ? this.flight(i)?.clip : rests[this.shores[i]]?.still ? rests[this.shores[i]].clip : undefined }))
       .filter(w => w.clip);
     for (const shelf of [loops, flying]) shelf.forEach((l, i) => {
-      if (!l || near(i) || [l, l.twin].some(x => x && (x === this.player.top || x === this.player.under))) return;
+      if (!l || near(shelf, i) || [l, l.twin].some(x => x && (x === this.player.top || x === this.player.under))) return;
       shelf[i] = undefined;
       l.twin?.dispose();
       l.dispose();
@@ -110,15 +111,19 @@ export class World {
       // Somebody moved on, and a newer call looks after the new place.
       if (this.gone || this.around !== k) return;
       if (!shelf[i] && !this.coming.has(clip!.src)) try {
-        const l = await this.open(clip!, n => progress((done + n) / wanted.length));
-        if (this.gone || shelf[i] || !near(i)) { l.twin?.dispose(); l.dispose(); }
+        const l = await this.open(clip!, n => progress(Math.min(1, (done + n) / 2)));
+        if (this.gone || shelf[i] || !near(shelf, i)) { l.twin?.dispose(); l.dispose(); }
         else {
           shelf[i] = l;
           if (shelf === loops && this.player.top === this.stills[i]) this.player.show(l, .8);
         }
       } catch (error) { if (this.around === k && !this.gone) console.info("Some film didn't load, so a still or a page turn stands in for it.", error); }
-      progress(++done / wanted.length);
+      progress(Math.min(1, ++done / 2));
+      if (done > 1) ready();
+      // A flight can be used before all of it is here, but nothing else should slow it down.
+      await shelf[i]?.spool?.whole;
     }
+    ready();
   }
 
   resize(w: number, h: number, dpr: number) {
@@ -139,17 +144,47 @@ export class World {
   }
   /** The words of a place come in as the camera slows to a stop there, once its name has cleared away. */
   near() {
-    const f = this.leg < 0 ? undefined : this.flight(this.leg), now = this.flying[this.leg]?.video?.currentTime ?? 0;
+    const f = this.leg < 0 ? undefined : this.flight(this.leg), now = this.flying[this.leg]?.time ?? 0;
     return !!f && now >= Math.max(f.land - 2.1, (f.name?.[1] ?? 0) + 1.25);
   }
   /** How long ago the name of the place ahead came up, and how long ago it began to go. */
   private named(): [number, number] | undefined {
-    const f = this.leg < 0 ? undefined : this.flight(this.leg), now = this.flying[this.leg]?.video?.currentTime ?? 0;
+    const f = this.leg < 0 ? undefined : this.flight(this.leg), now = this.flying[this.leg]?.time ?? 0;
     return f?.name && now >= f.name[0] ? [now - f.name[0], now - f.name[1]] : undefined;
   }
 
-  /** Whether there is film from here to there. Otherwise the page turns through ink. */
-  flies(from: number, to: number) { return Number.isInteger(from) && to === from + 1 && this.flying[from]?.failed === false; }
+  /** Whether there is film from here to there, or enough of it to set off. Otherwise the page turns through ink. */
+  flies(from: number, to: number) { return Number.isInteger(from) && Math.abs(to - from) === 1 && !!this.flying[Math.min(from, to)]?.spool?.able(to < from); }
+  /** How fast a flight may run at each step, whichever way it goes: never so fast that the camera turns more than 50 degrees a second. */
+  private swift(f: Flight) {
+    const { view, step } = f, cut = Math.floor((f.turn ?? -1) / step), reach = Math.ceil(.7 / step);
+    const turns = view.slice(1).map((b, i) => {
+      const a = view[i], dot = Math.abs(a[3] * b[3] + a[4] * b[4] + a[5] * b[5] + a[6] * b[6]) / (Math.hypot(a[3], a[4], a[5], a[6]) * Math.hypot(b[3], b[4], b[5], b[6]));
+      return i === cut ? 0 : 2 * Math.acos(Math.min(1, dot)) * 180 / Math.PI / step;
+    });
+    const most = turns.map((_, i) => Math.min(1.8, 50 / Math.max(1, ...turns.slice(Math.max(0, i - reach), i + reach + 1))));
+    return most.map((_, i) => { const near = most.slice(Math.max(0, i - reach), i + reach + 1); return near.reduce((a, b) => a + b) / near.length; });
+  }
+  private readonly limits = new Map<Flight, number[]>();
+
+  /** A flight that can follow the scrolling: when it lands, where it stands, which place on the page each moment of it is, how fast it may run there, and a way to show that moment. It answers with the moment it could show. */
+  reel(k: number) {
+    const l = this.flying[k], f = this.flight(k), spool = l?.spool;
+    if (!l || !f || !spool || spool.failed) return;
+    let limit = this.limits.get(f);
+    if (!limit) this.limits.set(f, limit = this.swift(f));
+    const read = (list: number[], time: number) => { const i = clamp(time / f.step, 0, list.length - 1), a = Math.floor(i); return mix(list[a], list[a + 1] ?? list[a], i - a); };
+    return {
+      land: f.land, now: this.leg === k ? spool.time : undefined, at: (time: number) => read(f.page, time), most: (time: number) => read(limit, time),
+      show: (time: number, speed: number) => {
+        const now = spool.show(this.renderer, time, speed);
+        this.alive = -1;
+        // The place stays on screen until the flight has a picture to show.
+        if (this.leg !== k && !spool.late) { this.leg = k; this.player.show(l, .4); this.letter(); }
+        return now;
+      },
+    };
+  }
 
   cut(page: number) {
     this.leg = this.alive = -1;
@@ -171,7 +206,7 @@ export class World {
   dusk(page: number) { const { t, a, b } = this.between(page); return (t < .51 ? a : b).words === "light"; }
   /** Whether the menu needs light words at this moment of the flight. It takes a moment to change, so it looks ahead. */
   sky() {
-    const menu = this.leg < 0 ? undefined : this.flight(this.leg)?.menu, now = (this.flying[this.leg]?.video?.currentTime ?? 0) + .3;
+    const menu = this.leg < 0 ? undefined : this.flight(this.leg)?.menu, now = (this.flying[this.leg]?.time ?? 0) + .3;
     return menu?.filter(([from]) => from <= now).at(-1)?.[1];
   }
   gust() {}
@@ -181,8 +216,8 @@ export class World {
   /** How alive the scene is, when film rather than a clock decides. */
   act(i: number) {
     if (this.alive === i) return 1;
-    const f = this.leg === i - 1 ? this.flight(this.leg) : undefined, v = this.flying[i - 1]?.video;
-    return f && v ? clamp((v.currentTime - f.land) / (f.done - f.land)) : undefined;
+    const f = this.leg === i - 1 ? this.flight(this.leg) : undefined, l = this.flying[i - 1];
+    return f && l ? clamp((l.time - f.land) / (f.done - f.land)) : undefined;
   }
   guided(i: number) { return this.alive === i || this.leg === i - 1; }
   cue(i: number, label: number, stage: number) { return smooth(0, .3, stage - rests[this.shores[i]].labels[label].from); }
@@ -198,43 +233,28 @@ export class World {
     return z >= (w === 0 && x === .5 && y === .5 ? .65 : .96);
   }
 
-  /** Where in the clip the page should be by now. */
-  private due(f: Flight, t: number) {
-    const i = Math.max(1, f.page.findIndex(p => p >= t)), a = f.page[i - 1], b = f.page[i];
-    return Math.min(f.land, (i - 1 + (b > a ? clamp((t - a) / (b - a)) : 1)) * f.step);
-  }
-
-  private fly(view: View) {
-    const { page, goal } = view, k = Math.floor(Math.min(page, goal) + 1e-6);
-    const off = this.flying[k];
-    if (goal > page && this.leg !== k && off && !off.failed) {
-      this.leg = k;
-      this.alive = -1;
-      off.rewind();
-      this.player.show(off, .35);
+  /** A flight moves with the scrolling. Once it has landed it goes on by itself until the loop of the place takes over, and under it while that comes in. */
+  private roll({ page, riding, dt }: View) {
+    const l = this.flying[this.leg], f = this.flight(this.leg);
+    if (this.leg >= 0 && !riding) {
+      const on = page === this.leg + 1;
+      if (on && f && l?.spool && !l.failed && l.time < (f.meets ?? f.land) - .001) { l.spool.show(this.renderer, l.time + dt, 1); return; }
+      this.alive = on ? page : -1;
+      this.leg = -1;
+      this.player.show(this.resting(page), .7);
+      this.letter();
     }
-    if (this.leg < 0) return;
-    if (this.flying[this.leg]!.failed) { this.leg = -1; this.player.show(this.resting(goal), .5); return; }
-    const f = this.flight(this.leg)!, v = this.flying[this.leg]!.video!;
-    if (page < this.leg + 1) {
-      // The film sets the pace. Only a stutter that lasts pulls the two apart.
-      const late = v.currentTime - this.due(f, page - this.leg);
-      if (Math.abs(late) > 1) v.currentTime = this.due(f, page - this.leg);
-      v.playbackRate = Math.abs(late) > .2 ? 1 - Math.sign(late) * .06 : Math.abs(late) < .06 ? 1 : v.playbackRate;
-    } else {
-      v.playbackRate = 1;
-      const next = this.resting(this.leg + 1);
-      if (v.ended || v.currentTime >= (f.meets ?? v.duration - .75)) { this.alive = this.leg + 1; this.leg = -1; this.player.show(next, .7); this.letter(); }
-    }
+    const { top, under } = this.player;
+    if (this.alive >= 0 && under !== top) under?.spool?.show(this.renderer, under.time + dt, 1);
   }
 
   /** The filmed camera, so ink keeps to the ground as the picture moves. */
   private aim(page: number) {
     const own = this.leg < 0 ? rests[this.shores[Math.round(page)]].view : undefined;
     if (own) { this.effects.reach.value = own[11] ?? 1; this.point(own); return; }
-    const { f } = this.between(page);
+    const f = this.leg >= 0 ? this.flight(this.leg) : this.between(page).f;
     if (!f) return;
-    const v = this.leg >= 0 ? this.flying[this.leg]?.video : undefined, at = v ? v.currentTime / f.step : page > 0 ? f.view.length - 1 : 0;
+    const v = this.leg >= 0 ? this.flying[this.leg] : undefined, at = v ? v.time / f.step : page > 0 ? f.view.length - 1 : 0;
     const i = Math.min(f.view.length - 2, Math.floor(at)), t = clamp(at - i), a = f.view[i], b = f.view[i + 1], turn = (f.turn ?? -1) / f.step;
     // Where one place gives way to the next, so does the camera: there is nothing in between.
     if (i < turn && i + 1 >= turn) this.point(at < turn ? a : b);
@@ -258,9 +278,15 @@ export class World {
     shared.uTime.value += still ? 0 : dt;
     const turn = look.uTurn.value;
     if (turn.z < 1) turn.z = still ? 1 : Math.min(1, turn.z + dt / (turn.w ? .78 : 1.22));
-    this.fly(view);
+    this.roll(view);
+    // The first moments of the flights on either side lie ready, so a scroll moves the picture at once.
+    if (page === goal) for (const [i, back] of [[page, false], [page - 1, true]] as const) {
+      const l = this.flying[i], { top, under } = this.player;
+      if (l?.spool && l !== top && l !== under) l.spool.rest(this.renderer, back ? this.flight(i)!.land : 0, back);
+    }
     this.player.update(dt, still);
-    if (this.around !== goal) void this.tend(goal);
+    // The films around the next place start to come during the way there, as soon as all of this flight is here.
+    if (this.around !== goal && (!view.riding || this.flying[this.leg]?.spool?.complete)) void this.tend(goal);
 
     const { t, a, b } = this.between(page), s = smooth(.2, .8, t);
     // Fill the window and keep a sliver spare, so the picture can lean towards the pointer.
@@ -271,7 +297,7 @@ export class World {
     // Close things slide a little further than the rest, and never quite stop: a still picture has room in it too.
     const now = shared.uTime.value, drift = still ? 0 : .1;
     // A flight has no room to lean in, so the picture straightens up before it sets off.
-    this.room += ((this.player.top?.video && (!this.player.top.near || goal !== page) ? 0 : 1) - this.room) * approach(goal !== page ? 9 : 1.6, dt);
+    this.room += ((this.player.top?.spool || (this.player.top?.video && (!this.player.top.near || goal !== page)) ? 0 : 1) - this.room) * approach(goal !== page ? 9 : 1.6, dt);
     film.uLean.value.set(-(this.sway.x + Math.sin(now * .23) * drift) * .0105, -(this.sway.y + Math.sin(now * .31 + 1.) * drift) * .0075).multiplyScalar(this.room);
     seen.fit = film.uFit.value;
     seen.lean = film.uLean.value;
@@ -301,6 +327,7 @@ export class World {
     for (const stop of this.coming.values()) stop.abort();
     this.player.dispose();
     for (const l of [...this.stills, ...this.loops, ...this.flying]) { l?.twin?.dispose(); l?.dispose(); }
+    clear();
     this.effects.dispose();
     this.title.dispose();
     this.noise.dispose();

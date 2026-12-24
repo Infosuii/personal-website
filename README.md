@@ -87,7 +87,10 @@ CHROME_PATH=/path/to/chromium npm run stills
 Leave the name off to rebuild all of them. The scripts expect an NVIDIA card.
 
 I'm also rebuilding the island as filmed Blender scenes, in [`art/world`](art/world).
-`npm run dev:film` runs the site with the clips made so far.
+`npm run dev:film` runs the site with them. A stop is a looping clip, and a flight follows the
+scrolling, forwards and back: [`src/film/unwind.ts`](src/film/unwind.ts) unpacks it in groups of 16
+frames, and [`src/film/spool.ts`](src/film/spool.ts) shows the moment the scroll has reached. That
+takes a browser with WebCodecs that can play AV1. Any other gets still pictures.
 As a flight enters a place, the place's name comes up over the film. What it is made of (embers,
 rain, frost) is set in [`src/film/matter.ts`](src/film/matter.ts), and when it comes and goes in
 `names` in [`src/film/reels.ts`](src/film/reels.ts). [`src/film/title.ts`](src/film/title.ts) draws it.

@@ -310,10 +310,7 @@ export class Title {
   draw(dt: number, now: [t: number, out: number] | undefined, ink: boolean) {
     const u = this.uniforms;
     if (now && this.ready === this.written) {
-      // The film's clock moves in steps, so this one runs by itself and is drawn towards it.
-      const [t, out] = now, next = u.uT.value + dt, own = Math.abs(t - next) > .2 ? t : next + (t - next) * .1;
-      u.uT.value = own;
-      u.uOut.value = out + own - t;
+      [u.uT.value, u.uOut.value] = now;
       u.uOn.value = 1;
     } else {
       if (u.uOn.value <= 0) return;

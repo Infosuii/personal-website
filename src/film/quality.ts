@@ -1,24 +1,29 @@
 /** The film comes in two copies. The full one is all but indistinguishable from the frames as they were drawn, and large, so it's for fast lines. Everyone else gets a light one. */
-const parts = import.meta.glob<string>("./full/*.[0-9]", { eager: true, query: "?url", import: "default" });
+const best = import.meta.glob<string>("./full/*.[0-9]", { eager: true, query: "?url", import: "default" }), slim = import.meta.glob<string>("./clips/*.[0-9]", { eager: true, query: "?url", import: "default" });
 const asked = new URLSearchParams(location.search).get("film"), here = /^(localhost|127\.|\[::1\])/.test(location.hostname);
-/** Bytes a second, from what has been loaded so far. */
-let pace = 0;
-export function timed(bytes: number, ms: number) { if (bytes > 3e5 && ms > 0) pace = Math.max(pace * .6, bytes / ms * 1e3); }
+/** Bytes a second, over everything that has been loading at the same time. */
+let pace = 0, busy = 0, since = 0, got = 0;
+export const loads = {
+  start() { if (!busy++) { since = performance.now(); got = 0; } },
+  add(bytes: number) { got += bytes; const ms = performance.now() - since; if (got > 2e6 && ms > 100) pace = got / ms * 1e3; },
+  stop() { busy--; },
+};
 
 /** A 2560 by 1440 film at sixty frames a second is too much for some graphics cards. */
 const smooth = navigator.mediaCapabilities?.decodingInfo({ type: "file", video: { contentType: 'video/mp4; codecs="av01.0.12M.10"', width: 2560, height: 1440, bitrate: 5e7, framerate: 60 } })
   .then(i => i.supported && i.smooth, () => false) ?? Promise.resolve(false);
 
-/** Hosts take files up to 25 MB, so a full clip arrives in parts. With a gap between them it counts as missing. */
-export function full(name: string) {
-  const found = Object.keys(parts).filter(p => p.slice(7, -2) === name).sort();
-  return found.every((p, i) => p.endsWith(`.${i}`)) ? found.map(p => parts[p]) : [];
+/** Hosts take files up to 25 MB, so a large clip arrives in parts. With a gap between them it counts as missing. */
+function whole(parts: Record<string, string>, name: string) {
+  const found = Object.keys(parts).filter(p => p.split("/").at(-1)!.slice(0, -2) === name).sort();
+  return found.length && found.every((p, i) => p.endsWith(`.${i}`)) ? found.map(p => parts[p]) : undefined;
 }
+export const full = (name: string) => whole(best, name), light = (name: string) => whole(slim, name);
 
-/** Whether to load the full copy. A stop needs about 150 MB of it, and somebody reads for ten seconds or more. */
+/** Whether to load the full copy. A flight has up to 300 MB of it, and two of them are in memory at a time. */
 export async function wantsFull() {
   if (asked === "light" || asked === "full") return asked === "full";
   if (!await smooth) return false;
-  const line = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-  return here || (!line?.saveData && pace > 12e6);
+  const { connection, deviceMemory = 8 } = navigator as Navigator & { connection?: { saveData?: boolean }; deviceMemory?: number };
+  return here || (!connection?.saveData && deviceMemory >= 8 && pace > 2e7);
 }

@@ -156,7 +156,8 @@ html:has(.site), body:has(.site) { overflow: hidden; height: 100%; overscroll-be
 .site :is(.trail, .steer) { border-radius: 99px; background: rgb(var(--ground) / .88); padding: .1rem .5rem; transition: background .6s; }
 .site .trail { display: flex; align-items: center; min-width: 0; padding-inline: 1rem .5rem; margin: 0 1rem 0 -1rem; }
 .site .trail li { display: flex; align-items: center; min-width: 0; white-space: nowrap; }
-.site .trail li + li::before { content: ""; flex: 0 1 auto; width: 2.4rem; min-width: .5rem; height: 1px; background: rgb(var(--words) / .4); }
+/* The line to the next stop fills up along the way there. */
+.site .trail li + li::before { content: ""; flex: 0 1 auto; width: 2.4rem; min-width: .5rem; height: 1px; background: linear-gradient(90deg, rgb(var(--words)) calc((var(--page, 0) - var(--i) + 1) * 100%), rgb(var(--words) / .4) 0); }
 .site .trail a { display: inline-flex; align-items: center; gap: .6rem; min-height: 2.75rem; padding-inline: .6rem; opacity: .9; transition: opacity .3s; }
 .site .trail li:first-child a { padding-left: 0; }
 .site .trail a::before { content: ""; width: .55rem; height: .55rem; rotate: 45deg; border: 1px solid currentColor; transition: background .4s; }
