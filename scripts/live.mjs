@@ -45,6 +45,8 @@ async function check(file) {
 }
 const waiting = [...files];
 await Promise.all(Array.from({ length: 6 }, async () => { for (let f; (f = waiting.shift());) await check(f); }));
+const nothing = await fetch(`${address}/assets/not-there.js`).catch(() => undefined);
+if (nothing?.ok) console.log("A missing file gets the start page instead of a 404, so public/404.html isn't in use there. A browser could keep that page for a year.");
 if (forgotten.length) console.log(`Browsers won't keep ${forgotten.length} files in assets/, so public/_headers isn't in use there.`);
 console.log(wrong.length ? `${wrong.length} of ${files.length} files are wrong at ${address}:\n${wrong.sort().join("\n")}` : `All ${files.length} files are at ${address}: ${files.length - brief} compared byte for byte${brief ? `, ${brief} large ones by their size and beginning` : ""}.`);
 process.exitCode = wrong.length ? 1 : 0;

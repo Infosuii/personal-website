@@ -81,7 +81,8 @@ npm run build
 
 Serve `dist/` from the root of any static host. It needs no server or keys, and no file
 is larger than 25 MB. Afterwards `npm run live -- https://omdhande.pages.dev` checks that
-the address serves exactly what was built.
+the address serves exactly what was built. `404.html` matters there: without it Cloudflare
+Pages answers a missing file with the start page, and `_headers` has browsers keep that.
 
 ## Artwork
 
